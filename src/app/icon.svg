@@ -1,0 +1,21 @@
+<svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="48" height="48" rx="12" fill="#100D1D"/>
+  <defs>
+    <linearGradient id="zonoGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stopColor="#8B2BE2"/>
+      <stop offset="60%" stopColor="#C929BD"/>
+      <stop offset="100%" stopColor="#F02C9B"/>
+    </linearGradient>
+  </defs>
+  <path
+    d="M8 12C8 9.79086 9.79086 8 12 8H38C39.6569 8 41 9.34315 41 11C41 11.8906 40.6033 12.7356 39.9192 13.3056L17.5 32H38C39.6569 32 41 33.3431 41 35C41 36.6569 39.6569 38 38 38H10C8.34315 38 7 36.6569 7 35C7 34.1094 7.39667 33.2644 8.08082 32.6944L30.5 14H12C9.79086 14 8 12.2091 8 10Z"
+    fill="url(#zonoGradient)"
+  />
+  <path
+    d="M13 11H37L11 35H35"
+    stroke="#FFFFFF"
+    stroke-width="1.5"
+    stroke-linecap="round"
+    stroke-opacity="0.65"
+  />
+</svg>
