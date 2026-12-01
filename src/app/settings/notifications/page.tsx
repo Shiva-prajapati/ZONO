@@ -2,25 +2,74 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Bell, Volume2, Smartphone, EyeOff, CheckCircle, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Bell, Volume2, Smartphone, EyeOff, CheckCircle, AlertCircle, RefreshCw } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useAuth } from '@/lib/auth-context';
-import { getWebPushSupport, subscribeToWebPush, unsubscribeFromWebPush, sendTestWebPush } from '@/lib/push-client';
+import {
+  getWebPushSupport,
+  PushSupportState,
+  subscribeToWebPush,
+  syncGrantedPushSubscription,
+  unsubscribeFromWebPush,
+  sendTestWebPush,
+} from '@/lib/push-client';
 import { playIncomingMessageFeedback } from '@/lib/notification-sound';
 
 export default function NotificationSettingsPage() {
   const router = useRouter();
   const { settings, updateSettings } = useAuth();
   const [pushStatus, setPushStatus] = useState<string>('default');
-  const [supportState, setSupportState] = useState<'supported' | 'ios-needs-install' | 'unsupported'>('supported');
+  const [supportState, setSupportState] = useState<PushSupportState>('supported');
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [subscribing, setSubscribing] = useState(false);
 
   useEffect(() => {
-    setSupportState(getWebPushSupport());
-    if (typeof window !== 'undefined' && 'Notification' in window) {
-      setPushStatus(Notification.permission);
+    let permStatusObj: PermissionStatus | null = null;
+
+    const refreshPermission = async () => {
+      setSupportState(getWebPushSupport());
+      if (typeof window !== 'undefined' && 'Notification' in window) {
+        const perm = Notification.permission;
+        setPushStatus(perm);
+        if (perm === 'granted') {
+          const synced = await syncGrantedPushSubscription();
+          if (synced.synced) {
+            await updateSettings({ notifications_enabled: true });
+            setNotice((prev) =>
+              prev?.type === 'err' ? { type: 'ok', text: 'Push notifications enabled for this device!' } : prev
+            );
+          }
+        }
+      }
+    };
+
+    refreshPermission().catch(() => {});
+
+    if (typeof navigator !== 'undefined' && 'permissions' in navigator && navigator.permissions?.query) {
+      navigator.permissions
+        .query({ name: 'notifications' as PermissionName })
+        .then((status) => {
+          permStatusObj = status;
+          status.onchange = () => {
+            refreshPermission().catch(() => {});
+          };
+        })
+        .catch(() => {});
     }
+
+    const onWake = () => {
+      if (document.visibilityState === 'visible') {
+        refreshPermission().catch(() => {});
+      }
+    };
+    window.addEventListener('focus', onWake);
+    document.addEventListener('visibilitychange', onWake);
+
+    return () => {
+      if (permStatusObj) permStatusObj.onchange = null;
+      window.removeEventListener('focus', onWake);
+      document.removeEventListener('visibilitychange', onWake);
+    };
   }, []);
 
   const handleTogglePush = async (enabled: boolean) => {
@@ -100,6 +149,15 @@ export default function NotificationSettingsPage() {
           </div>
         )}
 
+        {supportState === 'in-app-browser' && (
+          <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-zono-ink space-y-1">
+            <div className="font-bold">Open in Chrome / Safari Required</div>
+            <p className="text-zono-muted">
+              You opened ZONO inside an in-app browser (like WhatsApp or Instagram), which blocks push notifications. Tap the <strong>⋮ menu → Open in Chrome / Safari</strong>.
+            </p>
+          </div>
+        )}
+
         {supportState === 'ios-needs-install' && (
           <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-zono-ink space-y-1">
             <div className="font-bold">iPhone / iPad Push Requirement</div>
@@ -107,6 +165,32 @@ export default function NotificationSettingsPage() {
               On iOS, Safari only allows background push notifications after installing ZONO via{' '}
               <strong>Share → Add to Home Screen</strong>.
             </p>
+          </div>
+        )}
+
+        {pushStatus === 'denied' && supportState === 'supported' && (
+          <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-zono-ink space-y-2">
+            <div className="font-bold">Browser Notification Permission Is Blocked</div>
+            <p className="text-zono-muted leading-relaxed">
+              Your browser previously blocked notifications for ZONO, so browsers hide the popup automatically. To allow it:
+            </p>
+            <ul className="list-disc pl-4 space-y-1 text-zono-muted">
+              <li>
+                <strong>Chrome / Edge:</strong> Tap the lock or tune icon beside the URL → <strong>Permissions / Site settings</strong> → set <strong>Notifications</strong> to <strong>Allow</strong>.
+              </li>
+              <li>
+                <strong>Installed ZONO App (Android):</strong> Open phone <strong>Settings → Apps → ZONO → Notifications</strong> and turn them ON.
+              </li>
+            </ul>
+            <button
+              type="button"
+              onClick={() => handleTogglePush(true)}
+              disabled={subscribing}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zono-neonPink text-white font-semibold text-xs shadow-sm"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${subscribing ? 'animate-spin' : ''}`} />
+              <span>I Allowed It — Check Again</span>
+            </button>
           </div>
         )}
 
