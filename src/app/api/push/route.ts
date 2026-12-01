@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { requireAuthenticatedUser } from '@/lib/api-auth';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { sendPushNotificationToUser } from '@/lib/web-push';
 
 export const dynamic = 'force-dynamic';
 
@@ -73,5 +74,27 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ success: true });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Unsubscribe failed' }, { status: 500 });
+  }
+}
+
+export async function PUT(request: Request) {
+  const { user, errorResponse } = await requireAuthenticatedUser(request);
+  if (errorResponse) return errorResponse;
+
+  try {
+    const result = await sendPushNotificationToUser(user.id, {
+      title: 'ZONO',
+      body: 'Push notifications are active and working! ❤️',
+      icon: '/icon-192.png',
+      badge: '/badge-96.png',
+      tag: 'zono-push-test',
+      url: '/settings/notifications',
+      conversationId: 'push-test',
+      senderId: 'zono-system',
+      unreadCount: 1,
+    });
+    return NextResponse.json(result);
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message || 'Test push failed' }, { status: 500 });
   }
 }

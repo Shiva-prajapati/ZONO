@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, Bell, Volume2, Smartphone, EyeOff, CheckCircle, AlertCircle } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useAuth } from '@/lib/auth-context';
-import { getWebPushSupport, subscribeToWebPush, unsubscribeFromWebPush } from '@/lib/push-client';
+import { getWebPushSupport, subscribeToWebPush, unsubscribeFromWebPush, sendTestWebPush } from '@/lib/push-client';
 import { playIncomingMessageFeedback } from '@/lib/notification-sound';
 
 export default function NotificationSettingsPage() {
@@ -40,6 +40,28 @@ export default function NotificationSettingsPage() {
       await unsubscribeFromWebPush();
       await updateSettings({ notifications_enabled: false });
       setNotice({ type: 'ok', text: 'Push notifications disabled.' });
+    }
+  };
+
+  const handleSendTestPush = async () => {
+    setNotice(null);
+    setSubscribing(true);
+    const subRes = await subscribeToWebPush();
+    setPushStatus(subRes.permission);
+    if (!subRes.success) {
+      setSubscribing(false);
+      setNotice({ type: 'err', text: subRes.error || 'Could not verify push subscription on this device.' });
+      return;
+    }
+    const res = await sendTestWebPush();
+    setSubscribing(false);
+    if (res.success) {
+      setNotice({ type: 'ok', text: `Test notification sent to ${res.sent} device(s)!` });
+    } else {
+      setNotice({
+        type: 'err',
+        text: res.error || res.skippedReason || 'Notification delivery failed — check device permissions.',
+      });
     }
   };
 
@@ -99,6 +121,14 @@ export default function NotificationSettingsPage() {
               <p className="text-xs text-zono-muted">
                 Receive alerts when a message arrives even when ZONO is closed (Permission: <strong>{pushStatus}</strong>).
               </p>
+              <button
+                type="button"
+                disabled={subscribing}
+                onClick={handleSendTestPush}
+                className="text-[11px] font-semibold text-zono-neonPink hover:underline pt-1 disabled:opacity-50"
+              >
+                {subscribing ? 'Sending test alert...' : 'Send test notification'}
+              </button>
             </div>
             <label className="relative inline-flex items-center cursor-pointer shrink-0">
               <input

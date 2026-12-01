@@ -1,4 +1,4 @@
-const SW_VERSION = 'zono-v2.2.0';
+const SW_VERSION = 'zono-v2.3.0';
 const STATIC_CACHE = `zono-static-${SW_VERSION}`;
 const PRECACHE_URLS = [
   '/offline.html',
@@ -16,10 +16,8 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(STATIC_CACHE).then((cache) => cache.addAll(PRECACHE_URLS)).catch(() => {})
   );
-  // Only skipWaiting automatically if there is no active controller yet (first install)
-  if (!self.registration.active) {
-    self.skipWaiting();
-  }
+  // Activate immediately so fixed notification & cache handlers apply without reinstalling PWA
+  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
@@ -94,42 +92,61 @@ self.addEventListener('fetch', (event) => {
 
 // Web Push Notification handler (works even when app is backgrounded/closed where OS allows)
 self.addEventListener('push', (event) => {
-  if (!event.data) return;
-
   let payload = {};
-  try {
-    payload = event.data.json();
-  } catch {
-    payload = { title: 'ZONO', body: event.data.text() || 'New private message ❤️', url: '/chat' };
+  if (event.data) {
+    try {
+      payload = event.data.json();
+    } catch {
+      try {
+        payload = { title: 'ZONO', body: event.data.text() || 'New private message ❤️', url: '/chat' };
+      } catch {
+        payload = { title: 'ZONO', body: 'New private message ❤️', url: '/chat' };
+      }
+    }
+  } else {
+    payload = { title: 'ZONO', body: 'New private message ❤️', url: '/chat' };
   }
 
   const targetUrl = payload.url || '/chat';
   const title = payload.title || 'ZONO';
+  const body = payload.body || 'New private message ❤️';
+  const tag = payload.tag || `zono-chat-${payload.conversationId || 'msg'}`;
+  const data = {
+    url: targetUrl,
+    conversationId: payload.conversationId,
+  };
+
   const options = {
-    body: payload.body || 'New private message ❤️',
+    body,
     icon: payload.icon || '/icon-192.png',
     badge: payload.badge || '/badge-96.png',
     ...(payload.image ? { image: payload.image } : {}),
-    sound: payload.sound || '/sounds/zono-tone.wav',
-    silent: false,
     timestamp: payload.timestamp || Date.now(),
-    tag: payload.tag || `zono-chat-${payload.conversationId || 'msg'}`,
+    tag,
     renotify: true,
-    vibrate: payload.vibrate === false ? undefined : [80, 40, 120],
-    data: {
-      url: targetUrl,
-      conversationId: payload.conversationId,
-    },
+    ...(payload.vibrate === false ? {} : { vibrate: [80, 40, 120] }),
+    data,
   };
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      // Do not show system banner if user is already focused on that exact conversation
-      const isViewingChat = clientList.some(
+      // Notify open tabs silently so badges/sounds/lists update right away
+      for (const client of clientList) {
+        try {
+          client.postMessage({
+            type: 'ZONO_PUSH_RECEIVED',
+            conversationId: payload.conversationId,
+            unreadCount: payload.unreadCount,
+          });
+        } catch {}
+      }
+
+      // Suppress system notification ONLY when user is actively viewing this exact conversation
+      const isViewingChat = Boolean(payload.conversationId) && clientList.some(
         (client) =>
-          client.focused &&
+          client.focused === true &&
           client.visibilityState === 'visible' &&
-          client.url.includes(targetUrl)
+          client.url.includes(payload.conversationId)
       );
       if (isViewingChat) return;
 
@@ -143,7 +160,26 @@ self.addEventListener('push', (event) => {
         } catch {}
       }
 
-      return self.registration.showNotification(title, options);
+      return self.registration
+        .showNotification(title, options)
+        .catch((err) => {
+          console.warn('[ZONO SW] Rich notification failed, falling back to local ZONO icon:', err);
+          return self.registration.showNotification(title, {
+            body,
+            icon: '/icon-192.png',
+            badge: '/badge-96.png',
+            tag,
+            renotify: true,
+            data,
+          });
+        })
+        .catch((err) => {
+          console.error('[ZONO SW] Fallback notification error, showing bare alert:', err);
+          return self.registration.showNotification('ZONO', {
+            body: 'New private message ❤️',
+            data,
+          });
+        });
     })
   );
 });

@@ -23,13 +23,42 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
   const totalUnread = conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0);
 
-  // Unlock ZONO audio on first tap & keep granted Web Push synced silently
+  // Unlock ZONO audio on first tap & reliably maintain granted Web Push subscription
   useEffect(() => {
     bindAudioUnlockOnce();
-    if (currentUser?.id && settings.notifications_enabled !== false) {
-      syncGrantedPushSubscription().catch(() => {});
-    }
-  }, [currentUser?.id, settings.notifications_enabled]);
+    if (isLoading || !currentUser?.id || settings.notifications_enabled === false) return;
+
+    let cancelled = false;
+    let lastSyncedAt = 0;
+
+    const ensureSubscribed = async (force = false) => {
+      const now = Date.now();
+      if (!force && now - lastSyncedAt < 180_000) return;
+      lastSyncedAt = now;
+      const res = await syncGrantedPushSubscription();
+      if (!res.synced && !cancelled) {
+        setTimeout(() => {
+          if (!cancelled) syncGrantedPushSubscription().catch(() => {});
+        }, 2500);
+      }
+    };
+
+    ensureSubscribed(true).catch(() => {});
+
+    const onVisibleOrOnline = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine) {
+        ensureSubscribed(false).catch(() => {});
+      }
+    };
+
+    window.addEventListener('online', onVisibleOrOnline);
+    document.addEventListener('visibilitychange', onVisibleOrOnline);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('online', onVisibleOrOnline);
+      document.removeEventListener('visibilitychange', onVisibleOrOnline);
+    };
+  }, [isLoading, currentUser?.id, settings.notifications_enabled]);
 
   // Keep OS app badge & browser tab unread counter updated in real time
   useEffect(() => {

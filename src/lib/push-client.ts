@@ -13,6 +13,29 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   return outputArray;
 }
 
+function keysEqual(existingKey: ArrayBuffer | null | undefined, expectedKey: Uint8Array): boolean {
+  if (!existingKey) return false;
+  const existing = new Uint8Array(existingKey);
+  if (existing.length !== expectedKey.length) return false;
+  for (let i = 0; i < existing.length; i++) {
+    if (existing[i] !== expectedKey[i]) return false;
+  }
+  return true;
+}
+
+async function ensureServiceWorkerReady(): Promise<ServiceWorkerRegistration> {
+  const existingReg = await navigator.serviceWorker.getRegistration();
+  if (!existingReg) {
+    await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+  }
+  return Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('Service worker activation timed out')), 10_000)
+    ),
+  ]);
+}
+
 export type PushSupportState = 'supported' | 'ios-needs-install' | 'unsupported';
 
 export function getWebPushSupport(): PushSupportState {
@@ -75,8 +98,7 @@ async function registerPushSubscription(permission: NotificationPermission): Pro
   error?: string;
 }> {
   try {
-    const reg = await navigator.serviceWorker.ready;
-    const keyRes = await fetch('/api/push');
+    const [reg, keyRes] = await Promise.all([ensureServiceWorkerReady(), fetch('/api/push')]);
     const keyJson = await keyRes.json();
     const vapidKey = keyJson.publicKey || process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 
@@ -84,11 +106,21 @@ async function registerPushSubscription(permission: NotificationPermission): Pro
       return { success: false, permission, error: 'Web Push VAPID public key is not configured on the server' };
     }
 
+    const expectedKeyBytes = urlBase64ToUint8Array(vapidKey);
     let sub = await reg.pushManager.getSubscription();
+
+    // If an old browser subscription was created with a mismatched VAPID key, rotate cleanly
+    if (sub && !keysEqual(sub.options?.applicationServerKey, expectedKeyBytes)) {
+      try {
+        await sub.unsubscribe();
+      } catch {}
+      sub = null;
+    }
+
     if (!sub) {
       sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(vapidKey) as unknown as BufferSource,
+        applicationServerKey: expectedKeyBytes as unknown as BufferSource,
       });
     }
 
@@ -116,18 +148,40 @@ async function registerPushSubscription(permission: NotificationPermission): Pro
 
 /**
  * Silently ensures push subscription is synced with server ONLY if permission is already granted.
- * Never prompts the user or triggers a native permission dialog.
+ * Restores missing or rotated subscriptions without ever prompting the user.
  */
-export async function syncGrantedPushSubscription(): Promise<void> {
+export async function syncGrantedPushSubscription(): Promise<{ synced: boolean; error?: string }> {
   if (
     typeof window === 'undefined' ||
     !('Notification' in window) ||
     Notification.permission !== 'granted' ||
     getWebPushSupport() !== 'supported'
   ) {
-    return;
+    return { synced: false };
   }
-  await registerPushSubscription('granted');
+  const res = await registerPushSubscription('granted');
+  return { synced: res.success, error: res.error };
+}
+
+export async function sendTestWebPush(): Promise<{
+  success: boolean;
+  sent?: number;
+  failed?: number;
+  skippedReason?: string;
+  error?: string;
+}> {
+  const res = await authFetch('/api/push', { method: 'PUT' });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    return { success: false, error: json.error || 'Test push failed' };
+  }
+  return {
+    success: (json.sent || 0) > 0,
+    sent: json.sent || 0,
+    failed: json.failed || 0,
+    skippedReason: json.skippedReason,
+    error: json.errors?.[0],
+  };
 }
 
 export async function unsubscribeFromWebPush(): Promise<void> {

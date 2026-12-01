@@ -177,20 +177,24 @@ export async function POST(request: Request) {
         senderProfile?.display_name?.trim() ||
         (senderProfile?.username ? `@${senderProfile.username}` : 'ZONO');
 
-      await sendPushNotificationToUser(recipientId, {
+      const pushResult = await sendPushNotificationToUser(recipientId, {
         title: senderName,
         body: cleanContent || (imageAttachment ? 'Sent a photo 📷' : 'Sent an attachment'),
         icon: senderProfile?.avatar_url || '/icon-192.png',
         badge: '/badge-96.png',
         image: imageAttachment?.file_url,
-        sound: '/sounds/zono-tone.wav',
         tag: `zono-chat-${conversationId}`,
         url: `/chat/${conversationId}`,
         conversationId,
         senderId: user.id,
         unreadCount: unreadRes.count ?? 1,
       });
-    } catch {}
+      if (pushResult.failed > 0) {
+        console.warn('[ZONO Messages] Push partial/failed:', pushResult);
+      }
+    } catch (pushErr) {
+      console.error('[ZONO Messages] Push error:', pushErr);
+    }
 
     return NextResponse.json({ message: savedMsg });
   } catch (err: any) {

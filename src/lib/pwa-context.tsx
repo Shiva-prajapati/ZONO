@@ -117,6 +117,7 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
         .then((reg) => {
           registrationRef.current = reg;
           lastUpdateCheckRef.current = Date.now();
+          reg.update().catch(() => {});
 
           if (reg.waiting) {
             handleWaitingWorker(reg.waiting);
@@ -138,7 +139,8 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
 
       let refreshing = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (refreshing || !shouldReloadOnChangeRef.current || hasPendingMessagesRef.current) return;
+        // Never interrupt active chats or unsent drafts when SW upgrades silently in the background
+        if (refreshing || !shouldReloadOnChangeRef.current || !isSafeToAutoApply()) return;
         refreshing = true;
         window.location.reload();
       });
