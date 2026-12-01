@@ -1,8 +1,15 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
-import { normalizePhone } from '@/lib/auth-context';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+
+export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
+  const rl = checkRateLimit(`register:${getClientIp(request)}`, 10, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: 'Too many registration attempts. Please try again shortly.' }, { status: 429 });
+  }
+
   try {
     const body = await request.json();
     const { fullName, phoneDigits, username, password, gender, avatarUrl, recoveryEmail } = body;
@@ -95,9 +102,12 @@ export async function POST(request: Request) {
       await supabaseAdmin.from('profiles').upsert(newProfile);
       await supabaseAdmin.from('user_settings').upsert({
         user_id: userId,
+        theme: 'light',
         notifications_enabled: true,
         preview_notifications: false,
         sound_enabled: true,
+        vibration_enabled: true,
+        chat_wallpaper: 'romantic-default',
       });
     }
 

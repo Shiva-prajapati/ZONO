@@ -18,13 +18,16 @@ import {
   Shield,
 } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
+import { InstallAppButton } from '@/components/pwa/InstallAppButton';
 import { useAuth } from '@/lib/auth-context';
-import { uploadMediaFile } from '@/lib/storage';
+import { useTheme } from '@/lib/theme-context';
 import { Gender } from '@/types/database';
+import { Sun, Moon } from 'lucide-react';
 
 export default function RegisterPage() {
   const router = useRouter();
   const { registerWithPassword, checkUsernameAvailable, checkPhoneAvailable } = useAuth();
+  const { resolvedTheme, setTheme } = useTheme();
 
   // Exactly the 6 required fields
   const [fullName, setFullName] = useState('');
@@ -170,22 +173,13 @@ export default function RegisterPage() {
 
     setLoading(true);
 
-    // Upload avatar if selected
-    let uploadedAvatarUrl: string | undefined = undefined;
-    if (avatarFile) {
-      const uploadRes = await uploadMediaFile(avatarFile, 'avatars');
-      if (uploadRes.url) {
-        uploadedAvatarUrl = uploadRes.url;
-      }
-    }
-
     const res = await registerWithPassword({
       fullName: fullName.trim(),
       phoneDigits,
       username: username.trim(),
       password,
       gender,
-      avatarUrl: uploadedAvatarUrl || avatarPreview || undefined,
+      avatarFile,
     });
 
     setLoading(false);
@@ -199,9 +193,17 @@ export default function RegisterPage() {
 
   return (
     <div className="min-h-screen bg-zono-midnight text-zono-softWhite flex flex-col justify-center items-center p-4 py-8 relative overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
+        className="fixed top-4 right-4 z-20 p-2.5 rounded-full bg-zono-card border border-zono-border text-zono-muted hover:text-zono-neonPink shadow-md"
+        aria-label="Toggle theme"
+      >
+        {resolvedTheme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+      </button>
       {/* Background ambient lighting */}
-      <div className="absolute top-1/4 -right-20 w-80 h-80 bg-zono-royalViolet/25 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-1/4 -left-20 w-80 h-80 bg-zono-neonPink/25 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-1/4 -right-20 w-80 h-80 bg-zono-royalViolet/20 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute bottom-1/4 -left-20 w-80 h-80 bg-zono-neonPink/20 rounded-full blur-3xl pointer-events-none" />
 
       {/* Brand Header */}
       <div className="mb-4 text-center z-10">
@@ -212,25 +214,25 @@ export default function RegisterPage() {
       </div>
 
       {/* Card Container */}
-      <div className="w-full max-w-md rounded-3xl p-6 sm:p-7 bg-zono-surface/85 border border-zono-border/80 backdrop-blur-xl shadow-2xl glow-card relative z-10">
+      <div className="w-full max-w-md rounded-3xl p-6 sm:p-7 bg-zono-surface/90 border border-zono-border backdrop-blur-xl shadow-2xl glow-card relative z-10">
         {/* Auth Mode Toggle Tabs */}
-        <div className="flex rounded-2xl bg-zono-midnight/70 p-1 mb-5 border border-zono-border/50">
+        <div className="flex rounded-2xl bg-zono-midnight p-1 mb-5 border border-zono-border/70">
           <Link
             href="/login"
-            className="flex-1 py-2 text-sm font-semibold rounded-xl text-zono-muted hover:text-white text-center transition-colors"
+            className="flex-1 py-2 text-sm font-semibold rounded-xl text-zono-muted hover:text-zono-ink text-center transition-colors"
           >
             Login
           </Link>
           <button
             type="button"
-            className="flex-1 py-2 text-sm font-semibold rounded-xl bg-gradient-to-r from-zono-royalViolet to-zono-deepPurple text-white shadow-md"
+            className="flex-1 py-2 text-sm font-semibold rounded-xl neon-btn-primary text-white shadow-sm"
           >
             Sign Up
           </button>
         </div>
 
         <div className="text-center space-y-0.5 mb-5">
-          <h2 className="text-xl font-bold text-white flex items-center justify-center gap-1.5">
+          <h2 className="text-xl font-bold text-zono-ink flex items-center justify-center gap-1.5">
             <span>Create Your Space</span>
             <Heart className="w-4 h-4 text-zono-neonPink fill-current" />
           </h2>
@@ -298,7 +300,7 @@ export default function RegisterPage() {
               Mobile Number
             </label>
             <div className="flex gap-2">
-              <div className="flex items-center justify-center px-3.5 bg-zono-surface border border-zono-border/80 rounded-2xl text-xs font-bold text-white select-none">
+              <div className="flex items-center justify-center px-3.5 bg-zono-surfaceLight border border-zono-border rounded-2xl text-xs font-bold text-zono-ink select-none">
                 +91
               </div>
               <div className="relative flex-1 flex items-center">
@@ -424,11 +426,11 @@ export default function RegisterPage() {
               onChange={(e) => setGender(e.target.value as Gender)}
               className="w-full px-3.5 py-2.5 bg-zono-card text-zono-softWhite text-xs rounded-2xl border border-zono-border/80 focus:outline-none focus:border-zono-neonPink cursor-pointer"
             >
-              <option value="Male" className="bg-zono-midnight text-white">Male</option>
-              <option value="Female" className="bg-zono-midnight text-white">Female</option>
-              <option value="Non-binary" className="bg-zono-midnight text-white">Non-binary</option>
-              <option value="Other" className="bg-zono-midnight text-white">Other</option>
-              <option value="Prefer not to say" className="bg-zono-midnight text-white">Prefer not to say</option>
+              <option value="Male" className="bg-zono-surface text-zono-ink">Male</option>
+              <option value="Female" className="bg-zono-surface text-zono-ink">Female</option>
+              <option value="Non-binary" className="bg-zono-surface text-zono-ink">Non-binary</option>
+              <option value="Other" className="bg-zono-surface text-zono-ink">Other</option>
+              <option value="Prefer not to say" className="bg-zono-surface text-zono-ink">Prefer not to say</option>
             </select>
           </div>
 
@@ -447,6 +449,12 @@ export default function RegisterPage() {
           <Shield className="w-3.5 h-3.5 text-zono-neonPink" />
           <span>Your privacy is protected with Row Level Security</span>
         </div>
+      </div>
+
+      {/* Subtle Install App Option Before Registration */}
+      <div className="mt-5 z-10 text-center space-y-1.5">
+        <InstallAppButton variant="soft" label="Install App • Take Love With You" />
+        <p className="text-[11px] text-zono-muted">Your private space, just one tap away.</p>
       </div>
     </div>
   );

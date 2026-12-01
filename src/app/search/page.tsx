@@ -15,6 +15,7 @@ import {
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar';
 import { useAuth } from '@/lib/auth-context';
+import { usePresence } from '@/lib/presence-context';
 import { chatService } from '@/lib/chat-service';
 import { useSearchUsers } from '@/lib/use-chat-queries';
 import { Profile } from '@/types/database';
@@ -25,6 +26,7 @@ function SearchContent() {
   const initialQuery = searchParams.get('q') || '';
 
   const { currentUser } = useAuth();
+  const { isUserOnline } = usePresence();
   const [query, setQuery] = useState(initialQuery);
   const [debouncedQuery, setDebouncedQuery] = useState(initialQuery);
   const [chatStartingId, setChatStartingId] = useState<string | null>(null);
@@ -80,7 +82,7 @@ function SearchContent() {
     <div className="max-w-2xl mx-auto space-y-5 px-1 sm:px-0">
       {/* Page Header */}
       <div className="space-y-1">
-        <h1 className="text-xl sm:text-2xl font-bold text-white flex items-center gap-2">
+        <h1 className="text-xl sm:text-2xl font-bold text-zono-ink flex items-center gap-2">
           <span>Search People</span>
           <Sparkles className="w-4 h-4 text-zono-neonPink" />
         </h1>
@@ -150,7 +152,7 @@ function SearchContent() {
           <div className="w-12 h-12 mx-auto rounded-full bg-zono-card flex items-center justify-center text-zono-muted">
             <User className="w-6 h-6" />
           </div>
-          <h3 className="text-sm font-bold text-white">No user found</h3>
+          <h3 className="text-sm font-bold text-zono-ink">No user found</h3>
           <p className="text-xs text-zono-muted max-w-xs mx-auto">
             We couldn't find anyone matching &ldquo;{debouncedQuery}&rdquo;. Check spelling or try a partial username.
           </p>
@@ -177,13 +179,13 @@ function SearchContent() {
                   avatarUrl={user.avatar_url}
                   name={user.display_name}
                   size="md"
-                  isOnline={user.is_online}
+                  isOnline={isUserOnline(user.id, user.show_online_status, user.is_online)}
                   showOnlineBadge={true}
                 />
 
                 {/* User Info */}
                 <div className="min-w-0 flex-1">
-                  <div className="font-bold text-sm text-white group-hover:text-zono-neonPink transition-colors truncate">
+                  <div className="font-bold text-sm text-zono-ink group-hover:text-zono-neonPink transition-colors truncate">
                     {user.display_name}
                   </div>
                   <div className="text-xs text-zono-neonPink font-medium truncate">

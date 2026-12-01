@@ -61,7 +61,7 @@ export default function ForgotPasswordPage() {
           <div className="w-12 h-12 mx-auto mb-3 rounded-2xl bg-zono-royalViolet/20 border border-zono-royalViolet/40 flex items-center justify-center text-zono-neonPink">
             <Mail className="w-6 h-6" />
           </div>
-          <h2 className="text-xl font-bold text-white">Reset Password</h2>
+          <h2 className="text-xl font-bold text-zono-ink">Reset Password</h2>
           <p className="text-xs text-zono-muted">
             Enter the recovery email address associated with your ZONO account
           </p>

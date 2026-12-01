@@ -1,35 +1,77 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Search, Bell, Menu, X, User } from 'lucide-react';
+import {
+  Search,
+  Bell,
+  Menu,
+  X,
+  User,
+  Heart,
+  Settings,
+  LogOut,
+  ChevronDown,
+  MessageCircle,
+  Palette,
+} from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
+import { useConversations } from '@/lib/use-chat-queries';
 import { Logo } from '@/components/ui/Logo';
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar';
+import { ThemeSelector } from '@/components/ui/ThemeSelector';
+import { InstallAppButton } from '@/components/pwa/InstallAppButton';
 
 export function Header() {
   const router = useRouter();
-  const { currentUser } = useAuth();
+  const { currentUser, settings, logout } = useAuth();
+  const { data: conversations = [] } = useConversations(currentUser?.id, {
+    soundEnabled: settings.sound_enabled,
+    vibrationEnabled: settings.vibration_enabled,
+  });
+
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [showNotificationToast, setShowNotificationToast] = useState(false);
+  const [showNotificationPanel, setShowNotificationPanel] = useState(false);
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
+
+  const profileRef = useRef<HTMLDivElement | null>(null);
+  const notifRef = useRef<HTMLDivElement | null>(null);
+
+  const unreadConvs = conversations.filter((c) => (c.unread_count || 0) > 0);
+  const totalUnread = unreadConvs.reduce((acc, c) => acc + (c.unread_count || 0), 0);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
+        setShowProfileMenu(false);
+      }
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setShowNotificationPanel(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
       router.push(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
+      setMobileMenuOpen(false);
     }
   };
 
   return (
-    <header className="sticky top-0 z-20 w-full bg-zono-midnight/80 backdrop-blur-md border-b border-zono-border/40 px-4 lg:px-8 py-3.5">
-      <div className="flex items-center justify-between gap-4">
-        {/* Mobile Logo & Menu button */}
-        <div className="flex items-center gap-3 lg:hidden">
+    <header className="sticky top-0 z-20 w-full bg-zono-surface/85 backdrop-blur-md border-b border-zono-border/70 px-4 lg:px-8 py-3 safe-top">
+      <div className="flex items-center justify-between gap-3">
+        {/* Mobile Logo & Drawer Button */}
+        <div className="flex items-center gap-2.5 lg:hidden">
           <button
+            type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-2 rounded-xl text-zono-muted hover:text-white bg-zono-surface/60"
+            className="p-2 rounded-xl text-zono-muted hover:text-zono-ink bg-zono-card border border-zono-border/60"
             aria-label="Toggle Menu"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -37,7 +79,7 @@ export function Header() {
           <Logo size="sm" href="/dashboard" />
         </div>
 
-        {/* Search Bar matching screenshot */}
+        {/* Desktop Search Bar */}
         <form onSubmit={handleSearch} className="flex-1 max-w-md hidden sm:block">
           <div className="relative flex items-center">
             <Search className="absolute left-3.5 w-4 h-4 text-zono-muted pointer-events-none" />
@@ -45,66 +87,184 @@ export function Header() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by username..."
-              className="w-full pl-10 pr-4 py-2 text-sm bg-zono-surface/80 text-zono-softWhite placeholder-zono-muted/70 rounded-full border border-zono-border/70 focus:outline-none focus:border-zono-neonPink focus:ring-1 focus:ring-zono-neonPink transition-all"
+              placeholder="Search partner by username..."
+              className="w-full pl-10 pr-4 py-2 text-sm bg-zono-card text-zono-softWhite placeholder-zono-muted/70 rounded-full border border-zono-border focus:outline-none focus:border-zono-neonPink focus:ring-1 focus:ring-zono-neonPink transition-all"
             />
           </div>
         </form>
 
-        {/* Right Actions: Notifications & Avatar */}
-        <div className="flex items-center gap-3.5">
-          {/* Notifications button */}
-          <div className="relative">
+        {/* Right Actions: Install App + Notifications + Profile Dropdown */}
+        <div className="flex items-center gap-2 sm:gap-3">
+          <div className="hidden sm:block">
+            <InstallAppButton variant="compact" label="Install App" />
+          </div>
+
+          {/* Real Unread Notifications Dropdown */}
+          <div className="relative" ref={notifRef}>
             <button
-              onClick={() => {
-                setShowNotificationToast(!showNotificationToast);
-              }}
-              className="relative p-2.5 rounded-full bg-zono-surface/80 border border-zono-border/50 text-zono-muted hover:text-zono-neonPink hover:border-zono-neonPink/40 transition-colors"
+              type="button"
+              onClick={() => setShowNotificationPanel(!showNotificationPanel)}
+              className="relative p-2.5 rounded-full bg-zono-card border border-zono-border text-zono-muted hover:text-zono-neonPink hover:border-zono-neonPink/50 transition-colors"
               title="Notifications"
+              aria-label="Notifications"
             >
               <Bell className="w-4 h-4" />
+              {totalUnread > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 flex items-center justify-center rounded-full bg-zono-neonPink text-white text-[10px] font-bold shadow">
+                  {totalUnread > 9 ? '9+' : totalUnread}
+                </span>
+              )}
             </button>
 
-            {showNotificationToast && (
-              <div className="absolute right-0 mt-2 w-72 p-4 rounded-2xl bg-zono-card border border-zono-border/80 shadow-2xl text-xs z-50 space-y-2">
-                <div className="font-bold text-white mb-1 flex items-center justify-between">
-                  <span>Notifications</span>
-                  <button
-                    onClick={() => setShowNotificationToast(false)}
-                    className="text-zono-muted hover:text-white"
+            {showNotificationPanel && (
+              <div className="absolute right-0 mt-2 w-80 p-3.5 rounded-2xl bg-zono-surface border border-zono-border shadow-2xl text-xs z-50 space-y-2.5">
+                <div className="font-bold text-zono-ink flex items-center justify-between px-1">
+                  <span>Unread Messages ({totalUnread})</span>
+                  <Link
+                    href="/settings/notifications"
+                    onClick={() => setShowNotificationPanel(false)}
+                    className="text-[11px] font-semibold text-zono-neonPink hover:underline"
                   >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
+                    Settings
+                  </Link>
                 </div>
-                <div className="p-3 rounded-xl bg-zono-surface text-center text-zono-muted">
-                  You are all caught up! No unread notifications.
-                </div>
+
+                {unreadConvs.length > 0 ? (
+                  <div className="space-y-1.5 max-h-60 overflow-y-auto">
+                    {unreadConvs.map((conv) => (
+                      <Link
+                        key={conv.id}
+                        href={`/chat/${conv.id}`}
+                        onClick={() => setShowNotificationPanel(false)}
+                        className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-zono-card hover:bg-zono-cardHover border border-zono-border/70 transition-colors"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <ProfileAvatar
+                            avatarUrl={conv.other_user?.avatar_url}
+                            name={conv.other_user?.display_name}
+                            size="sm"
+                          />
+                          <div className="min-w-0">
+                            <div className="font-bold text-zono-ink truncate">
+                              {conv.partner_nickname || conv.other_user?.display_name || 'Private Chat'}
+                            </div>
+                            <div className="text-[11px] text-zono-muted truncate">
+                              {settings.preview_notifications
+                                ? conv.last_message?.content || 'New message'
+                                : 'New private message ❤️'}
+                            </div>
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full bg-zono-neonPink text-white text-[10px] font-bold">
+                          {conv.unread_count}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-xl bg-zono-card border border-zono-border/60 text-center text-zono-muted">
+                    You&apos;re all caught up! No unread messages.
+                  </div>
+                )}
               </div>
             )}
           </div>
 
-          {/* User Profile Avatar with Online indicator */}
-          <Link
-            href="/profile"
-            className="flex items-center gap-2.5 p-1 pr-2 rounded-full bg-zono-surface/60 border border-zono-border/50 hover:border-zono-royalViolet transition-colors group"
-          >
-            <ProfileAvatar
-              avatarUrl={currentUser?.avatar_url}
-              name={currentUser?.display_name || 'My Profile'}
-              size="sm"
-              isOnline={true}
-              showOnlineBadge={true}
-            />
-            <span className="hidden md:inline text-xs font-medium text-zono-softWhite group-hover:text-zono-neonPink">
-              {currentUser?.display_name || 'My Profile'}
-            </span>
-          </Link>
+          {/* Profile Menu Dropdown (with Theme Selector & Install App) */}
+          <div className="relative" ref={profileRef}>
+            <button
+              type="button"
+              onClick={() => setShowProfileMenu(!showProfileMenu)}
+              className="flex items-center gap-2 p-1 pr-2.5 rounded-full bg-zono-card border border-zono-border hover:border-zono-neonPink/50 transition-colors group"
+            >
+              <ProfileAvatar
+                avatarUrl={currentUser?.avatar_url}
+                name={currentUser?.display_name || 'My Profile'}
+                size="sm"
+                isOnline={true}
+                showOnlineBadge={true}
+              />
+              <span className="hidden md:inline text-xs font-semibold text-zono-ink group-hover:text-zono-neonPink max-w-[110px] truncate">
+                {currentUser?.display_name || 'My Profile'}
+              </span>
+              <ChevronDown className="w-3.5 h-3.5 text-zono-muted" />
+            </button>
+
+            {showProfileMenu && (
+              <div className="absolute right-0 mt-2 w-64 p-3 rounded-2xl bg-zono-surface border border-zono-border shadow-2xl z-50 space-y-2.5">
+                <div className="px-2 pb-2 border-b border-zono-border/70">
+                  <div className="text-xs font-bold text-zono-ink truncate">
+                    {currentUser?.display_name}
+                  </div>
+                  <div className="text-[11px] text-zono-neonPink truncate">
+                    @{currentUser?.username}
+                  </div>
+                </div>
+
+                {/* Theme Switcher inside Profile Menu */}
+                <div className="space-y-1.5 px-1">
+                  <div className="text-[11px] font-semibold text-zono-muted flex items-center gap-1.5">
+                    <Palette className="w-3.5 h-3.5 text-zono-neonPink" />
+                    <span>App Theme</span>
+                  </div>
+                  <ThemeSelector compact={true} />
+                </div>
+
+                <div className="space-y-1 pt-1 border-t border-zono-border/70">
+                  <Link
+                    href="/profile"
+                    onClick={() => setShowProfileMenu(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zono-ink hover:bg-zono-cardHover transition-colors"
+                  >
+                    <User className="w-4 h-4 text-zono-royalViolet" />
+                    <span>My Profile</span>
+                  </Link>
+                  <Link
+                    href="/couple"
+                    onClick={() => setShowProfileMenu(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zono-ink hover:bg-zono-cardHover transition-colors"
+                  >
+                    <Heart className="w-4 h-4 text-zono-neonPink" />
+                    <span>Our Couple Space</span>
+                  </Link>
+                  <Link
+                    href="/settings"
+                    onClick={() => setShowProfileMenu(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zono-ink hover:bg-zono-cardHover transition-colors"
+                  >
+                    <Settings className="w-4 h-4 text-zono-muted" />
+                    <span>Settings</span>
+                  </Link>
+                  <InstallAppButton
+                    variant="menu"
+                    label="Install App"
+                    onClickComplete={() => setShowProfileMenu(false)}
+                  />
+                </div>
+
+                <div className="pt-1 border-t border-zono-border/70">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setShowProfileMenu(false);
+                      await logout();
+                      router.push('/login');
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-red-500 hover:bg-red-500/10 transition-colors"
+                  >
+                    <LogOut className="w-4 h-4" />
+                    <span>Logout</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="lg:hidden mt-3 pt-3 border-t border-zono-border/50 flex flex-col gap-2 pb-2">
+        <div className="lg:hidden mt-3 pt-3 border-t border-zono-border/70 flex flex-col gap-1.5 pb-2">
           <form onSubmit={handleSearch} className="mb-2">
             <div className="relative flex items-center">
               <Search className="absolute left-3.5 w-4 h-4 text-zono-muted" />
@@ -113,46 +273,45 @@ export function Header() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search by username..."
-                className="w-full pl-10 pr-4 py-2 text-sm bg-zono-surface text-zono-softWhite rounded-xl border border-zono-border focus:outline-none focus:border-zono-neonPink"
+                className="w-full pl-10 pr-4 py-2 text-sm bg-zono-card text-zono-softWhite rounded-xl border border-zono-border focus:outline-none focus:border-zono-neonPink"
               />
             </div>
           </form>
 
-          <Link
-            href="/dashboard"
-            onClick={() => setMobileMenuOpen(false)}
-            className="px-3 py-2 text-sm rounded-xl text-zono-muted hover:text-white hover:bg-zono-surface"
-          >
+          <Link href="/dashboard" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 text-sm rounded-xl text-zono-ink hover:bg-zono-cardHover">
             Home
           </Link>
-          <Link
-            href="/search"
-            onClick={() => setMobileMenuOpen(false)}
-            className="px-3 py-2 text-sm rounded-xl text-zono-muted hover:text-white hover:bg-zono-surface"
-          >
+          <Link href="/couple" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 text-sm rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2">
+            <Heart className="w-4 h-4 text-zono-neonPink fill-current" />
+            <span>Couple Space</span>
+          </Link>
+          <Link href="/search" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 text-sm rounded-xl text-zono-ink hover:bg-zono-cardHover">
             Search People
           </Link>
-          <Link
-            href="/chat"
-            onClick={() => setMobileMenuOpen(false)}
-            className="px-3 py-2 text-sm rounded-xl text-zono-muted hover:text-white hover:bg-zono-surface flex items-center justify-between"
-          >
-            <span>My Chats</span>
+          <Link href="/chat" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 text-sm rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center justify-between">
+            <span className="flex items-center gap-2">
+              <MessageCircle className="w-4 h-4 text-zono-royalViolet" />
+              <span>My Chats</span>
+            </span>
+            {totalUnread > 0 && (
+              <span className="px-2 py-0.5 text-[10px] font-bold bg-zono-neonPink text-white rounded-full">
+                {totalUnread}
+              </span>
+            )}
           </Link>
-          <Link
-            href="/profile"
-            onClick={() => setMobileMenuOpen(false)}
-            className="px-3 py-2 text-sm rounded-xl text-zono-muted hover:text-white hover:bg-zono-surface"
-          >
+          <Link href="/profile" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 text-sm rounded-xl text-zono-ink hover:bg-zono-cardHover">
             My Profile
           </Link>
-          <Link
-            href="/settings"
-            onClick={() => setMobileMenuOpen(false)}
-            className="px-3 py-2 text-sm rounded-xl text-zono-muted hover:text-white hover:bg-zono-surface"
-          >
+          <Link href="/settings" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 text-sm rounded-xl text-zono-ink hover:bg-zono-cardHover">
             Settings
           </Link>
+          <div className="pt-1">
+            <InstallAppButton
+              variant="menu"
+              label="Take Love With You • Install App"
+              onClickComplete={() => setMobileMenuOpen(false)}
+            />
+          </div>
         </div>
       )}
     </header>

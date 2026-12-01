@@ -65,7 +65,7 @@ export default function ResetPasswordPage() {
 
       <div className="w-full max-w-md rounded-3xl p-6 sm:p-8 bg-zono-surface/85 border border-zono-border/80 backdrop-blur-xl shadow-2xl glow-card relative z-10">
         <div className="text-center space-y-1 mb-6">
-          <h2 className="text-xl font-bold text-white">Create New Password</h2>
+          <h2 className="text-xl font-bold text-zono-ink">Create New Password</h2>
           <p className="text-xs text-zono-muted">Enter and confirm your new secure password</p>
         </div>
 

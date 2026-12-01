@@ -1,25 +1,51 @@
 'use client';
 
-import { Conversation, Message, Profile, Moment } from '@/types/database';
+import { Conversation, Message, Profile, ChatWallpaperId } from '@/types/database';
 import { supabase } from '@/lib/supabase';
+import { authFetch, getAccessToken } from '@/lib/api-fetch';
 import { RealtimeChannel } from '@supabase/supabase-js';
+
+export type ConnectionState = 'connecting' | 'connected' | 'reconnecting';
+
+export interface PresenceEntry {
+  userId: string;
+  deviceId: string;
+  activity: 'idle' | 'typing' | 'recording_audio';
+  conversationId?: string | null;
+  onlineAt: string;
+}
 
 class ChatService {
   private activeChannels: Map<string, RealtimeChannel> = new Map();
+  private presenceChannel: RealtimeChannel | null = null;
+  private deviceId: string = '';
 
-  // --- Search Real Users (Fast Instagram-like Search with AbortSignal) ---
+  private getDeviceId(): string {
+    if (this.deviceId) return this.deviceId;
+    if (typeof window !== 'undefined') {
+      let id = sessionStorage.getItem('zono_device_id');
+      if (!id) {
+        id = `dev_${Math.random().toString(36).slice(2, 10)}`;
+        sessionStorage.setItem('zono_device_id', id);
+      }
+      this.deviceId = id;
+      return id;
+    }
+    return 'dev_ssr';
+  }
+
+  // --- Search Real Users ---
   public async searchUsers(query: string, currentUserId: string, signal?: AbortSignal): Promise<Profile[]> {
     const clean = query.trim();
     if (!clean) return [];
 
     try {
-      // 1. Fetch from high-speed search endpoint
       const params = new URLSearchParams({
         q: clean,
         currentUserId: currentUserId || '',
       });
 
-      const res = await fetch(`/api/users/search?${params.toString()}`, {
+      const res = await authFetch(`/api/users/search?${params.toString()}`, {
         method: 'GET',
         headers: { 'Content-Type': 'application/json' },
         signal,
@@ -27,30 +53,21 @@ class ChatService {
 
       if (res.ok) {
         const json = await res.json();
-        if (json.users && Array.isArray(json.users)) {
-          return json.users;
-        }
+        if (Array.isArray(json.users)) return json.users;
       }
 
-      // 2. Client-side fallback to Supabase query
       const { data, error } = await supabase
         .from('profiles')
-        .select('*')
+        .select('id, username, display_name, avatar_url, bio, is_online, show_online_status, last_seen_at')
         .eq('discoverable', true)
         .neq('id', currentUserId)
         .or(`username.ilike.%${clean.toLowerCase()}%,display_name.ilike.%${clean.toLowerCase()}%`)
         .limit(20);
 
-      if (error) {
-        return [];
-      }
-      return data || [];
+      if (error) return [];
+      return (data || []) as Profile[];
     } catch (err: any) {
-      if (err.name === 'AbortError') {
-        // Request was aborted by new keystroke, normal behavior
-        return [];
-      }
-      console.warn('User search error:', err);
+      if (err.name === 'AbortError') return [];
       return [];
     }
   }
@@ -58,22 +75,19 @@ class ChatService {
   // --- Get Profile by ID ---
   public async getProfileById(userId: string): Promise<Profile | null> {
     try {
-      // 1. Try server endpoint
-      const res = await fetch(`/api/users/${userId}`);
+      const res = await authFetch(`/api/users/${userId}`);
       if (res.ok) {
         const json = await res.json();
         if (json.profile) return json.profile;
       }
 
-      // 2. Direct Supabase query
       const { data, error } = await supabase
         .from('profiles')
         .select('*')
         .eq('id', userId)
         .maybeSingle();
 
-      if (error || !data) return null;
-      return data;
+      return !error && data ? (data as Profile) : null;
     } catch {
       return null;
     }
@@ -82,20 +96,16 @@ class ChatService {
   // --- Conversations ---
   public async getConversations(userId: string): Promise<Conversation[]> {
     try {
-      // 1. Try server endpoint
-      const res = await fetch(`/api/conversations?userId=${userId}`);
+      const res = await authFetch(`/api/conversations`);
       if (res.ok) {
         const json = await res.json();
-        if (json.conversations && Array.isArray(json.conversations)) {
-          // Attach other_user profiles
+        if (Array.isArray(json.conversations)) {
           const convs = json.conversations;
-          const otherUserIds = convs.map((c: any) =>
-            c.user1_id === userId ? c.user2_id : c.user1_id
+          const otherIds = Array.from(
+            new Set(convs.map((c: any) => (c.user1_id === userId ? c.user2_id : c.user1_id)))
           );
-          const profiles = await Promise.all(
-            otherUserIds.map((id: string) => this.getProfileById(id))
-          );
-          const profilesMap = new Map();
+          const profiles = await Promise.all(otherIds.map((id) => this.getProfileById(id as string)));
+          const profilesMap = new Map<string, Profile>();
           profiles.forEach((p) => {
             if (p) profilesMap.set(p.id, p);
           });
@@ -109,194 +119,78 @@ class ChatService {
           });
         }
       }
-
-      // 2. Direct Supabase query fallback
-      const { data: convData, error } = await supabase
-        .from('conversations')
-        .select(`
-          *,
-          messages:messages(id, content, sender_id, created_at, status, is_deleted)
-        `)
-        .or(`user1_id.eq.${userId},user2_id.eq.${userId}`)
-        .order('last_message_at', { ascending: false });
-
-      if (error || !convData) {
-        return [];
-      }
-
-      const otherUserIds = convData.map((c: any) =>
-        c.user1_id === userId ? c.user2_id : c.user1_id
-      );
-
-      let profilesMap: Map<string, Profile> = new Map();
-      if (otherUserIds.length > 0) {
-        const { data: profiles } = await supabase
-          .from('profiles')
-          .select('*')
-          .in('id', otherUserIds);
-
-        if (profiles) {
-          profiles.forEach((p) => profilesMap.set(p.id, p));
-        }
-      }
-
-      return convData.map((c: any) => {
-        const otherUserId = c.user1_id === userId ? c.user2_id : c.user1_id;
-        const otherUser = profilesMap.get(otherUserId);
-        const validMessages = (c.messages || []).filter((m: any) => !m.is_deleted);
-        const lastMsg = validMessages.length > 0 ? validMessages[validMessages.length - 1] : undefined;
-        const unreadCount = validMessages.filter(
-          (m: any) => m.sender_id !== userId && m.status !== 'read'
-        ).length;
-
-        return {
-          id: c.id,
-          user1_id: c.user1_id,
-          user2_id: c.user2_id,
-          last_message_at: c.last_message_at,
-          created_at: c.created_at,
-          updated_at: c.updated_at,
-          other_user: otherUser,
-          last_message: lastMsg,
-          unread_count: unreadCount,
-        };
-      });
-    } catch (err) {
-      console.warn('Error fetching conversations:', err);
+      return [];
+    } catch {
       return [];
     }
   }
 
   public async getConversationById(conversationId: string, currentUserId: string): Promise<Conversation | null> {
     try {
-      // 1. Try server endpoint
-      const res = await fetch(`/api/conversations?conversationId=${conversationId}`);
+      const res = await authFetch(`/api/conversations?conversationId=${encodeURIComponent(conversationId)}`);
       if (res.ok) {
         const json = await res.json();
         if (json.conversation) {
           const conv = json.conversation;
           const otherUserId = conv.user1_id === currentUserId ? conv.user2_id : conv.user1_id;
           const otherUser = await this.getProfileById(otherUserId);
-          return {
-            ...conv,
-            other_user: otherUser || undefined,
-          };
+          return { ...conv, other_user: otherUser || undefined };
         }
       }
-
-      // 2. Direct Supabase query fallback
-      const { data: conv, error } = await supabase
-        .from('conversations')
-        .select('*')
-        .eq('id', conversationId)
-        .maybeSingle();
-
-      if (error || !conv) return null;
-
-      const otherUserId = conv.user1_id === currentUserId ? conv.user2_id : conv.user1_id;
-      const otherUser = await this.getProfileById(otherUserId);
-
-      return {
-        ...conv,
-        other_user: otherUser || undefined,
-      };
+      return null;
     } catch {
       return null;
     }
   }
 
   public async getOrCreateConversation(user1Id: string, user2Id: string): Promise<Conversation> {
-    try {
-      // 1. Try server endpoint (guaranteed to handle creation & prevent duplicates)
-      const res = await fetch('/api/conversations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user1Id, user2Id }),
-      });
-
-      if (res.ok) {
-        const json = await res.json();
-        if (json.conversation) {
-          const otherId = json.conversation.user1_id === user1Id ? json.conversation.user2_id : json.conversation.user1_id;
-          const otherUser = await this.getProfileById(otherId);
-          return {
-            ...json.conversation,
-            other_user: otherUser || undefined,
-          };
-        }
-      }
-
-      // 2. Direct Supabase query fallback
-      const { data: existing } = await supabase
-        .from('conversations')
-        .select('*')
-        .or(
-          `and(user1_id.eq.${user1Id},user2_id.eq.${user2Id}),and(user1_id.eq.${user2Id},user2_id.eq.${user1Id})`
-        )
-        .maybeSingle();
-
-      if (existing) {
-        const otherUser = await this.getProfileById(user2Id);
-        return { ...existing, other_user: otherUser || undefined };
-      }
-
-      const { data: created, error } = await supabase
-        .from('conversations')
-        .insert({
-          user1_id: user1Id,
-          user2_id: user2Id,
-          last_message_at: new Date().toISOString(),
-        })
-        .select()
-        .single();
-
-      if (error) {
-        throw error;
-      }
-
-      await supabase.from('conversation_members').insert([
-        { conversation_id: created.id, user_id: user1Id },
-        { conversation_id: created.id, user_id: user2Id },
-      ]);
-
-      const otherUser = await this.getProfileById(user2Id);
-      return { ...created, other_user: otherUser || undefined };
-    } catch (err) {
-      console.error('Failed to create or get conversation:', err);
-      throw err;
+    const res = await authFetch('/api/conversations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user1Id, user2Id }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.conversation) {
+      throw new Error(json.error || 'Could not open conversation');
     }
+    const otherId = json.conversation.user1_id === user1Id ? json.conversation.user2_id : json.conversation.user1_id;
+    const otherUser = await this.getProfileById(otherId);
+    return { ...json.conversation, other_user: otherUser || undefined };
   }
 
-  // --- Real Messages from Database ---
-  public async getMessages(conversationId: string): Promise<Message[]> {
+  public async updateConversationPrefs(
+    conversationId: string,
+    prefs: { is_muted?: boolean; wallpaper?: ChatWallpaperId; partner_nickname?: string | null }
+  ) {
+    const res = await authFetch('/api/conversations', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ conversationId, ...prefs }),
+    });
+    return res.ok ? await res.json() : null;
+  }
+
+  // --- Messages (with Pagination) ---
+  public async getMessages(
+    conversationId: string,
+    options?: { limit?: number; before?: string }
+  ): Promise<{ messages: Message[]; hasMore: boolean }> {
     try {
-      // 1. Try server endpoint
-      const res = await fetch(`/api/messages?conversationId=${conversationId}`);
+      const params = new URLSearchParams({ conversationId });
+      if (options?.limit) params.set('limit', String(options.limit));
+      if (options?.before) params.set('before', options.before);
+
+      const res = await authFetch(`/api/messages?${params.toString()}`);
       if (res.ok) {
         const json = await res.json();
-        if (json.messages && Array.isArray(json.messages)) {
-          return json.messages;
-        }
+        return {
+          messages: Array.isArray(json.messages) ? json.messages : [],
+          hasMore: Boolean(json.hasMore),
+        };
       }
-
-      // 2. Direct Supabase query fallback
-      const { data, error } = await supabase
-        .from('messages')
-        .select(`
-          *,
-          attachments:message_attachments(*)
-        `)
-        .eq('conversation_id', conversationId)
-        .eq('is_deleted', false)
-        .order('created_at', { ascending: true });
-
-      if (error) {
-        return [];
-      }
-      return data || [];
-    } catch (err) {
-      console.warn('Network error loading messages:', err);
-      return [];
+      return { messages: [], hasMore: false };
+    } catch {
+      return { messages: [], hasMore: false };
     }
   }
 
@@ -304,179 +198,266 @@ class ChatService {
     conversationId: string,
     senderId: string,
     content: string,
-    attachments?: { url: string; name: string; type: 'image' | 'video' | 'audio' | 'document' }[],
-    replyToId?: string
+    attachments?: { url: string; name: string; type: 'image' | 'video' | 'audio' | 'document'; size?: number; duration_seconds?: number }[],
+    replyToId?: string,
+    clientId?: string
   ): Promise<Message | null> {
+    const res = await authFetch('/api/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        conversationId,
+        senderId,
+        content,
+        attachments,
+        replyToId,
+        clientId,
+      }),
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to send message');
+    }
+
+    const json = await res.json();
+    return json.message || null;
+  }
+
+  public async messageAction(payload: {
+    action: 'edit' | 'delete_for_me' | 'delete_for_everyone' | 'react' | 'pin' | 'star' | 'forward';
+    messageId: string;
+    conversationId: string;
+    content?: string;
+    emoji?: string;
+    targetConversationIds?: string[];
+  }) {
+    const res = await authFetch('/api/messages/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error || 'Action failed');
+    return json;
+  }
+
+  // --- Real Device Delivery & Read ACKs ---
+  public async sendAck(
+    conversationId: string,
+    action: 'delivered' | 'read',
+    messageIds?: string[]
+  ): Promise<void> {
     try {
-      // 1. Try server endpoint
-      const res = await fetch('/api/messages', {
+      await authFetch('/api/messages/ack', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          conversationId,
-          senderId,
-          content,
-          attachments,
-          replyToId,
-        }),
+        body: JSON.stringify({ conversationId, action, messageIds }),
+      });
+    } catch {}
+  }
+
+  // --- Global Multi-Device Realtime Presence ---
+  public joinGlobalPresence(
+    userId: string,
+    onPresenceChange: (onlineMap: Map<string, PresenceEntry[]>) => void
+  ) {
+    if (this.presenceChannel) {
+      this.presenceChannel.unsubscribe();
+      this.presenceChannel = null;
+    }
+
+    const devId = this.getDeviceId();
+    const channel = supabase.channel('zono_global_presence', {
+      config: { presence: { key: userId } },
+    });
+
+    const emitState = () => {
+      const state = channel.presenceState<PresenceEntry>();
+      const map = new Map<string, PresenceEntry[]>();
+      Object.entries(state).forEach(([key, entries]) => {
+        map.set(key, entries || []);
+      });
+      onPresenceChange(map);
+    };
+
+    channel
+      .on('presence', { event: 'sync' }, emitState)
+      .on('presence', { event: 'join' }, emitState)
+      .on('presence', { event: 'leave' }, emitState)
+      .subscribe(async (status) => {
+        if (status === 'SUBSCRIBED') {
+          await channel.track({
+            userId,
+            deviceId: devId,
+            activity: 'idle',
+            conversationId: null,
+            onlineAt: new Date().toISOString(),
+          });
+          this.pingServerPresence(true);
+        }
       });
 
-      if (res.ok) {
-        const json = await res.json();
-        if (json.message) {
-          return json.message;
-        }
+    this.presenceChannel = channel;
+
+    const handleVisibilityOrUnload = () => {
+      if (document.visibilityState === 'hidden') {
+        this.sendBeaconOffline();
+      } else {
+        channel.track({
+          userId,
+          deviceId: devId,
+          activity: 'idle',
+          conversationId: null,
+          onlineAt: new Date().toISOString(),
+        }).catch(() => {});
+        this.pingServerPresence(true);
       }
+    };
 
-      // 2. Direct Supabase query fallback
-      const { data: msgData, error: msgError } = await supabase
-        .from('messages')
-        .insert({
-          conversation_id: conversationId,
-          sender_id: senderId,
-          content,
-          reply_to_id: replyToId || null,
-          status: 'sent',
-        })
-        .select()
-        .single();
+    const handlePageHide = () => {
+      this.sendBeaconOffline();
+      channel.untrack().catch(() => {});
+    };
 
-      if (msgError || !msgData) {
-        console.error('Failed to send message:', msgError);
-        return null;
-      }
+    window.addEventListener('visibilitychange', handleVisibilityOrUnload);
+    window.addEventListener('pagehide', handlePageHide);
 
-      let insertedAttachments: any[] = [];
-      if (attachments && attachments.length > 0) {
-        const attachmentInserts = attachments.map((att) => ({
-          message_id: msgData.id,
-          file_url: att.url,
-          file_name: att.name,
-          file_type: att.type,
-          file_size: 0,
-        }));
-
-        const { data: attData } = await supabase
-          .from('message_attachments')
-          .insert(attachmentInserts)
-          .select();
-
-        insertedAttachments = attData || [];
-      }
-
-      await supabase
-        .from('conversations')
-        .update({ last_message_at: new Date().toISOString() })
-        .eq('id', conversationId);
-
-      return {
-        ...msgData,
-        attachments: insertedAttachments,
-      };
-    } catch (err) {
-      console.error('Error sending message:', err);
-      return null;
-    }
+    return () => {
+      window.removeEventListener('visibilitychange', handleVisibilityOrUnload);
+      window.removeEventListener('pagehide', handlePageHide);
+      channel.untrack().catch(() => {});
+      channel.unsubscribe();
+      if (this.presenceChannel === channel) this.presenceChannel = null;
+    };
   }
 
-  public async deleteMessage(messageId: string): Promise<boolean> {
+  public updatePresenceActivity(
+    userId: string,
+    activity: 'idle' | 'typing' | 'recording_audio',
+    conversationId: string | null = null
+  ) {
+    if (!this.presenceChannel) return;
+    this.presenceChannel
+      .track({
+        userId,
+        deviceId: this.getDeviceId(),
+        activity,
+        conversationId,
+        onlineAt: new Date().toISOString(),
+      })
+      .catch(() => {});
+  }
+
+  private async pingServerPresence(isOnline: boolean) {
     try {
-      const { error } = await supabase
-        .from('messages')
-        .update({ is_deleted: true })
-        .eq('id', messageId);
-
-      return !error;
-    } catch {
-      return false;
-    }
+      await authFetch('/api/presence', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isOnline }),
+      });
+    } catch {}
   }
 
-  public async markConversationAsRead(conversationId: string, currentUserId: string): Promise<void> {
+  private async sendBeaconOffline() {
     try {
-      await supabase
-        .from('messages')
-        .update({ status: 'read' })
-        .eq('conversation_id', conversationId)
-        .neq('sender_id', currentUserId)
-        .neq('status', 'read');
-    } catch (err) {
-      console.warn('Mark read error:', err);
-    }
+      const token = await getAccessToken();
+      if (!token || typeof navigator === 'undefined' || !navigator.sendBeacon) return;
+      const blob = new Blob([JSON.stringify({ isOnline: false, token })], {
+        type: 'application/json',
+      });
+      navigator.sendBeacon('/api/presence', blob);
+    } catch {}
   }
 
-  // --- Realtime Subscriptions (Supabase Realtime over WebSockets) ---
+  // --- Conversation Room WebSocket Subscriptions ---
   public subscribeToConversation(
     conversationId: string,
-    onNewMessage: (msg: Message) => void,
-    onTypingStatus?: (data: { userId: string; isTyping: boolean }) => void
+    handlers: {
+      onNewMessage?: (msg: Message) => void;
+      onMessageUpdated?: (msg: Message) => void;
+      onStatusUpdated?: (payload: { status: 'delivered' | 'read'; timestamp: string; messageIds: string[] }) => void;
+      onActivity?: (data: { userId: string; activity: 'idle' | 'typing' | 'recording_audio' }) => void;
+      onVirtualGesture?: (data: { senderId: string; gesture: 'heart' | 'hug' }) => void;
+      onConnectionState?: (state: ConnectionState) => void;
+    }
   ) {
     const channelName = `room_${conversationId}`;
-    
-    // Cleanup any existing channel for this room
     if (this.activeChannels.has(channelName)) {
       this.activeChannels.get(channelName)?.unsubscribe();
       this.activeChannels.delete(channelName);
     }
 
+    handlers.onConnectionState?.('connecting');
+
     const channel = supabase.channel(channelName, {
-      config: {
-        broadcast: { ack: true, self: false },
-        presence: { key: conversationId },
-      },
+      config: { broadcast: { ack: true, self: false } },
     });
 
-    // 1. Instant WebSocket Broadcast (sub-50ms message delivery)
     channel.on('broadcast', { event: 'new_message' }, (payload) => {
-      if (payload.payload) {
-        onNewMessage(payload.payload as Message);
-      }
+      if (payload.payload) handlers.onNewMessage?.(payload.payload as Message);
     });
 
-    // 2. PostgreSQL CDC changes on messages table
-    channel.on(
-      'postgres_changes',
-      {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'messages',
-        filter: `conversation_id=eq.${conversationId}`,
-      },
-      async (payload) => {
-        // Fetch full message with attachments
-        const { data } = await supabase
-          .from('messages')
-          .select('*, attachments:message_attachments(*)')
-          .eq('id', payload.new.id)
-          .single();
+    channel.on('broadcast', { event: 'message_updated' }, (payload) => {
+      if (payload.payload) handlers.onMessageUpdated?.(payload.payload as Message);
+    });
 
-        if (data) {
-          onNewMessage(data);
-        } else {
-          onNewMessage(payload.new as Message);
-        }
-      }
-    );
+    channel.on('broadcast', { event: 'message_status_updated' }, (payload) => {
+      if (payload.payload) handlers.onStatusUpdated?.(payload.payload);
+    });
 
-    // 3. Broadcast for live typing indicators
-    if (onTypingStatus) {
-      channel.on('broadcast', { event: 'typing' }, (payload) => {
-        onTypingStatus(payload.payload);
-      });
-    }
+    channel.on('broadcast', { event: 'activity' }, (payload) => {
+      if (payload.payload) handlers.onActivity?.(payload.payload);
+    });
 
-    channel.subscribe();
+    channel.on('broadcast', { event: 'virtual_gesture' }, (payload) => {
+      if (payload.payload) handlers.onVirtualGesture?.(payload.payload);
+    });
+
+    channel.subscribe((status) => {
+      if (status === 'SUBSCRIBED') handlers.onConnectionState?.('connected');
+      else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') handlers.onConnectionState?.('reconnecting');
+    });
+
     this.activeChannels.set(channelName, channel);
 
     return () => {
       channel.unsubscribe();
-      this.activeChannels.delete(channelName);
+      if (this.activeChannels.get(channelName) === channel) {
+        this.activeChannels.delete(channelName);
+      }
     };
   }
 
+  public sendRoomActivity(
+    conversationId: string,
+    userId: string,
+    activity: 'idle' | 'typing' | 'recording_audio'
+  ) {
+    const channel = this.activeChannels.get(`room_${conversationId}`);
+    if (channel) {
+      channel.send({
+        type: 'broadcast',
+        event: 'activity',
+        payload: { userId, activity },
+      });
+    }
+    this.updatePresenceActivity(userId, activity, conversationId);
+  }
+
+  public sendVirtualGesture(conversationId: string, senderId: string, gesture: 'heart' | 'hug') {
+    const channel = this.activeChannels.get(`room_${conversationId}`);
+    if (channel) {
+      channel.send({
+        type: 'broadcast',
+        event: 'virtual_gesture',
+        payload: { senderId, gesture },
+      });
+    }
+  }
+
   public broadcastNewMessage(conversationId: string, message: Message) {
-    const channelName = `room_${conversationId}`;
-    const channel = this.activeChannels.get(channelName);
+    const channel = this.activeChannels.get(`room_${conversationId}`);
     if (channel) {
       channel.send({
         type: 'broadcast',
@@ -486,19 +467,7 @@ class ChatService {
     }
   }
 
-  public sendTypingStatus(conversationId: string, userId: string, isTyping: boolean) {
-    const channelName = `room_${conversationId}`;
-    const channel = this.activeChannels.get(channelName);
-    if (channel) {
-      channel.send({
-        type: 'broadcast',
-        event: 'typing',
-        payload: { userId, isTyping },
-      });
-    }
-  }
-
-  // Subscribe to user-specific real-time events (conversations created, profile updates)
+  // User-level channel: cross-conversation updates, instant delivery ACKs, couple space sync
   public subscribeToUserEvents(
     userId: string,
     onEvent: (event: string, payload: any) => void
@@ -510,93 +479,30 @@ class ChatService {
     }
 
     const channel = supabase.channel(channelName, {
-      config: {
-        broadcast: { ack: true, self: false },
-      },
+      config: { broadcast: { ack: true, self: false } },
     });
 
-    channel.on('broadcast', { event: 'conversation_created' }, (payload) => {
-      onEvent('conversation_created', payload.payload);
-    });
-
-    channel.on('broadcast', { event: 'profile_updated' }, (payload) => {
-      onEvent('profile_updated', payload.payload);
-    });
+    for (const evt of [
+      'new_message',
+      'message_status_updated',
+      'conversation_created',
+      'profile_updated',
+      'couple_updated',
+    ]) {
+      channel.on('broadcast', { event: evt }, (payload) => {
+        onEvent(evt, payload.payload);
+      });
+    }
 
     channel.subscribe();
     this.activeChannels.set(channelName, channel);
 
     return () => {
       channel.unsubscribe();
-      this.activeChannels.delete(channelName);
-    };
-  }
-
-  // --- Moments (Real Database) ---
-  public async getMoments(): Promise<Moment[]> {
-    try {
-      const { data, error } = await supabase
-        .from('moments')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        console.warn('Error fetching moments:', error);
-        return [];
+      if (this.activeChannels.get(channelName) === channel) {
+        this.activeChannels.delete(channelName);
       }
-      return data || [];
-    } catch {
-      return [];
-    }
-  }
-
-  public async addMoment(userId: string, imageUrl: string, caption?: string): Promise<Moment | null> {
-    try {
-      const { data, error } = await supabase
-        .from('moments')
-        .insert({
-          user_id: userId,
-          image_url: imageUrl,
-          caption: caption || null,
-          is_favorite: false,
-          taken_at: new Date().toISOString(),
-        })
-        .select()
-        .single();
-
-      if (error) throw error;
-      return data;
-    } catch (err) {
-      console.error('Failed to add moment:', err);
-      return null;
-    }
-  }
-
-  public async toggleMomentFavorite(momentId: string, currentStatus: boolean): Promise<boolean> {
-    try {
-      const { error } = await supabase
-        .from('moments')
-        .update({ is_favorite: !currentStatus })
-        .eq('id', momentId);
-
-      return !error ? !currentStatus : currentStatus;
-    } catch {
-      return currentStatus;
-    }
-  }
-
-  public async deleteMoment(momentId: string, userId: string): Promise<boolean> {
-    try {
-      const { error } = await supabase
-        .from('moments')
-        .delete()
-        .eq('id', momentId)
-        .eq('user_id', userId);
-
-      return !error;
-    } catch {
-      return false;
-    }
+    };
   }
 }
 

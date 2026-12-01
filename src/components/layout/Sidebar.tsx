@@ -10,21 +10,27 @@ import {
   User,
   Settings,
   LogOut,
+  Heart,
   Crown,
 } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar';
+import { InstallAppButton } from '@/components/pwa/InstallAppButton';
 import { useAuth } from '@/lib/auth-context';
+import { useConversations } from '@/lib/use-chat-queries';
 
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const { currentUser, logout } = useAuth();
+  const { data: conversations = [] } = useConversations(currentUser?.id);
+  const totalUnread = conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0);
 
   const navItems = [
     { label: 'Home', href: '/dashboard', icon: Home },
+    { label: 'My Chats', href: '/chat', icon: MessageCircle, badge: totalUnread },
+    { label: 'Couple Space', href: '/couple', icon: Heart },
     { label: 'Search People', href: '/search', icon: Search },
-    { label: 'My Chats', href: '/chat', icon: MessageCircle },
     { label: 'My Profile', href: '/profile', icon: User },
     { label: 'Settings', href: '/settings', icon: Settings },
   ];
@@ -35,14 +41,12 @@ export function Sidebar() {
   };
 
   return (
-    <aside className="hidden lg:flex flex-col w-64 h-screen sticky top-0 bg-zono-midnight/90 backdrop-blur-xl border-r border-zono-border/50 p-5 select-none z-30">
-      {/* Brand Logo */}
-      <div className="mb-8 pt-2 px-2">
+    <aside className="hidden lg:flex flex-col w-64 h-screen sticky top-0 bg-zono-surface/90 backdrop-blur-xl border-r border-zono-border p-5 select-none z-30">
+      <div className="mb-7 pt-2 px-2">
         <Logo size="md" href="/dashboard" />
       </div>
 
-      {/* Navigation Links */}
-      <nav className="flex-1 space-y-1.5">
+      <nav className="flex-1 space-y-1.5 overflow-y-auto">
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive =
@@ -55,56 +59,73 @@ export function Sidebar() {
               prefetch={true}
               className={`flex items-center justify-between px-4 py-3 rounded-2xl font-medium text-sm transition-all duration-200 group ${
                 isActive
-                  ? 'bg-gradient-to-r from-zono-royalViolet to-zono-deepPurple text-white shadow-lg shadow-zono-royalViolet/25 border border-zono-neonPink/30'
-                  : 'text-zono-muted hover:text-zono-softWhite hover:bg-zono-surface/60'
+                  ? 'neon-btn-primary text-white shadow-md'
+                  : 'text-zono-muted hover:text-zono-ink hover:bg-zono-cardHover'
               }`}
             >
               <div className="flex items-center gap-3.5">
                 <Icon
                   className={`w-5 h-5 transition-colors ${
-                    isActive ? 'text-zono-softWhite' : 'text-zono-muted group-hover:text-zono-neonPink'
+                    isActive ? 'text-white' : 'text-zono-muted group-hover:text-zono-neonPink'
                   }`}
                 />
                 <span>{item.label}</span>
               </div>
+              {item.badge && item.badge > 0 ? (
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    isActive ? 'bg-white text-zono-neonPink' : 'bg-zono-neonPink text-white'
+                  }`}
+                >
+                  {item.badge > 99 ? '99+' : item.badge}
+                </span>
+              ) : null}
             </Link>
           );
         })}
 
         <button
+          type="button"
           onClick={handleLogout}
-          className="w-full flex items-center gap-3.5 px-4 py-3 rounded-2xl font-medium text-sm text-zono-muted hover:text-red-400 hover:bg-red-500/10 transition-colors"
+          className="w-full flex items-center gap-3.5 px-4 py-3 rounded-2xl font-medium text-sm text-zono-muted hover:text-red-500 hover:bg-red-500/10 transition-colors"
         >
           <LogOut className="w-5 h-5" />
           <span>Logout</span>
         </button>
       </nav>
 
-      {/* User Status Card */}
-      {currentUser && (
-        <div className="mb-4 p-3 rounded-2xl bg-zono-surface/80 border border-zono-border/60 flex items-center gap-3">
-          <ProfileAvatar
-            avatarUrl={currentUser.avatar_url}
-            name={currentUser.display_name}
-            size="sm"
-            isOnline={true}
-            showOnlineBadge={true}
-          />
-          <div className="min-w-0 flex-1">
-            <div className="text-xs font-bold text-white truncate">{currentUser.display_name}</div>
-            <div className="text-[11px] text-zono-neonPink font-medium truncate">@{currentUser.username}</div>
-          </div>
-        </div>
-      )}
+      <div className="space-y-3 pt-3">
+        <InstallAppButton variant="soft" label="Install ZONO App" className="w-full" />
 
-      {/* Bottom Premium Card */}
-      <div className="p-3.5 rounded-2xl bg-gradient-to-br from-zono-card to-zono-deepPurple border border-zono-border/80 shadow-inner flex items-center gap-3">
-        <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400">
-          <Crown className="w-5 h-5" />
-        </div>
-        <div>
-          <div className="text-xs font-bold text-white">Premium</div>
-          <div className="text-[11px] text-zono-muted">Privacy First</div>
+        {currentUser && (
+          <Link
+            href="/profile"
+            className="p-3 rounded-2xl bg-zono-card border border-zono-border flex items-center gap-3 hover:border-zono-neonPink/40 transition-colors"
+          >
+            <ProfileAvatar
+              avatarUrl={currentUser.avatar_url}
+              name={currentUser.display_name}
+              size="sm"
+              isOnline={true}
+              showOnlineBadge={true}
+            />
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-bold text-zono-ink truncate">{currentUser.display_name}</div>
+              <div className="text-[11px] text-zono-neonPink font-medium truncate">
+                @{currentUser.username}
+              </div>
+            </div>
+          </Link>
+        )}
+
+        <div className="p-3 rounded-2xl bg-gradient-to-br from-zono-surfaceLight to-zono-deepPurple/60 border border-zono-border flex items-center gap-3">
+          <div className="flex items-center justify-center w-8 h-8 rounded-xl bg-amber-500/15 text-amber-500">
+            <Crown className="w-4 h-4" />
+          </div>
+          <div>
+            <div className="text-xs font-bold text-zono-ink">Private & Secure</div>
+            <div className="text-[10px] text-zono-muted">Just for Two</div>
+          </div>
         </div>
       </div>
     </aside>

@@ -1,35 +1,35 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
+import { requireAuthenticatedUser } from '@/lib/api-auth';
 
-// In-memory LRU-like profile cache to reduce latency from ~1700ms to <1ms
+export const dynamic = 'force-dynamic';
+
 interface CachedProfile {
   profile: any;
   timestamp: number;
 }
 const profileCache = new Map<string, CachedProfile>();
-const CACHE_TTL_MS = 60 * 1000; // 60 seconds
-
-function invalidateProfileCache(userId: string) {
-  profileCache.delete(userId);
-}
+const CACHE_TTL_MS = 60 * 1000;
 
 export async function GET(
   request: Request,
   { params }: { params: { id: string } }
 ) {
+  const { user, errorResponse } = await requireAuthenticatedUser(request);
+  if (errorResponse) return errorResponse;
+
   try {
     const userId = params.id;
     if (!userId) {
       return NextResponse.json({ error: 'User ID is required' }, { status: 400 });
     }
 
-    // Check memory cache
     const cached = profileCache.get(userId);
     if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
-      return NextResponse.json({ profile: cached.profile });
+      const sanitized = sanitizeProfileForViewer(cached.profile, user.id);
+      return NextResponse.json({ profile: sanitized });
     }
 
-    // 1. Try profiles table
     try {
       const { data: profile, error } = await supabaseAdmin
         .from('profiles')
@@ -39,11 +39,10 @@ export async function GET(
 
       if (!error && profile) {
         profileCache.set(userId, { profile, timestamp: Date.now() });
-        return NextResponse.json({ profile });
+        return NextResponse.json({ profile: sanitizeProfileForViewer(profile, user.id) });
       }
     } catch {}
 
-    // 2. Fallback to auth.users metadata
     try {
       const { data: userRes, error: userError } = await supabaseAdmin.auth.admin.getUserById(userId);
       if (!userError && userRes?.user) {
@@ -62,13 +61,14 @@ export async function GET(
           last_seen_at: u.last_sign_in_at || u.created_at,
           discoverable: meta.discoverable ?? true,
           show_online_status: meta.show_online_status ?? true,
+          show_last_seen: meta.show_last_seen ?? true,
           show_read_receipts: meta.show_read_receipts ?? true,
           created_at: u.created_at,
           updated_at: u.updated_at,
         };
 
         profileCache.set(userId, { profile, timestamp: Date.now() });
-        return NextResponse.json({ profile });
+        return NextResponse.json({ profile: sanitizeProfileForViewer(profile, user.id) });
       }
     } catch {}
 
@@ -78,22 +78,50 @@ export async function GET(
   }
 }
 
+function sanitizeProfileForViewer(profile: any, viewerId: string) {
+  if (!profile || profile.id === viewerId) return profile;
+  return {
+    ...profile,
+    phone: '', // Never leak another user's private phone number
+    recovery_email: null,
+    is_online: profile.show_online_status === false ? false : profile.is_online,
+    last_seen_at: profile.show_last_seen === false ? undefined : profile.last_seen_at,
+  };
+}
+
 export async function PATCH(
   request: Request,
   { params }: { params: { id: string } }
 ) {
+  const { user, errorResponse } = await requireAuthenticatedUser(request);
+  if (errorResponse) return errorResponse;
+
   try {
     const userId = params.id;
-    if (!userId) {
-      return NextResponse.json({ error: 'User ID is required' }, { status: 400 });
+    if (!userId || user.id !== userId) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    const updates = await request.json();
+    const rawUpdates = await request.json();
+    const allowedFields = [
+      'display_name',
+      'username',
+      'gender',
+      'avatar_url',
+      'bio',
+      'recovery_email',
+      'discoverable',
+      'show_online_status',
+      'show_last_seen',
+      'show_read_receipts',
+    ];
+    const updates: Record<string, any> = {};
+    for (const key of allowedFields) {
+      if (rawUpdates[key] !== undefined) updates[key] = rawUpdates[key];
+    }
 
-    // Invalidate local memory cache immediately
     profileCache.delete(userId);
 
-    // 1. Update in profiles table if it exists
     let updatedProfile = null;
     try {
       const { data, error } = await supabaseAdmin
@@ -111,35 +139,24 @@ export async function PATCH(
       }
     } catch {}
 
-    // 2. Update auth.users metadata to ensure persistence across all fallbacks
     try {
       const { data: userData, error: userError } = await supabaseAdmin.auth.admin.updateUserById(userId, {
         user_metadata: updates,
       });
-
-      if (!userError && userData?.user) {
+      if (!userError && userData?.user && !updatedProfile) {
         const meta = userData.user.user_metadata || {};
-        if (!updatedProfile) {
-          updatedProfile = {
-            id: userId,
-            ...meta,
-            updated_at: new Date().toISOString(),
-          };
-        }
+        updatedProfile = { id: userId, ...meta, updated_at: new Date().toISOString() };
       }
     } catch {}
 
     if (updatedProfile) {
       profileCache.set(userId, { profile: updatedProfile, timestamp: Date.now() });
 
-      // Broadcast profile update via Supabase Realtime so chat partners see updated name / avatar instantly
       try {
         await supabaseAdmin
           .channel(`user_${userId}`)
-          .httpSend('profile_updated', { profile: updatedProfile });
-      } catch (broadcastErr) {
-        console.warn('Profile broadcast notice:', broadcastErr);
-      }
+          .httpSend('profile_updated', { profile: sanitizeProfileForViewer(updatedProfile, '') });
+      } catch {}
 
       return NextResponse.json({ success: true, profile: updatedProfile });
     }

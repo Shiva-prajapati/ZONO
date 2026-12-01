@@ -71,7 +71,7 @@ export function ProfileAvatar({
 
       {showOnlineBadge && isOnline && (
         <span
-          className={`absolute bottom-0 right-0 rounded-full bg-emerald-500 ring-zono-midnight ${badgeSizes[size]}`}
+          className={`absolute bottom-0 right-0 rounded-full bg-emerald-500 ring-zono-surface ${badgeSizes[size]}`}
           title="Active now"
         />
       )}

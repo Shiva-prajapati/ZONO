@@ -16,6 +16,7 @@ import {
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar';
 import { useAuth } from '@/lib/auth-context';
+import { usePresence } from '@/lib/presence-context';
 import { chatService } from '@/lib/chat-service';
 import { useUserProfile } from '@/lib/use-chat-queries';
 import { Profile } from '@/types/database';
@@ -26,6 +27,7 @@ export default function ProfilePreviewPage() {
   const userId = params.id as string;
 
   const { currentUser, blockUser, reportUser, blockedUserIds } = useAuth();
+  const { isUserOnline } = usePresence();
   const { data: profile, isLoading: loading } = useUserProfile(userId);
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [reportReason, setReportReason] = useState('Harassment or Spam');
@@ -70,7 +72,7 @@ export default function ProfilePreviewPage() {
           </div>
         ) : !profile ? (
           <div className="text-center py-12 p-8 rounded-3xl bg-zono-surface/50 border border-zono-border">
-            <h3 className="text-lg font-bold text-white mb-2">Profile Not Found</h3>
+            <h3 className="text-lg font-bold text-zono-ink mb-2">Profile Not Found</h3>
             <p className="text-xs text-zono-muted mb-4">
               This profile doesn't exist or has restricted privacy settings.
             </p>
@@ -92,20 +94,24 @@ export default function ProfilePreviewPage() {
                 avatarUrl={profile.avatar_url}
                 name={profile.display_name}
                 size="2xl"
-                isOnline={profile.is_online}
+                isOnline={isUserOnline(profile.id, profile.show_online_status, profile.is_online)}
                 showOnlineBadge={true}
                 className="shadow-2xl shadow-zono-neonPink/25"
               />
 
               {/* Names & Tag */}
               <div className="space-y-1">
-                <h2 className="text-2xl font-bold text-white flex items-center justify-center gap-2">
+                <h2 className="text-2xl font-bold text-zono-ink flex items-center justify-center gap-2">
                   <span>{profile.display_name}</span>
                   <Heart className="w-5 h-5 text-zono-neonPink fill-current" />
                 </h2>
                 <p className="text-sm font-semibold text-zono-neonPink">@{profile.username}</p>
-                {profile.is_online ? (
-                  <p className="text-xs text-emerald-400 font-medium">🟢 Active now</p>
+                {isUserOnline(profile.id, profile.show_online_status, profile.is_online) ? (
+                  <p className="text-xs text-emerald-500 font-medium">🟢 Online now</p>
+                ) : profile.last_seen_at && profile.show_last_seen !== false ? (
+                  <p className="text-xs text-zono-muted">
+                    Last seen {new Date(profile.last_seen_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
+                  </p>
                 ) : (
                   <p className="text-xs text-zono-muted">Offline</p>
                 )}

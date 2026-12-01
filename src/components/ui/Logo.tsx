@@ -64,7 +64,7 @@ export function Logo({ size = 'md', showText = true, className = '', href = '/' 
       </div>
 
       {showText && (
-        <span className={`font-black text-white ${textSizes[size]}`}>
+        <span className={`font-black text-zono-ink ${textSizes[size]}`}>
           ZONO
         </span>
       )}

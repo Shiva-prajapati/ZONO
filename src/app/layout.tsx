@@ -2,6 +2,10 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { AuthProvider } from '@/lib/auth-context';
 import { ReactQueryProvider } from '@/lib/query-provider';
+import { ThemeProvider } from '@/lib/theme-context';
+import { PWAProvider } from '@/lib/pwa-context';
+import { PresenceProvider } from '@/lib/presence-context';
+import { UpdateBanner } from '@/components/pwa/UpdateBanner';
 
 const rawSiteUrl =
   process.env.NEXT_PUBLIC_SITE_URL ||
@@ -11,10 +15,15 @@ const siteUrl = rawSiteUrl.startsWith('http') ? rawSiteUrl : `https://${rawSiteU
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: 'ZONO — Your Space. Your People. Your Moments.',
-  description: 'A little world, just for two. Premium, private one-to-one messaging and photo memories.',
+  description: 'A little world, just for two. Private couple messaging, love notes, voice messages, and shared memories.',
   applicationName: 'ZONO',
   authors: [{ name: 'ZONO' }],
-  keywords: ['ZONO', 'Private Messaging', 'Chat', 'Moments', 'End-to-End Privacy'],
+  keywords: ['ZONO', 'Private Messaging', 'Couple Chat', 'Moments', 'PWA'],
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'ZONO',
+  },
   icons: {
     icon: [
       { url: '/favicon.ico', sizes: '32x32' },
@@ -30,8 +39,8 @@ export const metadata: Metadata = {
   manifest: '/manifest.json',
   openGraph: {
     title: 'ZONO — Your Space. Your People. Your Moments.',
-    description: 'A little world, just for two. Premium, private one-to-one messaging and photo memories.',
-    url: 'https://zono.app',
+    description: 'A little world, just for two. Private couple messaging and shared moments.',
+    url: siteUrl,
     siteName: 'ZONO',
     images: [
       {
@@ -47,28 +56,56 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#100D1D',
+  themeColor: '#FFF4F8',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
-  userScalable: false,
+  viewportFit: 'cover',
 };
+
+const themeInitScript = `
+(function() {
+  try {
+    var pref = localStorage.getItem('zono_theme') || 'light';
+    var resolved = pref === 'system'
+      ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+      : (pref === 'dark' ? 'dark' : 'light');
+    var root = document.documentElement;
+    if (resolved === 'dark') {
+      root.classList.add('theme-dark');
+      root.classList.remove('theme-light');
+    } else {
+      root.classList.remove('theme-dark');
+      root.classList.add('theme-light');
+    }
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', resolved === 'dark' ? '#100D1D' : '#FFF4F8');
+  } catch (e) {}
+})();
+`;
 
 export default function RootLayout({
   children,
-}: {
+}: Readonly<{
   children: React.ReactNode;
-}) {
+}>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
-        <link rel="icon" href="/favicon.ico" sizes="any" />
-        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className="bg-zono-midnight text-zono-softWhite antialiased selection:bg-zono-neonPink selection:text-white">
+      <body className="antialiased min-h-screen bg-zono-midnight text-zono-softWhite">
         <ReactQueryProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <ThemeProvider>
+            <PWAProvider>
+              <AuthProvider>
+                <PresenceProvider>
+                  {children}
+                  <UpdateBanner />
+                </PresenceProvider>
+              </AuthProvider>
+            </PWAProvider>
+          </ThemeProvider>
         </ReactQueryProvider>
       </body>
     </html>

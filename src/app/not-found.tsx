@@ -17,7 +17,7 @@ export default function NotFound() {
           <h1 className="text-8xl font-black tracking-tighter text-transparent bg-clip-text bg-gradient-to-r from-purple-400 via-pink-500 to-purple-600 drop-shadow-[0_0_25px_rgba(240,44,155,0.4)]">
             404
           </h1>
-          <h2 className="text-xl font-bold text-white mt-2 flex items-center justify-center gap-1.5">
+          <h2 className="text-xl font-bold text-zono-ink mt-2 flex items-center justify-center gap-1.5">
             <span>Space Not Found</span>
             <Heart className="w-4 h-4 text-zono-neonPink fill-current" />
           </h2>

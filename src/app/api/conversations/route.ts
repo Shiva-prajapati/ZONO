@@ -1,168 +1,196 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
-import {
-  findOrCreateLocalConversation,
-  getLocalConversations,
-  getLocalMessages,
-} from '@/lib/server-chat-store';
+import { requireAuthenticatedUser, verifyConversationParticipant } from '@/lib/api-auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
+  const { user, errorResponse } = await requireAuthenticatedUser(request);
+  if (errorResponse) return errorResponse;
+
   try {
     const { user1Id, user2Id } = await request.json();
-    if (!user1Id || !user2Id) {
-      return NextResponse.json({ error: 'Both user1Id and user2Id are required' }, { status: 400 });
+    const initiatorId = user.id;
+
+    if (user1Id && user1Id !== initiatorId) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+    if (!user2Id || initiatorId === user2Id) {
+      return NextResponse.json({ error: 'Valid recipient ID is required' }, { status: 400 });
     }
 
-    if (user1Id === user2Id) {
-      return NextResponse.json({ error: 'Cannot start conversation with yourself' }, { status: 400 });
-    }
+    // Check existing conversation in either direction
+    const { data: existing, error: findError } = await supabaseAdmin
+      .from('conversations')
+      .select('*')
+      .or(
+        `and(user1_id.eq.${initiatorId},user2_id.eq.${user2Id}),and(user1_id.eq.${user2Id},user2_id.eq.${initiatorId})`
+      )
+      .maybeSingle();
 
-    let finalConv = null;
+    let finalConv = existing;
 
-    // 1. Try Supabase PostgreSQL conversations table first
-    try {
-      const { data: existing, error: findError } = await supabaseAdmin
+    if (!findError && !finalConv) {
+      const { data: created, error: createError } = await supabaseAdmin
         .from('conversations')
-        .select('*')
-        .or(
-          `and(user1_id.eq.${user1Id},user2_id.eq.${user2Id}),and(user1_id.eq.${user2Id},user2_id.eq.${user1Id})`
-        )
-        .maybeSingle();
+        .insert({
+          user1_id: initiatorId,
+          user2_id: user2Id,
+          last_message_at: new Date().toISOString(),
+        })
+        .select()
+        .single();
 
-      if (!findError && existing) {
-        finalConv = existing;
-      } else if (!findError) {
-        const { data: created, error: createError } = await supabaseAdmin
-          .from('conversations')
-          .insert({
-            user1_id: user1Id,
-            user2_id: user2Id,
-            last_message_at: new Date().toISOString(),
-          })
-          .select()
-          .single();
-
-        if (!createError && created) {
-          // Add membership records
-          await supabaseAdmin.from('conversation_members').insert([
-            { conversation_id: created.id, user_id: user1Id },
-            { conversation_id: created.id, user_id: user2Id },
-          ]);
-          finalConv = created;
-        }
+      if (createError || !created) {
+        return NextResponse.json(
+          { error: createError?.message || 'Could not create conversation' },
+          { status: 500 }
+        );
       }
-    } catch (dbErr) {
-      console.warn('Supabase conversations table query fallback:', dbErr);
+
+      await supabaseAdmin.from('conversation_members').upsert([
+        { conversation_id: created.id, user_id: initiatorId },
+        { conversation_id: created.id, user_id: user2Id },
+      ]);
+      finalConv = created;
     }
 
-    // 2. Resilient Fallback Store (Ensures conversation is NEVER lost)
-    if (!finalConv) {
-      finalConv = findOrCreateLocalConversation(user1Id, user2Id);
-    }
-
-    // Broadcast new conversation notice over Realtime to both participants
     try {
       await Promise.all([
-        supabaseAdmin.channel(`user_${user1Id}`).httpSend('conversation_created', { conversation: finalConv }),
-        supabaseAdmin.channel(`user_${user2Id}`).httpSend('conversation_created', { conversation: finalConv }),
+        supabaseAdmin
+          .channel(`user_${initiatorId}`)
+          .httpSend('conversation_created', { conversation: finalConv }),
+        supabaseAdmin
+          .channel(`user_${user2Id}`)
+          .httpSend('conversation_created', { conversation: finalConv }),
       ]);
-    } catch (rtErr) {
-      console.warn('Realtime conversation broadcast:', rtErr);
-    }
+    } catch {}
 
     return NextResponse.json({ conversation: finalConv });
   } catch (err: any) {
-    console.error('Conversations POST error:', err);
     return NextResponse.json({ error: err.message || 'Failed to start conversation' }, { status: 500 });
   }
 }
 
 export async function GET(request: Request) {
+  const { user, errorResponse } = await requireAuthenticatedUser(request);
+  if (errorResponse) return errorResponse;
+
   try {
     const { searchParams } = new URL(request.url);
-    const userId = searchParams.get('userId');
     const convId = searchParams.get('conversationId');
 
     if (convId) {
-      // Get single conversation
-      try {
-        const { data: conv, error } = await supabaseAdmin
-          .from('conversations')
-          .select('*')
-          .eq('id', convId)
-          .maybeSingle();
-
-        if (!error && conv) {
-          return NextResponse.json({ conversation: conv });
-        }
-      } catch {}
-
-      const local = getLocalConversations().find((c) => c.id === convId);
-      if (local) {
-        return NextResponse.json({ conversation: local });
+      const { allowed, conversation } = await verifyConversationParticipant(convId, user.id);
+      if (!allowed || !conversation) {
+        return NextResponse.json({ error: 'Conversation not found' }, { status: 404 });
       }
-      return NextResponse.json({ error: 'Conversation not found' }, { status: 404 });
+      const { data: member } = await supabaseAdmin
+        .from('conversation_members')
+        .select('is_muted, wallpaper, partner_nickname')
+        .eq('conversation_id', convId)
+        .eq('user_id', user.id)
+        .maybeSingle();
+
+      return NextResponse.json({
+        conversation: {
+          ...conversation,
+          is_muted: member?.is_muted ?? false,
+          wallpaper: member?.wallpaper || 'romantic-default',
+          partner_nickname: member?.partner_nickname || null,
+        },
+      });
     }
 
-    if (!userId) {
-      return NextResponse.json({ error: 'userId parameter is required' }, { status: 400 });
+    const { data: convData, error } = await supabaseAdmin
+      .from('conversations')
+      .select(`
+        *,
+        messages:messages(id, content, sender_id, created_at, status, is_deleted, deleted_for_user_ids)
+      `)
+      .or(`user1_id.eq.${user.id},user2_id.eq.${user.id}`)
+      .order('last_message_at', { ascending: false });
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    // 1. Try Supabase table
-    try {
-      const { data: convData, error } = await supabaseAdmin
-        .from('conversations')
-        .select(`
-          *,
-          messages:messages(id, content, sender_id, created_at, status, is_deleted)
-        `)
-        .or(`user1_id.eq.${userId},user2_id.eq.${userId}`)
-        .order('last_message_at', { ascending: false });
+    const convIds = (convData || []).map((c: any) => c.id);
+    const memberMap = new Map<string, any>();
+    if (convIds.length > 0) {
+      const { data: members } = await supabaseAdmin
+        .from('conversation_members')
+        .select('conversation_id, is_muted, wallpaper, partner_nickname')
+        .eq('user_id', user.id)
+        .in('conversation_id', convIds);
+      (members || []).forEach((m: any) => memberMap.set(m.conversation_id, m));
+    }
 
-      if (!error && Array.isArray(convData)) {
-        const formattedSupabase = convData.map((c: any) => {
-          const convMsgs = (c.messages || [])
-            .filter((m: any) => !m.is_deleted)
-            .sort((a: any, b: any) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-          const lastMsg = convMsgs.length > 0 ? convMsgs[convMsgs.length - 1] : undefined;
-          const unreadCount = convMsgs.filter((m: any) => m.sender_id !== userId && m.status !== 'read').length;
+    const formatted = (convData || []).map((c: any) => {
+      const convMsgs = (c.messages || [])
+        .filter(
+          (m: any) =>
+            !m.is_deleted &&
+            (!Array.isArray(m.deleted_for_user_ids) || !m.deleted_for_user_ids.includes(user.id))
+        )
+        .sort((a: any, b: any) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
 
-          return {
-            ...c,
-            messages: convMsgs,
-            last_message: lastMsg,
-            unread_count: unreadCount,
-          };
-        });
-        return NextResponse.json({ conversations: formattedSupabase });
-      }
-    } catch {}
-
-    // 2. Fallback to local store
-    const localConvs = getLocalConversations().filter(
-      (c) => c.user1_id === userId || c.user2_id === userId
-    );
-    const localMsgs = getLocalMessages();
-
-    const formatted = localConvs.map((c) => {
-      const convMsgs = localMsgs
-        .filter((m) => m.conversation_id === c.id && !m.is_deleted)
-        .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
       const lastMsg = convMsgs.length > 0 ? convMsgs[convMsgs.length - 1] : undefined;
-      const unreadCount = convMsgs.filter((m) => m.sender_id !== userId && m.status !== 'read').length;
+      const unreadCount = convMsgs.filter((m: any) => m.sender_id !== user.id && m.status !== 'read').length;
+      const mem = memberMap.get(c.id);
 
       return {
         ...c,
-        messages: convMsgs,
+        messages: convMsgs.slice(-1),
         last_message: lastMsg,
         unread_count: unreadCount,
+        is_muted: mem?.is_muted ?? false,
+        wallpaper: mem?.wallpaper || 'romantic-default',
+        partner_nickname: mem?.partner_nickname || null,
       };
     });
 
     return NextResponse.json({ conversations: formatted });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: Request) {
+  const { user, errorResponse } = await requireAuthenticatedUser(request);
+  if (errorResponse) return errorResponse;
+
+  try {
+    const { conversationId, is_muted, wallpaper, partner_nickname } = await request.json();
+    if (!conversationId) {
+      return NextResponse.json({ error: 'conversationId required' }, { status: 400 });
+    }
+
+    const { allowed } = await verifyConversationParticipant(conversationId, user.id);
+    if (!allowed) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
+    const updates: Record<string, any> = {
+      conversation_id: conversationId,
+      user_id: user.id,
+    };
+    if (typeof is_muted === 'boolean') updates.is_muted = is_muted;
+    if (typeof wallpaper === 'string') updates.wallpaper = wallpaper;
+    if (partner_nickname !== undefined) updates.partner_nickname = partner_nickname;
+
+    const { data, error } = await supabaseAdmin
+      .from('conversation_members')
+      .upsert(updates, { onConflict: 'conversation_id,user_id' })
+      .select()
+      .single();
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    return NextResponse.json({ member: data });
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message || 'Update failed' }, { status: 500 });
   }
 }

@@ -1,21 +1,61 @@
 {
   "name": "ZONO — Your Space. Your People. Your Moments.",
   "short_name": "ZONO",
-  "description": "A little world, just for two. Premium, private one-to-one messaging and photo memories.",
-  "start_url": "/",
+  "description": "Your private space, just one tap away. Romantic private messaging, couple moments, and real-time connection.",
+  "start_url": "/dashboard",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#100D1D",
-  "theme_color": "#8B2BE2",
+  "orientation": "portrait-primary",
+  "background_color": "#FFF4F8",
+  "theme_color": "#E11D74",
+  "categories": ["social", "communication", "lifestyle"],
+  "shortcuts": [
+    {
+      "name": "Private Chats",
+      "short_name": "Chats",
+      "description": "Open your private conversations",
+      "url": "/chat",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Couple Space",
+      "short_name": "Us ❤️",
+      "description": "Open your private couple space",
+      "url": "/couple",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Search People",
+      "short_name": "Search",
+      "description": "Find your partner by username",
+      "url": "/search",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
   "icons": [
     {
       "src": "/icon-192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "/icon.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "/favicon.svg",

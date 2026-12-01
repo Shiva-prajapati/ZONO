@@ -82,16 +82,17 @@ export default function EditProfilePage() {
     <DashboardLayout>
       <div className="max-w-xl mx-auto space-y-6">
         <button
+          type="button"
           onClick={() => router.back()}
-          className="inline-flex items-center gap-1.5 text-xs text-zono-muted hover:text-white transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs text-zono-muted hover:text-zono-ink transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to profile</span>
         </button>
 
-        <div className="rounded-3xl p-6 sm:p-8 bg-zono-surface/80 border border-zono-border/80 backdrop-blur-xl shadow-2xl space-y-6">
+        <div className="rounded-3xl p-6 sm:p-8 bg-zono-surface border border-zono-border backdrop-blur-xl shadow-2xl space-y-6">
           <div className="text-center space-y-1">
-            <h1 className="text-xl font-bold text-white">Edit Profile</h1>
+            <h1 className="text-xl font-bold text-zono-ink">Edit Profile</h1>
             <p className="text-xs text-zono-muted">Update your display information and photo</p>
           </div>
 
@@ -188,11 +189,11 @@ export default function EditProfilePage() {
                 onChange={(e) => setGender(e.target.value as Gender)}
                 className="w-full px-3.5 py-2.5 bg-zono-card text-zono-softWhite text-xs rounded-2xl border border-zono-border/80 focus:outline-none focus:border-zono-neonPink cursor-pointer"
               >
-                <option value="Male" className="bg-zono-midnight text-white">Male</option>
-                <option value="Female" className="bg-zono-midnight text-white">Female</option>
-                <option value="Non-binary" className="bg-zono-midnight text-white">Non-binary</option>
-                <option value="Other" className="bg-zono-midnight text-white">Other</option>
-                <option value="Prefer not to say" className="bg-zono-midnight text-white">Prefer not to say</option>
+                <option value="Male" className="bg-zono-surface text-zono-ink">Male</option>
+                <option value="Female" className="bg-zono-surface text-zono-ink">Female</option>
+                <option value="Non-binary" className="bg-zono-surface text-zono-ink">Non-binary</option>
+                <option value="Other" className="bg-zono-surface text-zono-ink">Other</option>
+                <option value="Prefer not to say" className="bg-zono-surface text-zono-ink">Prefer not to say</option>
               </select>
             </div>
 

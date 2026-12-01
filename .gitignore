@@ -26,8 +26,9 @@ yarn-error.log*
 .env
 .env*.local
 
-# local fallback data & IDE settings
+# local fallback data, backups & IDE settings
 .zono_data/
+.zono_backups/
 .vscode/
 
 # typescript

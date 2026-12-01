@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZONO — Offline</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(135deg, #fff4f8 0%, #f6e5f2 100%);
+      color: #2a122c;
+      padding: 24px;
+      text-align: center;
+    }
+    @media (prefers-color-scheme: dark) {
+      body {
+        background: linear-gradient(135deg, #100d1d 0%, #25143f 100%);
+        color: #f4eaf5;
+      }
+      .card {
+        background: rgba(23, 18, 43, 0.9) !important;
+        border-color: rgba(240, 44, 155, 0.3) !important;
+      }
+    }
+    .card {
+      max-width: 380px;
+      width: 100%;
+      padding: 32px 24px;
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(225, 29, 116, 0.25);
+      box-shadow: 0 20px 50px rgba(225, 29, 116, 0.14);
+    }
+    .heart {
+      font-size: 40px;
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 20px;
+    }
+    p {
+      margin: 0 0 20px;
+      font-size: 14px;
+      opacity: 0.78;
+      line-height: 1.5;
+    }
+    button {
+      background: linear-gradient(135deg, #ec4899 0%, #9333ea 100%);
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 9999px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="heart">💕</div>
+    <h1>You&apos;re Offline</h1>
+    <p>ZONO could not reach the network right now. Any queued messages will sync automatically once your connection returns.</p>
+    <button onclick="window.location.reload()">Try Reconnecting</button>
+  </div>
+</body>
+</html>

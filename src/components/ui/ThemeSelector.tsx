@@ -1,0 +1,90 @@
+'use client';
+
+import React from 'react';
+import { Sun, Moon, Monitor } from 'lucide-react';
+import { useTheme } from '@/lib/theme-context';
+import { useAuth } from '@/lib/auth-context';
+import { ThemePreference } from '@/types/database';
+
+interface ThemeSelectorProps {
+  compact?: boolean;
+}
+
+export function ThemeSelector({ compact = false }: ThemeSelectorProps) {
+  const { theme, setTheme } = useTheme();
+  const { currentUser, updateSettings } = useAuth();
+
+  const handleSelect = async (next: ThemePreference) => {
+    setTheme(next);
+    if (currentUser) {
+      await updateSettings({ theme: next });
+    }
+  };
+
+  const options: { id: ThemePreference; label: string; sub: string; icon: any }[] = [
+    { id: 'light', label: 'Light Mode', sub: 'Romantic Blush', icon: Sun },
+    { id: 'dark', label: 'Dark Mode', sub: 'Midnight Velvet', icon: Moon },
+    { id: 'system', label: 'System Default', sub: 'Match Device', icon: Monitor },
+  ];
+
+  if (compact) {
+    return (
+      <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-zono-midnight/70 border border-zono-border/70">
+        {options.map((opt) => {
+          const Icon = opt.icon;
+          const active = theme === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => handleSelect(opt.id)}
+              className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-lg text-[10px] font-semibold transition-all ${
+                active
+                  ? 'neon-btn-primary text-white shadow-sm'
+                  : 'text-zono-muted hover:text-zono-ink hover:bg-zono-cardHover'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5 mb-0.5" />
+              <span>{opt.id === 'system' ? 'Auto' : opt.id === 'light' ? 'Light' : 'Dark'}</span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      {options.map((opt) => {
+        const Icon = opt.icon;
+        const active = theme === opt.id;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => handleSelect(opt.id)}
+            className={`p-3.5 rounded-2xl border text-left transition-all flex items-center gap-3 ${
+              active
+                ? 'border-zono-neonPink bg-zono-surfaceLight shadow-md'
+                : 'border-zono-border bg-zono-card hover:bg-zono-cardHover'
+            }`}
+          >
+            <div
+              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                active
+                  ? 'neon-btn-primary text-white'
+                  : 'bg-zono-surfaceLight text-zono-neonPink'
+              }`}
+            >
+              <Icon className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-zono-ink">{opt.label}</div>
+              <div className="text-[11px] text-zono-muted">{opt.sub}</div>
+            </div>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
