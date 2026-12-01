@@ -24,6 +24,9 @@ export interface PushPayload {
   body: string;
   icon?: string;
   badge?: string;
+  image?: string;
+  sound?: string;
+  timestamp?: number;
   tag?: string;
   url: string;
   conversationId: string;
@@ -40,44 +43,50 @@ export async function sendPushNotificationToUser(recipientId: string, payload: P
   if (!configured || !recipientId || recipientId === payload.senderId) return;
 
   try {
-    // 1. Check user_settings (notifications_enabled, preview_notifications, vibration_enabled)
-    const { data: settings } = await supabaseAdmin
-      .from('user_settings')
-      .select('notifications_enabled, preview_notifications, vibration_enabled')
-      .eq('user_id', recipientId)
-      .maybeSingle();
+    // Run preference, mute, and device subscription lookups concurrently for minimal latency
+    const [settingsRes, memberRes, subsRes] = await Promise.all([
+      supabaseAdmin
+        .from('user_settings')
+        .select('notifications_enabled, preview_notifications, vibration_enabled')
+        .eq('user_id', recipientId)
+        .maybeSingle(),
+      supabaseAdmin
+        .from('conversation_members')
+        .select('is_muted')
+        .eq('conversation_id', payload.conversationId)
+        .eq('user_id', recipientId)
+        .maybeSingle(),
+      supabaseAdmin
+        .from('push_subscriptions')
+        .select('id, endpoint, p256dh, auth')
+        .eq('user_id', recipientId),
+    ]);
 
+    const settings = settingsRes.data;
     if (settings && settings.notifications_enabled === false) {
       return;
     }
 
-    // 2. Check conversation mute setting
-    const { data: member } = await supabaseAdmin
-      .from('conversation_members')
-      .select('is_muted')
-      .eq('conversation_id', payload.conversationId)
-      .eq('user_id', recipientId)
-      .maybeSingle();
-
-    if (member?.is_muted) {
+    if (memberRes.data?.is_muted) {
       return;
     }
 
-    // 3. Respect hide-preview privacy setting (default hide if preview_notifications is false)
+    const subs = subsRes.data;
+    if (subsRes.error || !subs || subs.length === 0) return;
+
+    // Respect hide-preview privacy setting (default hide if preview_notifications is false)
     const hidePreview = settings?.preview_notifications === false;
     const safePayload: PushPayload = {
       ...payload,
+      title: hidePreview ? 'ZONO' : payload.title,
       body: hidePreview ? 'New private message ❤️' : payload.body,
+      icon: hidePreview ? '/icon-192.png' : payload.icon || '/icon-192.png',
+      badge: '/badge-96.png',
+      image: hidePreview ? undefined : payload.image,
+      sound: payload.sound || '/sounds/zono-tone.wav',
+      timestamp: payload.timestamp || Date.now(),
       vibrate: settings?.vibration_enabled ?? true,
     };
-
-    // 4. Fetch recipient's push subscriptions
-    const { data: subs, error: subErr } = await supabaseAdmin
-      .from('push_subscriptions')
-      .select('id, endpoint, p256dh, auth')
-      .eq('user_id', recipientId);
-
-    if (subErr || !subs || subs.length === 0) return;
 
     const jsonPayload = JSON.stringify(safePayload);
 

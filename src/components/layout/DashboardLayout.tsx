@@ -8,14 +8,44 @@ import { Sidebar } from '@/components/layout/Sidebar';
 import { Header } from '@/components/layout/Header';
 import { useAuth } from '@/lib/auth-context';
 import { useConversations } from '@/lib/use-chat-queries';
+import { bindAudioUnlockOnce } from '@/lib/notification-sound';
+import { syncGrantedPushSubscription } from '@/lib/push-client';
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { currentUser, isLoading } = useAuth();
+  const { currentUser, settings, isLoading } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
-  const { data: conversations = [] } = useConversations(currentUser?.id);
+  const { data: conversations = [] } = useConversations(currentUser?.id, {
+    playAudio: true,
+    soundEnabled: settings.sound_enabled,
+    vibrationEnabled: settings.vibration_enabled,
+  });
 
   const totalUnread = conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0);
+
+  // Unlock ZONO audio on first tap & keep granted Web Push synced silently
+  useEffect(() => {
+    bindAudioUnlockOnce();
+    if (currentUser?.id && settings.notifications_enabled !== false) {
+      syncGrantedPushSubscription().catch(() => {});
+    }
+  }, [currentUser?.id, settings.notifications_enabled]);
+
+  // Keep OS app badge & browser tab unread counter updated in real time
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.title = totalUnread > 0 ? `(${totalUnread}) ZONO` : 'ZONO — Your Space. Your People. Your Moments.';
+    }
+    if (typeof navigator !== 'undefined' && 'setAppBadge' in navigator) {
+      try {
+        if (totalUnread > 0) {
+          (navigator as any).setAppBadge(totalUnread).catch(() => {});
+        } else {
+          (navigator as any).clearAppBadge?.().catch(() => {});
+        }
+      } catch {}
+    }
+  }, [totalUnread]);
 
   useEffect(() => {
     if (!isLoading && !currentUser) {

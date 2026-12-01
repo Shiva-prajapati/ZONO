@@ -40,9 +40,28 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
   const waitingWorkerRef = useRef<ServiceWorker | null>(null);
   const registrationRef = useRef<ServiceWorkerRegistration | null>(null);
   const hasPendingMessagesRef = useRef(false);
+  const shouldReloadOnChangeRef = useRef(false);
+  const lastUpdateCheckRef = useRef(0);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
+
+    const isSafeToAutoApply = () => {
+      const inChat = window.location.pathname.startsWith('/chat');
+      const isTyping = Boolean(document.activeElement?.matches('input, textarea, select'));
+      return !inChat && !isTyping && !hasPendingMessagesRef.current;
+    };
+
+    const handleWaitingWorker = (worker: ServiceWorker | null) => {
+      if (!worker) return;
+      waitingWorkerRef.current = worker;
+      setUpdateAvailable(true);
+      // Silently apply new PWA version automatically when outside active chat and idle
+      if (isSafeToAutoApply()) {
+        shouldReloadOnChangeRef.current = true;
+        worker.postMessage({ type: 'SKIP_WAITING' });
+      }
+    };
 
     // 1. Detect installed standalone PWA mode
     const checkStandalone = () => {
@@ -78,16 +97,29 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
     window.addEventListener('appinstalled', handleAppInstalled);
 
-    // 5. Register Service Worker & watch for version updates
+    const silentCheckForUpdate = () => {
+      const now = Date.now();
+      if (now - lastUpdateCheckRef.current < 45_000) return;
+      lastUpdateCheckRef.current = now;
+      const reg = registrationRef.current;
+      if (reg) {
+        reg.update().catch(() => {});
+        if (reg.waiting) handleWaitingWorker(reg.waiting);
+      }
+    };
+
+    let updateInterval: ReturnType<typeof setInterval> | null = null;
+
+    // 5. Register Service Worker & watch for version updates automatically
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker
         .register('/sw.js', { scope: '/' })
         .then((reg) => {
           registrationRef.current = reg;
+          lastUpdateCheckRef.current = Date.now();
 
           if (reg.waiting) {
-            waitingWorkerRef.current = reg.waiting;
-            setUpdateAvailable(true);
+            handleWaitingWorker(reg.waiting);
           }
 
           reg.addEventListener('updatefound', () => {
@@ -95,8 +127,7 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
             if (!newWorker) return;
             newWorker.addEventListener('statechange', () => {
               if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                waitingWorkerRef.current = newWorker;
-                setUpdateAvailable(true);
+                handleWaitingWorker(newWorker);
               }
             });
           });
@@ -107,10 +138,31 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
 
       let refreshing = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (refreshing || hasPendingMessagesRef.current) return;
+        if (refreshing || !shouldReloadOnChangeRef.current || hasPendingMessagesRef.current) return;
         refreshing = true;
         window.location.reload();
       });
+
+      const onWake = () => {
+        if (document.visibilityState === 'visible') {
+          silentCheckForUpdate();
+        }
+      };
+
+      window.addEventListener('focus', silentCheckForUpdate);
+      window.addEventListener('online', silentCheckForUpdate);
+      document.addEventListener('visibilitychange', onWake);
+      updateInterval = setInterval(silentCheckForUpdate, 4 * 60 * 1000);
+
+      return () => {
+        mq.removeEventListener?.('change', checkStandalone);
+        window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+        window.removeEventListener('appinstalled', handleAppInstalled);
+        window.removeEventListener('focus', silentCheckForUpdate);
+        window.removeEventListener('online', silentCheckForUpdate);
+        document.removeEventListener('visibilitychange', onWake);
+        if (updateInterval) clearInterval(updateInterval);
+      };
     }
 
     return () => {
@@ -146,6 +198,7 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const applyUpdateNow = useCallback(() => {
+    shouldReloadOnChangeRef.current = true;
     if (waitingWorkerRef.current) {
       waitingWorkerRef.current.postMessage({ type: 'SKIP_WAITING' });
       setUpdateAvailable(false);

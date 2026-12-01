@@ -116,10 +116,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
   const { isUserOnline, getUserActivity } = usePresence();
   const { setHasPendingMessages } = usePWA();
 
-  const { data: conversations = [] } = useConversations(currentUser?.id, {
-    soundEnabled: settings.sound_enabled,
-    vibrationEnabled: settings.vibration_enabled,
-  });
+  const { data: conversations = [] } = useConversations(currentUser?.id);
   const [activeConv, setActiveConv] = useState<Conversation | null>(null);
 
   const [inputMessage, setInputMessage] = useState('');
@@ -236,8 +233,10 @@ export function ChatView({ conversationId }: ChatViewProps) {
   // Track failed/pending messages & draft so updates never interrupt typing
   useEffect(() => {
     const failedOrSending = messages.filter((m) => m.status === 'failed' || m.status === 'sending');
-    setHasPendingMessages(failedOrSending.length > 0 || Boolean(inputMessage.trim()));
-  }, [messages, inputMessage, setHasPendingMessages]);
+    setHasPendingMessages(
+      failedOrSending.length > 0 || Boolean(inputMessage.trim()) || Boolean(stagedMedia)
+    );
+  }, [messages, inputMessage, stagedMedia, setHasPendingMessages]);
 
   // Network online listener: auto-retry queued failed messages
   useEffect(() => {

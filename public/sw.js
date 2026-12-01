@@ -1,4 +1,4 @@
-const SW_VERSION = 'zono-v2.1.0';
+const SW_VERSION = 'zono-v2.2.0';
 const STATIC_CACHE = `zono-static-${SW_VERSION}`;
 const PRECACHE_URLS = [
   '/offline.html',
@@ -7,7 +7,9 @@ const PRECACHE_URLS = [
   '/icon.png',
   '/icon-maskable-192.png',
   '/icon-maskable-512.png',
+  '/badge-96.png',
   '/favicon.svg',
+  '/sounds/zono-tone.wav',
 ];
 
 self.addEventListener('install', (event) => {
@@ -52,13 +54,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static Next assets & app icons: stale-while-revalidate
+  // Static Next assets, app icons & ZONO notification sound: stale-while-revalidate
   if (
     url.pathname.startsWith('/_next/static/') ||
     url.pathname.startsWith('/icon') ||
+    url.pathname.startsWith('/badge') ||
+    url.pathname.startsWith('/sounds/') ||
     url.pathname.startsWith('/favicon') ||
     url.pathname.endsWith('.png') ||
     url.pathname.endsWith('.svg') ||
+    url.pathname.endsWith('.wav') ||
     url.pathname === '/manifest.json'
   ) {
     event.respondWith(
@@ -103,10 +108,14 @@ self.addEventListener('push', (event) => {
   const options = {
     body: payload.body || 'New private message ❤️',
     icon: payload.icon || '/icon-192.png',
-    badge: '/icon-maskable-192.png',
+    badge: payload.badge || '/badge-96.png',
+    ...(payload.image ? { image: payload.image } : {}),
+    sound: payload.sound || '/sounds/zono-tone.wav',
+    silent: false,
+    timestamp: payload.timestamp || Date.now(),
     tag: payload.tag || `zono-chat-${payload.conversationId || 'msg'}`,
     renotify: true,
-    vibrate: payload.vibrate === false ? undefined : [100, 50, 100],
+    vibrate: payload.vibrate === false ? undefined : [80, 40, 120],
     data: {
       url: targetUrl,
       conversationId: payload.conversationId,

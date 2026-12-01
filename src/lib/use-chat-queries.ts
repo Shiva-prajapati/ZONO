@@ -30,10 +30,21 @@ function mergeMessages(existing: Message[], incoming: Message[]): Message[] {
   );
 }
 
+const processedUserEventKeys = new Set<string>();
+function claimUserEventKey(key: string): boolean {
+  if (processedUserEventKeys.has(key)) return false;
+  processedUserEventKeys.add(key);
+  if (processedUserEventKeys.size > 300) {
+    const oldest = processedUserEventKeys.values().next().value;
+    if (oldest) processedUserEventKeys.delete(oldest);
+  }
+  return true;
+}
+
 // 1. Fetch & Synchronize Conversations + Global User-Level Realtime Ingestion
 export function useConversations(
   userId?: string,
-  notifPrefs?: { soundEnabled?: boolean; vibrationEnabled?: boolean }
+  notifPrefs?: { playAudio?: boolean; soundEnabled?: boolean; vibrationEnabled?: boolean }
 ) {
   const queryClient = useQueryClient();
   const prefsRef = useRef(notifPrefs);
@@ -58,51 +69,85 @@ export function useConversations(
         queryClient.invalidateQueries({ queryKey: ['couple', userId] });
       } else if (event === 'new_message' && payload?.conversation_id) {
         const msg = payload as Message;
+        const shouldPlayAudio = Boolean(prefsRef.current?.playAudio);
 
-        // Immediately merge into messages cache so even backgrounded/inactive chats stay fresh!
-        queryClient.setQueryData<{ messages: Message[]; hasMore: boolean }>(
-          queryKeys.messages(msg.conversation_id),
-          (old) => {
+        if (claimUserEventKey(`new:${userId}:${msg.id}`)) {
+          // Immediately merge into messages cache so even backgrounded/inactive chats stay fresh!
+          queryClient.setQueryData<{ messages: Message[]; hasMore: boolean }>(
+            queryKeys.messages(msg.conversation_id),
+            (old) => {
+              if (!old) return old;
+              return { ...old, messages: mergeMessages(old.messages, [msg]) };
+            }
+          );
+
+          // Optimistically update last_message & unread_count for <1ms badge feedback
+          const isViewingThisConv =
+            typeof window !== 'undefined' &&
+            typeof document !== 'undefined' &&
+            document.visibilityState === 'visible' &&
+            document.hasFocus() &&
+            window.location.pathname === `/chat/${msg.conversation_id}`;
+
+          queryClient.setQueryData<Conversation[]>(queryKeys.conversations(userId), (old) => {
             if (!old) return old;
-            return { ...old, messages: mergeMessages(old.messages, [msg]) };
+            return old.map((c) => {
+              if (c.id !== msg.conversation_id) return c;
+              const incUnread = msg.sender_id !== userId && !isViewingThisConv ? 1 : 0;
+              return {
+                ...c,
+                last_message: msg,
+                last_message_at: msg.created_at,
+                unread_count: (c.unread_count || 0) + incUnread,
+              };
+            });
+          });
+
+          if (msg.sender_id !== userId) {
+            chatService.sendAck(msg.conversation_id, 'delivered', [msg.id]);
           }
-        );
+          queryClient.invalidateQueries({ queryKey: queryKeys.conversations(userId) });
+        }
 
-        if (msg.sender_id !== userId) {
-          chatService.sendAck(msg.conversation_id, 'delivered', [msg.id]);
-
+        if (shouldPlayAudio && msg.sender_id !== userId) {
           const cachedConvs = queryClient.getQueryData<Conversation[]>(queryKeys.conversations(userId));
           const targetConv = cachedConvs?.find((c) => c.id === msg.conversation_id);
           if (!targetConv?.is_muted) {
             playIncomingMessageFeedback({
               soundEnabled: prefsRef.current?.soundEnabled ?? true,
               vibrationEnabled: prefsRef.current?.vibrationEnabled ?? true,
+              messageId: msg.id,
             });
           }
         }
-        queryClient.invalidateQueries({ queryKey: queryKeys.conversations(userId) });
       } else if (event === 'message_status_updated' && payload?.conversationId) {
         const { conversationId, status, messageIds, timestamp } = payload;
-        queryClient.setQueryData<{ messages: Message[]; hasMore: boolean }>(
-          queryKeys.messages(conversationId),
-          (old) => {
-            if (!old) return old;
-            return {
-              ...old,
-              messages: old.messages.map((m) =>
-                messageIds.includes(m.id)
-                  ? {
-                      ...m,
-                      status,
-                      delivered_at:
-                        status === 'delivered' || status === 'read' ? timestamp : m.delivered_at,
-                      read_at: status === 'read' ? timestamp : m.read_at,
-                    }
-                  : m
-              ),
-            };
+        const firstId = Array.isArray(messageIds) && messageIds[0] ? messageIds[0] : '';
+        if (claimUserEventKey(`stat:${userId}:${conversationId}:${status}:${firstId}:${timestamp || ''}`)) {
+          queryClient.setQueryData<{ messages: Message[]; hasMore: boolean }>(
+            queryKeys.messages(conversationId),
+            (old) => {
+              if (!old) return old;
+              return {
+                ...old,
+                messages: old.messages.map((m) =>
+                  messageIds.includes(m.id)
+                    ? {
+                        ...m,
+                        status,
+                        delivered_at:
+                          status === 'delivered' || status === 'read' ? timestamp : m.delivered_at,
+                        read_at: status === 'read' ? timestamp : m.read_at,
+                      }
+                    : m
+                ),
+              };
+            }
+          );
+          if (status === 'read') {
+            queryClient.invalidateQueries({ queryKey: queryKeys.conversations(userId) });
           }
-        );
+        }
       }
     });
 

@@ -26,10 +26,7 @@ import { InstallAppButton } from '@/components/pwa/InstallAppButton';
 export function Header() {
   const router = useRouter();
   const { currentUser, settings, logout } = useAuth();
-  const { data: conversations = [] } = useConversations(currentUser?.id, {
-    soundEnabled: settings.sound_enabled,
-    vibrationEnabled: settings.vibration_enabled,
-  });
+  const { data: conversations = [] } = useConversations(currentUser?.id);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);

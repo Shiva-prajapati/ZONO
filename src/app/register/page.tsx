@@ -16,17 +16,24 @@ import {
   XCircle,
   Loader2,
   Shield,
+  Bell,
+  Volume2,
+  Sparkles,
 } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
 import { InstallAppButton } from '@/components/pwa/InstallAppButton';
 import { useAuth } from '@/lib/auth-context';
 import { useTheme } from '@/lib/theme-context';
+import { getWebPushSupport, subscribeToWebPush, syncGrantedPushSubscription } from '@/lib/push-client';
+import { playIncomingMessageFeedback, unlockZonoAudio } from '@/lib/notification-sound';
 import { Gender } from '@/types/database';
 import { Sun, Moon } from 'lucide-react';
 
+const NOTIF_PROMPTED_KEY = 'zono_notif_prompted_v1';
+
 export default function RegisterPage() {
   const router = useRouter();
-  const { registerWithPassword, checkUsernameAvailable, checkPhoneAvailable } = useAuth();
+  const { registerWithPassword, updateSettings, checkUsernameAvailable, checkPhoneAvailable } = useAuth();
   const { resolvedTheme, setTheme } = useTheme();
 
   // Exactly the 6 required fields
@@ -42,6 +49,9 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [showNotifPrompt, setShowNotifPrompt] = useState(false);
+  const [enablingNotifs, setEnablingNotifs] = useState(false);
+  const [notifNotice, setNotifNotice] = useState('');
 
   // Live Validations
   const [usernameStatus, setUsernameStatus] = useState<'idle' | 'checking' | 'available' | 'taken'>('idle');
@@ -185,10 +195,62 @@ export default function RegisterPage() {
     setLoading(false);
 
     if (res.success) {
-      router.push('/dashboard');
+      unlockZonoAudio();
+      const support = getWebPushSupport();
+      const permission =
+        typeof window !== 'undefined' && 'Notification' in window
+          ? Notification.permission
+          : 'unsupported';
+      const alreadyPrompted =
+        typeof window !== 'undefined' && localStorage.getItem(NOTIF_PROMPTED_KEY) === '1';
+
+      if (permission === 'granted') {
+        syncGrantedPushSubscription().catch(() => {});
+        await updateSettings({ notifications_enabled: true });
+        router.push('/dashboard');
+      } else if (
+        !alreadyPrompted &&
+        ((support === 'supported' && permission === 'default') || support === 'ios-needs-install')
+      ) {
+        setShowNotifPrompt(true);
+      } else {
+        router.push('/dashboard');
+      }
     } else {
       setError(res.error || 'Failed to complete registration');
     }
+  };
+
+  const handleEnableNotifications = async () => {
+    setEnablingNotifs(true);
+    setNotifNotice('');
+    unlockZonoAudio();
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(NOTIF_PROMPTED_KEY, '1');
+    }
+
+    const pushRes = await subscribeToWebPush();
+    setEnablingNotifs(false);
+
+    if (pushRes.success) {
+      await updateSettings({ notifications_enabled: true });
+      playIncomingMessageFeedback({ soundEnabled: true, vibrationEnabled: true, forcePreview: true });
+      router.push('/dashboard');
+    } else {
+      if (pushRes.permission === 'denied') {
+        await updateSettings({ notifications_enabled: false });
+      }
+      setNotifNotice(
+        pushRes.error || 'Notifications paused. You can turn them on anytime in Settings -> Notifications.'
+      );
+    }
+  };
+
+  const handleMaybeLater = () => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(NOTIF_PROMPTED_KEY, '1');
+    }
+    router.push('/dashboard');
   };
 
   return (
@@ -216,6 +278,92 @@ export default function RegisterPage() {
       </div>
 
       {/* Card Container */}
+      {showNotifPrompt ? (
+        <div className="w-full max-w-md rounded-3xl p-6 sm:p-8 bg-zono-surface/95 border border-zono-border backdrop-blur-xl shadow-2xl glow-card relative z-10 text-center space-y-5">
+          <div className="mx-auto w-16 h-16 rounded-2xl neon-btn-primary flex items-center justify-center shadow-lg shadow-zono-neonPink/25">
+            <Bell className="w-8 h-8 text-white" />
+          </div>
+
+          <div className="space-y-2">
+            <h2 className="text-xl font-bold text-zono-ink flex items-center justify-center gap-1.5">
+              <span>Stay Connected Instantly</span>
+              <Sparkles className="w-4 h-4 text-zono-neonPink" />
+            </h2>
+            <p className="text-xs sm:text-sm text-zono-muted leading-relaxed">
+              Enable ZONO notifications so new messages, love notes, and alerts reach you right away — even when the app is closed.
+            </p>
+          </div>
+
+          <div className="rounded-2xl p-3.5 bg-zono-card/80 border border-zono-border text-left space-y-2.5 text-xs">
+            <div className="flex items-center gap-2.5 text-zono-ink">
+              <Bell className="w-4 h-4 text-zono-neonPink shrink-0" />
+              <span>Instant lock-screen &amp; background alerts with ZONO branding</span>
+            </div>
+            <div className="flex items-center gap-2.5 text-zono-ink">
+              <Volume2 className="w-4 h-4 text-zono-royalViolet shrink-0" />
+              <span>Distinctive ZONO tone &amp; gentle vibration</span>
+            </div>
+            <div className="flex items-center gap-2.5 text-zono-ink">
+              <Shield className="w-4 h-4 text-emerald-500 shrink-0" />
+              <span>Respects hide-preview privacy settings anytime</span>
+            </div>
+          </div>
+
+          {notifNotice && (
+            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-500 text-xs leading-relaxed">
+              {notifNotice}
+            </div>
+          )}
+
+          {getWebPushSupport() === 'ios-needs-install' ? (
+            <div className="space-y-3">
+              <p className="text-xs text-zono-muted bg-zono-card p-3 rounded-xl border border-zono-border">
+                On iPhone/iPad Safari, tap <strong className="text-zono-ink">Share → Add to Home Screen</strong> first to activate background push notifications.
+              </p>
+              <button
+                type="button"
+                onClick={handleMaybeLater}
+                className="w-full neon-btn-primary py-3 rounded-2xl font-bold text-sm text-white flex items-center justify-center gap-2 shadow-lg"
+              >
+                <span>Continue to ZONO</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2.5 pt-1">
+              {!notifNotice ? (
+                <button
+                  type="button"
+                  onClick={handleEnableNotifications}
+                  disabled={enablingNotifs}
+                  className="w-full neon-btn-primary py-3 rounded-2xl font-bold text-sm text-white flex items-center justify-center gap-2 shadow-lg disabled:opacity-60"
+                >
+                  {enablingNotifs ? <Loader2 className="w-4 h-4 animate-spin" /> : <Bell className="w-4 h-4" />}
+                  <span>{enablingNotifs ? 'Activating Notifications...' : 'Enable Notifications'}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => router.push('/dashboard')}
+                  className="w-full neon-btn-primary py-3 rounded-2xl font-bold text-sm text-white flex items-center justify-center gap-2 shadow-lg"
+                >
+                  <span>Continue to ZONO</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={handleMaybeLater}
+                disabled={enablingNotifs}
+                className="w-full py-2.5 rounded-2xl text-xs font-semibold text-zono-muted hover:text-zono-ink hover:bg-zono-card transition-colors"
+              >
+                Maybe Later
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
       <div className="w-full max-w-md rounded-3xl p-5 sm:p-7 bg-zono-surface/90 border border-zono-border backdrop-blur-xl shadow-2xl glow-card relative z-10">
         {/* Auth Mode Toggle Tabs */}
         <div className="flex rounded-2xl bg-zono-midnight p-1 mb-5 border border-zono-border/70">
@@ -452,6 +600,7 @@ export default function RegisterPage() {
           <span>Your privacy is protected with Row Level Security</span>
         </div>
       </div>
+      )}
 
       {/* Subtle Install App Option Before Registration */}
       <div className="mt-5 z-10 text-center space-y-1.5">

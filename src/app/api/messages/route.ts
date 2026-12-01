@@ -131,11 +131,6 @@ export async function POST(request: Request) {
       if (rep) replySnippet = rep;
     }
 
-    await supabaseAdmin
-      .from('conversations')
-      .update({ last_message_at: msgData.created_at, updated_at: msgData.created_at })
-      .eq('id', conversationId);
-
     const savedMsg = {
       ...msgData,
       attachments: insertedAttachments,
@@ -144,39 +139,56 @@ export async function POST(request: Request) {
       starred_by: msgData.starred_by || [],
     };
 
-    // Real-time WebSocket dispatch to conversation room + recipient user channel
-    try {
-      await Promise.all([
-        supabaseAdmin.channel(`room_${conversationId}`).httpSend('new_message', savedMsg),
-        supabaseAdmin.channel(`user_${recipientId}`).httpSend('new_message', savedMsg),
-      ]);
-    } catch {}
+    const imageAttachment = insertedAttachments.find(
+      (a: any) => a?.file_type === 'image' && typeof a?.file_url === 'string'
+    );
 
-    // Dispatch background Web Push notification (non-blocking)
-    try {
-      const { data: senderProfile } = await supabaseAdmin
+    // Run DB timestamp update, Realtime WebSocket dispatch, and push prep concurrently for speed
+    const [, , , senderRes, unreadRes] = await Promise.all([
+      supabaseAdmin
+        .from('conversations')
+        .update({ last_message_at: msgData.created_at, updated_at: msgData.created_at })
+        .eq('id', conversationId),
+      supabaseAdmin
+        .channel(`room_${conversationId}`)
+        .httpSend('new_message', savedMsg)
+        .catch(() => null),
+      supabaseAdmin
+        .channel(`user_${recipientId}`)
+        .httpSend('new_message', savedMsg)
+        .catch(() => null),
+      supabaseAdmin
         .from('profiles')
         .select('display_name, username, avatar_url')
         .eq('id', user.id)
-        .maybeSingle();
-
-      const { count: unreadCount } = await supabaseAdmin
+        .maybeSingle(),
+      supabaseAdmin
         .from('messages')
         .select('id', { count: 'exact', head: true })
         .eq('conversation_id', conversationId)
         .neq('sender_id', recipientId)
         .neq('status', 'read')
-        .eq('is_deleted', false);
+        .eq('is_deleted', false),
+    ]);
+
+    try {
+      const senderProfile = senderRes.data;
+      const senderName =
+        senderProfile?.display_name?.trim() ||
+        (senderProfile?.username ? `@${senderProfile.username}` : 'ZONO');
 
       await sendPushNotificationToUser(recipientId, {
-        title: senderProfile?.display_name || `@${senderProfile?.username || 'ZONO'}`,
-        body: finalContent,
+        title: senderName,
+        body: cleanContent || (imageAttachment ? 'Sent a photo 📷' : 'Sent an attachment'),
         icon: senderProfile?.avatar_url || '/icon-192.png',
-        tag: savedMsg.id,
+        badge: '/badge-96.png',
+        image: imageAttachment?.file_url,
+        sound: '/sounds/zono-tone.wav',
+        tag: `zono-chat-${conversationId}`,
         url: `/chat/${conversationId}`,
         conversationId,
         senderId: user.id,
-        unreadCount: unreadCount ?? 1,
+        unreadCount: unreadRes.count ?? 1,
       });
     } catch {}
 

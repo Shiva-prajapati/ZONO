@@ -53,11 +53,28 @@ export async function subscribeToWebPush(): Promise<{
   }
 
   try {
-    const permission = await Notification.requestPermission();
+    const permission =
+      Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
     if (permission !== 'granted') {
       return { success: false, permission, error: 'Notification permission was not granted' };
     }
 
+    return await registerPushSubscription(permission);
+  } catch (err: any) {
+    return {
+      success: false,
+      permission: Notification.permission,
+      error: err?.message || 'Push subscription failed',
+    };
+  }
+}
+
+async function registerPushSubscription(permission: NotificationPermission): Promise<{
+  success: boolean;
+  permission: NotificationPermission | 'unsupported';
+  error?: string;
+}> {
+  try {
     const reg = await navigator.serviceWorker.ready;
     const keyRes = await fetch('/api/push');
     const keyJson = await keyRes.json();
@@ -91,10 +108,26 @@ export async function subscribeToWebPush(): Promise<{
   } catch (err: any) {
     return {
       success: false,
-      permission: Notification.permission,
+      permission: typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
       error: err?.message || 'Push subscription failed',
     };
   }
+}
+
+/**
+ * Silently ensures push subscription is synced with server ONLY if permission is already granted.
+ * Never prompts the user or triggers a native permission dialog.
+ */
+export async function syncGrantedPushSubscription(): Promise<void> {
+  if (
+    typeof window === 'undefined' ||
+    !('Notification' in window) ||
+    Notification.permission !== 'granted' ||
+    getWebPushSupport() !== 'supported'
+  ) {
+    return;
+  }
+  await registerPushSubscription('granted');
 }
 
 export async function unsubscribeFromWebPush(): Promise<void> {

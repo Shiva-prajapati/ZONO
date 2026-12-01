@@ -11,7 +11,7 @@ export function UpdateBanner() {
   return (
     <>
       {updateAvailable && (
-        <div className="fixed bottom-20 lg:bottom-5 right-4 left-4 sm:left-auto sm:w-80 z-50 rounded-2xl p-3.5 bg-zono-surface/95 backdrop-blur-xl border border-zono-neonPink/40 shadow-2xl flex items-center justify-between gap-3">
+        <div className="fixed top-16 sm:top-4 right-3 left-3 sm:left-auto sm:w-80 z-50 rounded-2xl p-3 bg-zono-surface/95 backdrop-blur-xl border border-zono-neonPink/40 shadow-2xl flex items-center justify-between gap-2.5 safe-top">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-xl neon-btn-primary flex items-center justify-center shrink-0">
               <Sparkles className="w-4 h-4 text-white" />

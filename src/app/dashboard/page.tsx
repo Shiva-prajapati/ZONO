@@ -27,12 +27,9 @@ function calcDaysBetween(dateStr?: string | null): number | null {
 }
 
 export default function DashboardPage() {
-  const { currentUser, settings } = useAuth();
+  const { currentUser } = useAuth();
   const { isUserOnline } = usePresence();
-  const { data: conversations = [] } = useConversations(currentUser?.id, {
-    soundEnabled: settings.sound_enabled,
-    vibrationEnabled: settings.vibration_enabled,
-  });
+  const { data: conversations = [] } = useConversations(currentUser?.id);
   const { data: coupleData } = useCoupleSpace(currentUser?.id);
 
   const couple = coupleData?.couple;

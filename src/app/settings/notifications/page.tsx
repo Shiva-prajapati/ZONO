@@ -146,7 +146,7 @@ export default function NotificationSettingsPage() {
               </p>
               <button
                 type="button"
-                onClick={() => playIncomingMessageFeedback({ soundEnabled: true, vibrationEnabled: false })}
+                onClick={() => playIncomingMessageFeedback({ soundEnabled: true, vibrationEnabled: false, forcePreview: true })}
                 className="text-[11px] font-semibold text-zono-neonPink hover:underline pt-1"
               >
                 Test in-app chime
