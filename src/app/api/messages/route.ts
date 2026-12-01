@@ -195,6 +195,7 @@ export async function GET(request: Request) {
     const conversationId = searchParams.get('conversationId');
     const limit = Math.min(100, Math.max(10, Number(searchParams.get('limit')) || 50));
     const before = searchParams.get('before');
+    const after = searchParams.get('after');
 
     if (!conversationId) {
       return NextResponse.json({ error: 'conversationId is required' }, { status: 400 });
@@ -203,6 +204,44 @@ export async function GET(request: Request) {
     const { allowed } = await verifyConversationParticipant(conversationId, user.id);
     if (!allowed) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
+    // Fast delta sync when returning from background / reconnecting / manual refresh
+    if (after) {
+      const { data: deltaRows, error: deltaErr } = await supabaseAdmin
+        .from('messages')
+        .select(`*, attachments:message_attachments(*)`)
+        .eq('conversation_id', conversationId)
+        .gt('updated_at', after)
+        .order('created_at', { ascending: true })
+        .limit(100);
+
+      if (deltaErr) {
+        return NextResponse.json({ error: deltaErr.message }, { status: 500 });
+      }
+
+      const visibleDelta = (deltaRows || []).filter(
+        (m: any) => !Array.isArray(m.deleted_for_user_ids) || !m.deleted_for_user_ids.includes(user.id)
+      );
+
+      const deltaReplyIds = Array.from(new Set(visibleDelta.map((m: any) => m.reply_to_id).filter(Boolean)));
+      const deltaReplyMap = new Map<string, any>();
+      if (deltaReplyIds.length > 0) {
+        const { data: replies } = await supabaseAdmin
+          .from('messages')
+          .select('id, content, sender_id')
+          .in('id', deltaReplyIds);
+        (replies || []).forEach((r: any) => deltaReplyMap.set(r.id, r));
+      }
+
+      const hydratedDelta = visibleDelta.map((m: any) => ({
+        ...m,
+        reactions: m.reactions || {},
+        starred_by: m.starred_by || [],
+        reply_to: m.reply_to_id ? deltaReplyMap.get(m.reply_to_id) || null : null,
+      }));
+
+      return NextResponse.json({ messages: hydratedDelta, delta: true });
     }
 
     let query = supabaseAdmin

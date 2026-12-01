@@ -58,27 +58,29 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-zono-midnight text-zono-softWhite flex flex-col justify-center items-center p-4 relative overflow-hidden">
+    <div className="min-h-[100dvh] w-full max-w-full overflow-x-clip bg-zono-midnight text-zono-softWhite flex flex-col justify-center items-center p-3 sm:p-4 py-8 relative safe-top safe-bottom">
       <button
         type="button"
         onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-        className="fixed top-4 right-4 z-20 p-2.5 rounded-full bg-zono-card border border-zono-border text-zono-muted hover:text-zono-neonPink shadow-md"
+        className="fixed top-3.5 right-3.5 sm:top-4 sm:right-4 z-20 p-2.5 rounded-full bg-zono-card border border-zono-border text-zono-muted hover:text-zono-neonPink shadow-md"
         aria-label="Toggle theme"
       >
         {resolvedTheme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
       </button>
 
-      <div className="absolute top-1/4 -left-20 w-80 h-80 bg-zono-royalViolet/20 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-1/4 -right-20 w-80 h-80 bg-zono-neonPink/20 rounded-full blur-3xl pointer-events-none" />
+      <div className="fixed inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
+        <div className="absolute top-1/4 -left-20 w-72 sm:w-80 h-72 sm:h-80 bg-zono-royalViolet/20 rounded-full blur-3xl" />
+        <div className="absolute bottom-1/4 -right-20 w-72 sm:w-80 h-72 sm:h-80 bg-zono-neonPink/20 rounded-full blur-3xl" />
+      </div>
 
-      <div className="mb-6 text-center z-10">
+      <div className="mb-5 text-center z-10 max-w-full px-2">
         <Logo size="lg" href="/" />
         <p className="mt-2 text-xs text-zono-muted tracking-widest uppercase">
           A little world, just for two.
         </p>
       </div>
 
-      <div className="w-full max-w-md rounded-3xl p-6 sm:p-8 bg-zono-surface/90 border border-zono-border backdrop-blur-xl shadow-2xl glow-card relative z-10">
+      <div className="w-full max-w-md rounded-3xl p-5 sm:p-8 bg-zono-surface/90 border border-zono-border backdrop-blur-xl shadow-2xl glow-card relative z-10">
         <div className="flex rounded-2xl bg-zono-midnight p-1 mb-6 border border-zono-border/70">
           <button
             type="button"
@@ -123,7 +125,7 @@ export default function LoginPage() {
                 onKeyDown={handlePhoneKeyDown}
                 placeholder="10-digit mobile number"
                 maxLength={10}
-                className="flex-1 px-4 py-3 bg-zono-card text-zono-softWhite text-sm rounded-2xl border border-zono-border focus:outline-none focus:border-zono-neonPink tracking-wider transition-all"
+                className="flex-1 min-w-0 w-full px-3.5 sm:px-4 py-3 bg-zono-card text-zono-softWhite text-sm rounded-2xl border border-zono-border focus:outline-none focus:border-zono-neonPink tracking-wider transition-all"
                 autoFocus
                 required
               />

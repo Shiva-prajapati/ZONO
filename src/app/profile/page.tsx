@@ -23,22 +23,22 @@ export default function MyProfilePage() {
 
   return (
     <DashboardLayout>
-      <div className="max-w-2xl mx-auto space-y-6">
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold text-zono-ink flex items-center gap-2">
+      <div className="max-w-2xl mx-auto space-y-5 sm:space-y-6 w-full min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-xl sm:text-2xl font-bold text-zono-ink flex items-center gap-2">
             <span>My Profile</span>
             <Heart className="w-5 h-5 text-zono-neonPink fill-current" />
           </h1>
           <Link
             href="/profile/edit"
-            className="neon-btn-primary px-4 py-2 rounded-xl text-xs font-bold text-white flex items-center gap-1.5 shadow-md"
+            className="neon-btn-primary px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold text-white flex items-center gap-1.5 shadow-md shrink-0"
           >
             <Edit3 className="w-3.5 h-3.5" />
             <span>Edit Profile</span>
           </Link>
         </div>
 
-        <div className="rounded-3xl p-6 sm:p-8 bg-zono-surface border border-zono-border shadow-xl space-y-6">
+        <div className="rounded-3xl p-4 sm:p-8 bg-zono-surface border border-zono-border shadow-xl space-y-6">
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 text-center sm:text-left">
             <ProfileAvatar
               avatarUrl={currentUser?.avatar_url}

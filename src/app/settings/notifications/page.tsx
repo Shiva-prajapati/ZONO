@@ -88,7 +88,7 @@ export default function NotificationSettingsPage() {
           </div>
         )}
 
-        <div className="rounded-3xl p-6 bg-zono-surface border border-zono-border shadow-xl space-y-6 divide-y divide-zono-border">
+        <div className="rounded-3xl p-4 sm:p-6 bg-zono-surface border border-zono-border shadow-xl space-y-6 divide-y divide-zono-border">
           {/* Enable Web Push */}
           <div className="flex items-center justify-between gap-4">
             <div className="space-y-0.5">

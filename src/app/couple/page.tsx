@@ -580,13 +580,13 @@ export default function CoupleSpacePage() {
                   <p className="text-xs text-zono-muted">Private memories shared only between you two</p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
                   <input
                     type="text"
                     value={momentCaption}
                     onChange={(e) => setMomentCaption(e.target.value)}
                     placeholder="Caption..."
-                    className="px-3 py-2 rounded-xl bg-zono-card border border-zono-border text-xs text-zono-ink w-40 sm:w-52"
+                    className="px-3 py-2 rounded-xl bg-zono-card border border-zono-border text-xs text-zono-ink flex-1 min-w-0 sm:w-52"
                   />
                   <input
                     type="file"

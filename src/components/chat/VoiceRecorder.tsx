@@ -109,9 +109,9 @@ export function VoiceRecorder({
 
   if (recording) {
     return (
-      <div className="flex items-center gap-2 bg-zono-card border border-zono-neonPink/50 rounded-full px-3 py-1.5 shadow-md">
-        <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse" />
-        <span className="text-xs font-bold text-zono-ink tabular-nums min-w-[36px]">{formatted}</span>
+      <div className="flex items-center gap-1.5 bg-zono-card border border-zono-neonPink/50 rounded-full px-2.5 py-1 shadow-md shrink-0">
+        <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+        <span className="text-[11px] font-bold text-zono-ink tabular-nums min-w-[30px]">{formatted}</span>
         <button
           type="button"
           onClick={cancelRecording}

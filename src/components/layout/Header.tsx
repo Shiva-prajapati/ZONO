@@ -64,8 +64,8 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-20 w-full bg-zono-surface/85 backdrop-blur-md border-b border-zono-border/70 px-4 lg:px-8 py-3 safe-top">
-      <div className="flex items-center justify-between gap-3">
+    <header className="sticky top-0 z-20 w-full max-w-full bg-zono-surface/85 backdrop-blur-md border-b border-zono-border/70 px-2.5 sm:px-4 lg:px-8 py-2.5 sm:py-3 safe-top">
+      <div className="flex items-center justify-between gap-2 sm:gap-3 min-w-0">
         {/* Mobile Logo & Drawer Button */}
         <div className="flex items-center gap-2.5 lg:hidden">
           <button
@@ -117,7 +117,7 @@ export function Header() {
             </button>
 
             {showNotificationPanel && (
-              <div className="absolute right-0 mt-2 w-80 p-3.5 rounded-2xl bg-zono-surface border border-zono-border shadow-2xl text-xs z-50 space-y-2.5">
+              <div className="fixed inset-x-3 top-14 sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 sm:w-80 p-3.5 rounded-2xl bg-zono-surface border border-zono-border shadow-2xl text-xs z-50 space-y-2.5">
                 <div className="font-bold text-zono-ink flex items-center justify-between px-1">
                   <span>Unread Messages ({totalUnread})</span>
                   <Link

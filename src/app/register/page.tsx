@@ -192,21 +192,23 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-zono-midnight text-zono-softWhite flex flex-col justify-center items-center p-4 py-8 relative overflow-hidden">
+    <div className="min-h-[100dvh] w-full max-w-full overflow-x-clip bg-zono-midnight text-zono-softWhite flex flex-col justify-center items-center p-3 sm:p-4 py-8 relative safe-top safe-bottom">
       <button
         type="button"
         onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-        className="fixed top-4 right-4 z-20 p-2.5 rounded-full bg-zono-card border border-zono-border text-zono-muted hover:text-zono-neonPink shadow-md"
+        className="fixed top-3.5 right-3.5 sm:top-4 sm:right-4 z-20 p-2.5 rounded-full bg-zono-card border border-zono-border text-zono-muted hover:text-zono-neonPink shadow-md"
         aria-label="Toggle theme"
       >
         {resolvedTheme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
       </button>
       {/* Background ambient lighting */}
-      <div className="absolute top-1/4 -right-20 w-80 h-80 bg-zono-royalViolet/20 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-1/4 -left-20 w-80 h-80 bg-zono-neonPink/20 rounded-full blur-3xl pointer-events-none" />
+      <div className="fixed inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
+        <div className="absolute top-1/4 -right-20 w-72 sm:w-80 h-72 sm:h-80 bg-zono-royalViolet/20 rounded-full blur-3xl" />
+        <div className="absolute bottom-1/4 -left-20 w-72 sm:w-80 h-72 sm:h-80 bg-zono-neonPink/20 rounded-full blur-3xl" />
+      </div>
 
       {/* Brand Header */}
-      <div className="mb-4 text-center z-10">
+      <div className="mb-4 text-center z-10 max-w-full px-2">
         <Logo size="lg" href="/" />
         <p className="mt-1.5 text-xs text-zono-muted tracking-widest uppercase">
           A little world, just for two.
@@ -214,7 +216,7 @@ export default function RegisterPage() {
       </div>
 
       {/* Card Container */}
-      <div className="w-full max-w-md rounded-3xl p-6 sm:p-7 bg-zono-surface/90 border border-zono-border backdrop-blur-xl shadow-2xl glow-card relative z-10">
+      <div className="w-full max-w-md rounded-3xl p-5 sm:p-7 bg-zono-surface/90 border border-zono-border backdrop-blur-xl shadow-2xl glow-card relative z-10">
         {/* Auth Mode Toggle Tabs */}
         <div className="flex rounded-2xl bg-zono-midnight p-1 mb-5 border border-zono-border/70">
           <Link
@@ -303,7 +305,7 @@ export default function RegisterPage() {
               <div className="flex items-center justify-center px-3.5 bg-zono-surfaceLight border border-zono-border rounded-2xl text-xs font-bold text-zono-ink select-none">
                 +91
               </div>
-              <div className="relative flex-1 flex items-center">
+              <div className="relative flex-1 min-w-0 flex items-center">
                 <input
                   type="tel"
                   inputMode="numeric"
@@ -312,7 +314,7 @@ export default function RegisterPage() {
                   onKeyDown={handlePhoneKeyDown}
                   placeholder="10-digit mobile number"
                   maxLength={10}
-                  className="w-full px-4 py-2.5 bg-zono-card text-zono-softWhite text-sm rounded-2xl border border-zono-border/80 focus:outline-none focus:border-zono-neonPink tracking-wider transition-all"
+                  className="w-full min-w-0 px-3.5 sm:px-4 pr-14 py-2.5 bg-zono-card text-zono-softWhite text-sm rounded-2xl border border-zono-border/80 focus:outline-none focus:border-zono-neonPink tracking-wider transition-all"
                   required
                 />
                 <span className="absolute right-3.5 text-xs">

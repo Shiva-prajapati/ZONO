@@ -67,7 +67,7 @@ export function AudioPlayer({ src, durationSeconds = 0, isMine = false }: AudioP
   const progress = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
   return (
-    <div className="flex items-center gap-2.5 min-w-[200px] sm:min-w-[240px] py-1">
+    <div className="flex items-center gap-2.5 w-full min-w-[165px] max-w-[250px] py-1">
       <audio ref={audioRef} src={src} preload="metadata" className="hidden" />
       <button
         type="button"

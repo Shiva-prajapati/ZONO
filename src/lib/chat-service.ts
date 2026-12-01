@@ -15,8 +15,25 @@ export interface PresenceEntry {
   onlineAt: string;
 }
 
+export interface RoomHandlers {
+  onNewMessage?: (msg: Message) => void;
+  onMessageUpdated?: (msg: Message) => void;
+  onStatusUpdated?: (payload: {
+    status: 'delivered' | 'read';
+    timestamp: string;
+    messageIds: string[];
+  }) => void;
+  onActivity?: (data: { userId: string; activity: 'idle' | 'typing' | 'recording_audio' }) => void;
+  onVirtualGesture?: (data: { senderId: string; gesture: 'heart' | 'hug' }) => void;
+  onConnectionState?: (state: ConnectionState) => void;
+}
+
+type UserEventHandler = (event: string, payload: any) => void;
+
 class ChatService {
-  private activeChannels: Map<string, RealtimeChannel> = new Map();
+  private roomChannels: Map<string, { channel: RealtimeChannel; listeners: Set<RoomHandlers>; state: ConnectionState }> =
+    new Map();
+  private userChannels: Map<string, { channel: RealtimeChannel; listeners: Set<UserEventHandler> }> = new Map();
   private presenceChannel: RealtimeChannel | null = null;
   private deviceId: string = '';
 
@@ -32,6 +49,15 @@ class ChatService {
       return id;
     }
     return 'dev_ssr';
+  }
+
+  private async syncRealtimeAuth() {
+    try {
+      const token = await getAccessToken();
+      if (token) {
+        supabase.realtime.setAuth(token);
+      }
+    } catch {}
   }
 
   // --- Search Real Users ---
@@ -170,35 +196,38 @@ class ChatService {
     return res.ok ? await res.json() : null;
   }
 
-  // --- Messages (with Pagination) ---
+  // --- Messages (Pagination + Delta Sync) ---
   public async getMessages(
     conversationId: string,
-    options?: { limit?: number; before?: string }
+    options?: { limit?: number; before?: string; after?: string }
   ): Promise<{ messages: Message[]; hasMore: boolean }> {
-    try {
-      const params = new URLSearchParams({ conversationId });
-      if (options?.limit) params.set('limit', String(options.limit));
-      if (options?.before) params.set('before', options.before);
+    const params = new URLSearchParams({ conversationId });
+    if (options?.limit) params.set('limit', String(options.limit));
+    if (options?.before) params.set('before', options.before);
+    if (options?.after) params.set('after', options.after);
 
-      const res = await authFetch(`/api/messages?${params.toString()}`);
-      if (res.ok) {
-        const json = await res.json();
-        return {
-          messages: Array.isArray(json.messages) ? json.messages : [],
-          hasMore: Boolean(json.hasMore),
-        };
-      }
-      return { messages: [], hasMore: false };
-    } catch {
-      return { messages: [], hasMore: false };
+    const res = await authFetch(`/api/messages?${params.toString()}`);
+    if (!res.ok) {
+      throw new Error(`Sync failed (${res.status})`);
     }
+    const json = await res.json();
+    return {
+      messages: Array.isArray(json.messages) ? json.messages : [],
+      hasMore: Boolean(json.hasMore),
+    };
   }
 
   public async sendMessage(
     conversationId: string,
     senderId: string,
     content: string,
-    attachments?: { url: string; name: string; type: 'image' | 'video' | 'audio' | 'document'; size?: number; duration_seconds?: number }[],
+    attachments?: {
+      url: string;
+      name: string;
+      type: 'image' | 'video' | 'audio' | 'document';
+      size?: number;
+      duration_seconds?: number;
+    }[],
     replyToId?: string,
     clientId?: string
   ): Promise<Message | null> {
@@ -242,7 +271,6 @@ class ChatService {
     return json;
   }
 
-  // --- Real Device Delivery & Read ACKs ---
   public async sendAck(
     conversationId: string,
     action: 'delivered' | 'read',
@@ -263,11 +291,13 @@ class ChatService {
     onPresenceChange: (onlineMap: Map<string, PresenceEntry[]>) => void
   ) {
     if (this.presenceChannel) {
-      this.presenceChannel.unsubscribe();
+      supabase.removeChannel(this.presenceChannel).catch(() => {});
       this.presenceChannel = null;
     }
 
     const devId = this.getDeviceId();
+    this.syncRealtimeAuth();
+
     const channel = supabase.channel('zono_global_presence', {
       config: { presence: { key: userId } },
     });
@@ -304,13 +334,16 @@ class ChatService {
       if (document.visibilityState === 'hidden') {
         this.sendBeaconOffline();
       } else {
-        channel.track({
-          userId,
-          deviceId: devId,
-          activity: 'idle',
-          conversationId: null,
-          onlineAt: new Date().toISOString(),
-        }).catch(() => {});
+        this.syncRealtimeAuth();
+        channel
+          .track({
+            userId,
+            deviceId: devId,
+            activity: 'idle',
+            conversationId: null,
+            onlineAt: new Date().toISOString(),
+          })
+          .catch(() => {});
         this.pingServerPresence(true);
       }
     };
@@ -327,7 +360,7 @@ class ChatService {
       window.removeEventListener('visibilitychange', handleVisibilityOrUnload);
       window.removeEventListener('pagehide', handlePageHide);
       channel.untrack().catch(() => {});
-      channel.unsubscribe();
+      supabase.removeChannel(channel).catch(() => {});
       if (this.presenceChannel === channel) this.presenceChannel = null;
     };
   }
@@ -370,63 +403,120 @@ class ChatService {
     } catch {}
   }
 
-  // --- Conversation Room WebSocket Subscriptions ---
-  public subscribeToConversation(
-    conversationId: string,
-    handlers: {
-      onNewMessage?: (msg: Message) => void;
-      onMessageUpdated?: (msg: Message) => void;
-      onStatusUpdated?: (payload: { status: 'delivered' | 'read'; timestamp: string; messageIds: string[] }) => void;
-      onActivity?: (data: { userId: string; activity: 'idle' | 'typing' | 'recording_audio' }) => void;
-      onVirtualGesture?: (data: { senderId: string; gesture: 'heart' | 'hug' }) => void;
-      onConnectionState?: (state: ConnectionState) => void;
-    }
-  ) {
+  // --- Conversation Room Subscription (Ref-Counted + Dual Broadcast & Postgres CDC!) ---
+  private createRoomChannel(conversationId: string): RealtimeChannel {
+    this.syncRealtimeAuth();
     const channelName = `room_${conversationId}`;
-    if (this.activeChannels.has(channelName)) {
-      this.activeChannels.get(channelName)?.unsubscribe();
-      this.activeChannels.delete(channelName);
-    }
-
-    handlers.onConnectionState?.('connecting');
+    const entry = this.roomChannels.get(conversationId)!;
 
     const channel = supabase.channel(channelName, {
-      config: { broadcast: { ack: true, self: false } },
+      config: { broadcast: { ack: false, self: false } },
     });
 
+    const dispatchNew = (msg: Message) => {
+      entry.listeners.forEach((h) => h.onNewMessage?.(msg));
+    };
+    const dispatchUpdate = (msg: Message) => {
+      entry.listeners.forEach((h) => h.onMessageUpdated?.(msg));
+    };
+
+    // 1. Instant WebSocket Broadcast listeners
     channel.on('broadcast', { event: 'new_message' }, (payload) => {
-      if (payload.payload) handlers.onNewMessage?.(payload.payload as Message);
+      if (payload.payload) dispatchNew(payload.payload as Message);
     });
-
     channel.on('broadcast', { event: 'message_updated' }, (payload) => {
-      if (payload.payload) handlers.onMessageUpdated?.(payload.payload as Message);
+      if (payload.payload) dispatchUpdate(payload.payload as Message);
     });
-
     channel.on('broadcast', { event: 'message_status_updated' }, (payload) => {
-      if (payload.payload) handlers.onStatusUpdated?.(payload.payload);
+      if (payload.payload) entry.listeners.forEach((h) => h.onStatusUpdated?.(payload.payload));
     });
-
     channel.on('broadcast', { event: 'activity' }, (payload) => {
-      if (payload.payload) handlers.onActivity?.(payload.payload);
+      if (payload.payload) entry.listeners.forEach((h) => h.onActivity?.(payload.payload));
+    });
+    channel.on('broadcast', { event: 'virtual_gesture' }, (payload) => {
+      if (payload.payload) entry.listeners.forEach((h) => h.onVirtualGesture?.(payload.payload));
     });
 
-    channel.on('broadcast', { event: 'virtual_gesture' }, (payload) => {
-      if (payload.payload) handlers.onVirtualGesture?.(payload.payload);
-    });
+    // 2. PostgreSQL CDC fallback over the SAME Realtime WebSocket (guaranteed even if broadcast missed)
+    channel.on(
+      'postgres_changes',
+      {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'messages',
+        filter: `conversation_id=eq.${conversationId}`,
+      },
+      async (payload) => {
+        const row = payload.new as Message;
+        if (!row?.id) return;
+        const { data } = await supabase
+          .from('messages')
+          .select('*, attachments:message_attachments(*)')
+          .eq('id', row.id)
+          .maybeSingle();
+        dispatchNew((data as Message) || row);
+      }
+    );
+
+    channel.on(
+      'postgres_changes',
+      {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'messages',
+        filter: `conversation_id=eq.${conversationId}`,
+      },
+      (payload) => {
+        const row = payload.new as Message;
+        if (row?.id) dispatchUpdate(row);
+      }
+    );
 
     channel.subscribe((status) => {
-      if (status === 'SUBSCRIBED') handlers.onConnectionState?.('connected');
-      else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') handlers.onConnectionState?.('reconnecting');
+      if (status === 'SUBSCRIBED') {
+        entry.state = 'connected';
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+        entry.state = 'reconnecting';
+      } else {
+        entry.state = 'connecting';
+      }
+      entry.listeners.forEach((h) => h.onConnectionState?.(entry.state));
     });
 
-    this.activeChannels.set(channelName, channel);
+    return channel;
+  }
+
+  public subscribeToConversation(conversationId: string, handlers: RoomHandlers): () => void {
+    let entry = this.roomChannels.get(conversationId);
+    if (!entry) {
+      entry = { channel: null as any, listeners: new Set([handlers]), state: 'connecting' };
+      this.roomChannels.set(conversationId, entry);
+      entry.channel = this.createRoomChannel(conversationId);
+    } else {
+      entry.listeners.add(handlers);
+      handlers.onConnectionState?.(entry.state);
+    }
 
     return () => {
-      channel.unsubscribe();
-      if (this.activeChannels.get(channelName) === channel) {
-        this.activeChannels.delete(channelName);
+      const current = this.roomChannels.get(conversationId);
+      if (!current) return;
+      current.listeners.delete(handlers);
+      if (current.listeners.size === 0) {
+        this.roomChannels.delete(conversationId);
+        supabase.removeChannel(current.channel).catch(() => {});
       }
     };
+  }
+
+  public async reconnectConversation(conversationId: string): Promise<void> {
+    const entry = this.roomChannels.get(conversationId);
+    if (!entry) return;
+    entry.state = 'connecting';
+    entry.listeners.forEach((h) => h.onConnectionState?.('connecting'));
+    try {
+      await supabase.removeChannel(entry.channel);
+    } catch {}
+    entry.channel = this.createRoomChannel(conversationId);
   }
 
   public sendRoomActivity(
@@ -434,9 +524,9 @@ class ChatService {
     userId: string,
     activity: 'idle' | 'typing' | 'recording_audio'
   ) {
-    const channel = this.activeChannels.get(`room_${conversationId}`);
-    if (channel) {
-      channel.send({
+    const entry = this.roomChannels.get(conversationId);
+    if (entry?.channel) {
+      entry.channel.send({
         type: 'broadcast',
         event: 'activity',
         payload: { userId, activity },
@@ -446,9 +536,9 @@ class ChatService {
   }
 
   public sendVirtualGesture(conversationId: string, senderId: string, gesture: 'heart' | 'hug') {
-    const channel = this.activeChannels.get(`room_${conversationId}`);
-    if (channel) {
-      channel.send({
+    const entry = this.roomChannels.get(conversationId);
+    if (entry?.channel) {
+      entry.channel.send({
         type: 'broadcast',
         event: 'virtual_gesture',
         payload: { senderId, gesture },
@@ -457,9 +547,9 @@ class ChatService {
   }
 
   public broadcastNewMessage(conversationId: string, message: Message) {
-    const channel = this.activeChannels.get(`room_${conversationId}`);
-    if (channel) {
-      channel.send({
+    const entry = this.roomChannels.get(conversationId);
+    if (entry?.channel) {
+      entry.channel.send({
         type: 'broadcast',
         event: 'new_message',
         payload: message,
@@ -467,40 +557,47 @@ class ChatService {
     }
   }
 
-  // User-level channel: cross-conversation updates, instant delivery ACKs, couple space sync
-  public subscribeToUserEvents(
-    userId: string,
-    onEvent: (event: string, payload: any) => void
-  ) {
-    const channelName = `user_${userId}`;
-    if (this.activeChannels.has(channelName)) {
-      this.activeChannels.get(channelName)?.unsubscribe();
-      this.activeChannels.delete(channelName);
-    }
+  // --- Reference-Counted User-Level Realtime Channel (Never clobbered by Sidebar/Header/ChatView!) ---
+  public subscribeToUserEvents(userId: string, onEvent: UserEventHandler): () => void {
+    let entry = this.userChannels.get(userId);
 
-    const channel = supabase.channel(channelName, {
-      config: { broadcast: { ack: true, self: false } },
-    });
-
-    for (const evt of [
-      'new_message',
-      'message_status_updated',
-      'conversation_created',
-      'profile_updated',
-      'couple_updated',
-    ]) {
-      channel.on('broadcast', { event: evt }, (payload) => {
-        onEvent(evt, payload.payload);
+    if (!entry) {
+      this.syncRealtimeAuth();
+      const listeners = new Set<UserEventHandler>([onEvent]);
+      const channel = supabase.channel(`user_${userId}`, {
+        config: { broadcast: { ack: false, self: false } },
       });
-    }
 
-    channel.subscribe();
-    this.activeChannels.set(channelName, channel);
+      const emit = (evt: string, data: any) => {
+        listeners.forEach((fn) => fn(evt, data));
+      };
+
+      for (const evt of [
+        'new_message',
+        'message_status_updated',
+        'conversation_created',
+        'profile_updated',
+        'couple_updated',
+      ]) {
+        channel.on('broadcast', { event: evt }, (payload) => {
+          emit(evt, payload.payload);
+        });
+      }
+
+      channel.subscribe();
+      entry = { channel, listeners };
+      this.userChannels.set(userId, entry);
+    } else {
+      entry.listeners.add(onEvent);
+    }
 
     return () => {
-      channel.unsubscribe();
-      if (this.activeChannels.get(channelName) === channel) {
-        this.activeChannels.delete(channelName);
+      const current = this.userChannels.get(userId);
+      if (!current) return;
+      current.listeners.delete(onEvent);
+      if (current.listeners.size === 0) {
+        this.userChannels.delete(userId);
+        supabase.removeChannel(current.channel).catch(() => {});
       }
     };
   }

@@ -35,6 +35,7 @@ import {
   Download,
   Palette,
   CheckSquare,
+  RefreshCw,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useQueryClient } from '@tanstack/react-query';
@@ -131,8 +132,8 @@ export function ChatView({ conversationId }: ChatViewProps) {
   const [showWallpaperPicker, setShowWallpaperPicker] = useState(false);
   const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [refreshingChat, setRefreshingChat] = useState(false);
 
-  // Staged media attachment with upload progress & retry support
   const [stagedMedia, setStagedMedia] = useState<{
     file: File;
     previewUrl: string;
@@ -143,7 +144,6 @@ export function ChatView({ conversationId }: ChatViewProps) {
     uploadedUrl?: string;
   } | null>(null);
 
-  // Advanced Chat states
   const [isSearchingInChat, setIsSearchingInChat] = useState(false);
   const [chatSearchQuery, setChatSearchQuery] = useState('');
   const [showStarredOnly, setShowStarredOnly] = useState(false);
@@ -152,9 +152,10 @@ export function ChatView({ conversationId }: ChatViewProps) {
   const [activeMsgMenuId, setActiveMsgMenuId] = useState<string | null>(null);
   const [forwardMsg, setForwardMsg] = useState<Message | null>(null);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
+  const [newMsgWhileUpCount, setNewMsgWhileUpCount] = useState(0);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [floatingHearts, setFloatingHearts] = useState<{ id: number; type: 'heart' | 'hug' }[]>([]);
-  const [toastMsg, setToastMsg] = useState('');
+  const [toastMsg, setToastMsg] = useState<{ text: string; isError?: boolean } | null>(null);
 
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
@@ -162,10 +163,13 @@ export function ChatView({ conversationId }: ChatViewProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const retryQueueRef = useRef<Map<string, Message>>(new Map());
+  const isNearBottomRef = useRef<boolean>(true);
+  const prevConvIdRef = useRef<string | undefined>(undefined);
+  const lastMsgCountRef = useRef<number>(0);
 
-  const showToast = (msg: string) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(''), 2200);
+  const showToast = (text: string, isError = false) => {
+    setToastMsg({ text, isError });
+    setTimeout(() => setToastMsg(null), 2400);
   };
 
   const triggerFloatingAnimation = useCallback((type: 'heart' | 'hug') => {
@@ -192,23 +196,50 @@ export function ChatView({ conversationId }: ChatViewProps) {
       chatService.getOrCreateConversation(currentUser.id, withUserId).then((direct) => {
         if (direct) setActiveConv(direct);
       });
-    } else if (conversations.length > 0 && typeof window !== 'undefined' && window.innerWidth >= 768 && !activeConv) {
+    } else if (
+      conversations.length > 0 &&
+      typeof window !== 'undefined' &&
+      window.innerWidth >= 768 &&
+      !activeConv
+    ) {
       setActiveConv(conversations[0]);
     }
   }, [currentUser, conversationId, withUserId, conversations, activeConv]);
 
-  const { data: msgData, loadOlderMessages } = useMessages(activeConv?.id, currentUser?.id);
+  // Restore saved unsent message draft per conversation
+  useEffect(() => {
+    if (!activeConv?.id || editingMsg) return;
+    if (typeof window === 'undefined') return;
+    const savedDraft = localStorage.getItem(`zono_draft_${activeConv.id}`) || '';
+    if (prevConvIdRef.current !== activeConv.id) {
+      prevConvIdRef.current = activeConv.id;
+      setInputMessage(savedDraft);
+      isNearBottomRef.current = true;
+      setShowScrollBottom(false);
+      setNewMsgWhileUpCount(0);
+      lastMsgCountRef.current = 0;
+    }
+  }, [activeConv?.id, editingMsg]);
+
+  const {
+    data: msgData,
+    loadOlderMessages,
+    syncLatestMessages,
+  } = useMessages(activeConv?.id, currentUser?.id, connectionState);
   const messages = msgData?.messages || [];
   const hasMoreMessages = msgData?.hasMore || false;
   const sendMessageMutation = useSendMessage();
 
-  // Track failed/pending messages for retry on reconnect & update protection
+  const syncLatestRef = useRef(syncLatestMessages);
+  syncLatestRef.current = syncLatestMessages;
+
+  // Track failed/pending messages & draft so updates never interrupt typing
   useEffect(() => {
     const failedOrSending = messages.filter((m) => m.status === 'failed' || m.status === 'sending');
     setHasPendingMessages(failedOrSending.length > 0 || Boolean(inputMessage.trim()));
   }, [messages, inputMessage, setHasPendingMessages]);
 
-  // Network online listener: auto-retry failed messages + track reconnecting state
+  // Network online listener: auto-retry queued failed messages
   useEffect(() => {
     const handleOnline = async () => {
       setConnectionState('connected');
@@ -237,13 +268,21 @@ export function ChatView({ conversationId }: ChatViewProps) {
     };
   }, [activeConv?.id, currentUser?.id, sendMessageMutation]);
 
-  // Subscribe to active room WebSocket channel (messages, edits, deletions, reactions, status ACKs, typing/recording, virtual gestures)
+  // Subscribe to active room WebSocket (ref-counted Dual Broadcast + Postgres CDC!)
   useEffect(() => {
     if (!activeConv?.id || !currentUser?.id) return;
     const convId = activeConv.id;
+    let prevConn: ConnectionState = 'connecting';
 
     const unsubscribe = chatService.subscribeToConversation(convId, {
-      onConnectionState: setConnectionState,
+      onConnectionState: (nextState) => {
+        setConnectionState(nextState);
+        // Silent catch-up sync the moment socket finishes connecting/reconnecting
+        if (nextState === 'connected' && prevConn !== 'connected') {
+          syncLatestRef.current().catch(() => {});
+        }
+        prevConn = nextState;
+      },
       onNewMessage: (newMsg) => {
         queryClient.setQueryData<{ messages: Message[]; hasMore: boolean }>(
           queryKeys.messages(convId),
@@ -252,21 +291,29 @@ export function ChatView({ conversationId }: ChatViewProps) {
             const exists = list.some(
               (m) => m.id === newMsg.id || (m.client_id && m.client_id === newMsg.client_id)
             );
-            if (exists) {
-              return {
-                messages: list.map((m) =>
-                  m.id === newMsg.id || (m.client_id && m.client_id === newMsg.client_id) ? newMsg : m
-                ),
-                hasMore: old?.hasMore ?? false,
-              };
-            }
-            return { messages: [...list, newMsg], hasMore: old?.hasMore ?? false };
+            const nextList = exists
+              ? list.map((m) =>
+                  m.id === newMsg.id || (m.client_id && m.client_id === newMsg.client_id)
+                    ? { ...m, ...newMsg }
+                    : m
+                )
+              : [...list, newMsg].sort(
+                  (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+                );
+
+            return { messages: nextList, hasMore: old?.hasMore ?? false };
           }
         );
 
-        // Immediately send real read ACK if user currently has this chat open and visible
-        if (newMsg.sender_id !== currentUser.id && document.visibilityState === 'visible') {
-          chatService.sendAck(convId, 'read', [newMsg.id]);
+        if (newMsg.sender_id !== currentUser.id) {
+          if (document.visibilityState === 'visible') {
+            chatService.sendAck(convId, 'read', [newMsg.id]);
+          } else {
+            chatService.sendAck(convId, 'delivered', [newMsg.id]);
+          }
+          if (!isNearBottomRef.current) {
+            setNewMsgWhileUpCount((c) => c + 1);
+          }
         }
       },
       onMessageUpdated: (updatedMsg) => {
@@ -276,7 +323,9 @@ export function ChatView({ conversationId }: ChatViewProps) {
             if (!old) return old;
             return {
               ...old,
-              messages: old.messages.map((m) => (m.id === updatedMsg.id ? { ...m, ...updatedMsg } : m)),
+              messages: old.messages.map((m) =>
+                m.id === updatedMsg.id ? { ...m, ...updatedMsg } : m
+              ),
             };
           }
         );
@@ -293,7 +342,8 @@ export function ChatView({ conversationId }: ChatViewProps) {
                   ? {
                       ...m,
                       status,
-                      delivered_at: status === 'delivered' || status === 'read' ? timestamp : m.delivered_at,
+                      delivered_at:
+                        status === 'delivered' || status === 'read' ? timestamp : m.delivered_at,
                       read_at: status === 'read' ? timestamp : m.read_at,
                     }
                   : m
@@ -322,25 +372,83 @@ export function ChatView({ conversationId }: ChatViewProps) {
 
   const scrollToBottom = useCallback((smooth = true) => {
     messagesEndRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto' });
+    setNewMsgWhileUpCount(0);
+    setShowScrollBottom(false);
+    isNearBottomRef.current = true;
   }, []);
 
+  // Smart WhatsApp Scroll: Only auto-scroll if near bottom or initial load
   useEffect(() => {
-    if (!showScrollBottom) {
+    const count = messages.length;
+    if (count === 0) return;
+
+    const isInitialLoad = lastMsgCountRef.current === 0;
+    const lastMsg = messages[count - 1];
+    const isMyNewMsg = lastMsg?.sender_id === currentUser?.id;
+
+    if (isInitialLoad) {
+      scrollToBottom(false);
+    } else if (isNearBottomRef.current || isMyNewMsg) {
       scrollToBottom(true);
     }
-  }, [messages.length, partnerActivity, scrollToBottom, showScrollBottom]);
+    lastMsgCountRef.current = count;
+  }, [messages.length, currentUser?.id, scrollToBottom]);
+
+  useEffect(() => {
+    if (partnerActivity !== 'idle' && isNearBottomRef.current) {
+      scrollToBottom(true);
+    }
+  }, [partnerActivity, scrollToBottom]);
 
   const handleScroll = () => {
     const el = messagesContainerRef.current;
     if (!el) return;
     const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    setShowScrollBottom(distanceFromBottom > 180);
+    const nearBottom = distanceFromBottom < 120;
+    isNearBottomRef.current = nearBottom;
+    setShowScrollBottom(!nearBottom);
+    if (nearBottom) {
+      setNewMsgWhileUpCount(0);
+    }
+  };
+
+  // Manual Backup Chat Refresh Button Handler (no reload, preserves drafts, keyboard & scroll)
+  const handleManualRefresh = async () => {
+    if (!activeConv?.id || !currentUser?.id || refreshingChat) return;
+    setRefreshingChat(true);
+    try {
+      await Promise.all([
+        syncLatestMessages(),
+        chatService.sendAck(activeConv.id, 'read'),
+        connectionState !== 'connected'
+          ? chatService.reconnectConversation(activeConv.id)
+          : Promise.resolve(),
+        activeConv.other_user?.id
+          ? chatService.getProfileById(activeConv.other_user.id).then((freshPartner) => {
+              if (freshPartner) {
+                setActiveConv((prev) =>
+                  prev && prev.id === activeConv.id ? { ...prev, other_user: freshPartner } : prev
+                );
+              }
+            })
+          : Promise.resolve(),
+      ]);
+    } catch {
+      showToast('Could not sync chat. Check connection.', true);
+    } finally {
+      setRefreshingChat(false);
+    }
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setInputMessage(e.target.value);
-    if (!activeConv || !currentUser || editingMsg) return;
+    const val = e.target.value;
+    setInputMessage(val);
+    if (activeConv?.id && !editingMsg && typeof window !== 'undefined') {
+      if (val) localStorage.setItem(`zono_draft_${activeConv.id}`, val);
+      else localStorage.removeItem(`zono_draft_${activeConv.id}`);
+    }
 
+    if (!activeConv || !currentUser || editingMsg) return;
     chatService.sendRoomActivity(activeConv.id, currentUser.id, 'typing');
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     typingTimeoutRef.current = setTimeout(() => {
@@ -370,7 +478,9 @@ export function ChatView({ conversationId }: ChatViewProps) {
     });
 
     if (res.url) {
-      setStagedMedia((prev) => (prev ? { ...prev, uploading: false, uploadedUrl: res.url, progress: 100 } : null));
+      setStagedMedia((prev) =>
+        prev ? { ...prev, uploading: false, uploadedUrl: res.url, progress: 100 } : null
+      );
       return res.url;
     }
 
@@ -384,7 +494,6 @@ export function ChatView({ conversationId }: ChatViewProps) {
     if (e) e.preventDefault();
     if (!activeConv || !currentUser) return;
 
-    // Handle Edit Mode submission
     if (editingMsg) {
       const cleanEdit = inputMessage.trim();
       if (!cleanEdit) return;
@@ -400,7 +509,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
         });
         showToast('Message edited');
       } catch {
-        showToast('Failed to edit message');
+        showToast('Failed to edit message', true);
       }
       return;
     }
@@ -412,7 +521,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
     let attachments: any[] | undefined;
     if (currentMedia) {
       const url = await uploadStagedFile(currentMedia);
-      if (!url) return; // Keep staged with retry button if upload failed
+      if (!url) return;
       attachments = [
         {
           url,
@@ -426,6 +535,9 @@ export function ChatView({ conversationId }: ChatViewProps) {
     }
 
     setInputMessage('');
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(`zono_draft_${activeConv.id}`);
+    }
     const replyId = replyingTo?.id;
     setReplyingTo(null);
     setShowEmojiPicker(false);
@@ -453,7 +565,6 @@ export function ChatView({ conversationId }: ChatViewProps) {
         clientId,
       });
     } catch {
-      // Save failed optimistic message in retry queue for auto-retry when back online
       retryQueueRef.current.set(clientId, {
         id: clientId,
         client_id: clientId,
@@ -472,7 +583,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
     if (!activeConv || !currentUser) return;
     const res = await uploadMediaFile(file, 'chat-attachments', { conversationId: activeConv.id });
     if (!res.url) {
-      showToast(res.error || 'Voice upload failed');
+      showToast(res.error || 'Voice upload failed', true);
       return;
     }
     const clientId = `cli_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -597,37 +708,37 @@ export function ChatView({ conversationId }: ChatViewProps) {
   };
 
   return (
-    <div className="flex h-full w-full bg-zono-midnight overflow-hidden select-none relative">
+    <div className="flex h-full w-full max-w-full bg-zono-midnight overflow-x-hidden select-none relative">
       {toastMsg && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full neon-btn-primary text-xs font-bold text-white shadow-xl">
-          {toastMsg}
+        <div
+          className={`fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full text-xs font-bold text-white shadow-xl max-w-[90%] truncate ${
+            toastMsg.isError ? 'bg-red-500' : 'neon-btn-primary'
+          }`}
+        >
+          {toastMsg.text}
         </div>
       )}
 
       {/* LEFT PANE: Conversations List */}
       <div
-        className={`w-full md:w-80 lg:w-96 flex flex-col bg-zono-surface border-r border-zono-border h-full shrink-0 ${
+        className={`w-full md:w-80 lg:w-96 flex flex-col bg-zono-surface border-r border-zono-border h-full shrink-0 min-w-0 ${
           activeConv ? 'hidden md:flex' : 'flex'
         }`}
       >
-        <div className="p-3.5 px-4 bg-zono-card border-b border-zono-border flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        <div className="p-3.5 px-4 bg-zono-card border-b border-zono-border flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
             <Link
               href="/dashboard"
-              className="md:hidden p-1.5 rounded-full hover:bg-zono-cardHover text-zono-muted hover:text-zono-ink"
+              className="md:hidden p-1.5 rounded-full hover:bg-zono-cardHover text-zono-muted hover:text-zono-ink shrink-0"
               title="Back to Home"
             >
               <ArrowLeft className="w-4 h-4" />
             </Link>
-            <ProfileAvatar
-              avatarUrl={currentUser?.avatar_url}
-              name={currentUser?.display_name}
-              size="sm"
-            />
-            <h1 className="text-base font-bold text-zono-ink tracking-wide">Chats</h1>
+            <ProfileAvatar avatarUrl={currentUser?.avatar_url} name={currentUser?.display_name} size="sm" />
+            <h1 className="text-base font-bold text-zono-ink tracking-wide truncate">Chats</h1>
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 shrink-0">
             <Link
               href="/couple"
               className="p-2 rounded-full hover:bg-zono-cardHover text-zono-neonPink"
@@ -704,9 +815,9 @@ export function ChatView({ conversationId }: ChatViewProps) {
                   />
 
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between mb-0.5">
-                      <span className="text-sm font-semibold text-zono-ink truncate flex items-center gap-1">
-                        <span>{name}</span>
+                    <div className="flex items-center justify-between mb-0.5 gap-2">
+                      <span className="text-sm font-semibold text-zono-ink truncate flex items-center gap-1 min-w-0">
+                        <span className="truncate">{name}</span>
                         {conv.is_muted && <BellOff className="w-3 h-3 text-zono-muted shrink-0" />}
                       </span>
                       <span className="text-[11px] text-zono-muted shrink-0">{time}</span>
@@ -740,9 +851,9 @@ export function ChatView({ conversationId }: ChatViewProps) {
 
       {/* RIGHT PANE: Full-Screen Active Chat */}
       {activeConv ? (
-        <div className={`flex-1 flex flex-col h-full relative min-w-0 wallpaper-${activeWallpaper}`}>
-          {/* Floating Virtual Hearts & Hugs Animation */}
-          <div className="pointer-events-none fixed bottom-24 right-8 z-40 flex flex-col items-center">
+        <div className={`flex-1 flex flex-col h-full min-w-0 max-w-full overflow-x-hidden relative wallpaper-${activeWallpaper}`}>
+          {/* Floating Virtual Hearts & Hugs */}
+          <div className="pointer-events-none fixed bottom-24 right-6 z-40 flex flex-col items-center">
             {floatingHearts.map((item) => (
               <div key={item.id} className="text-3xl sm:text-4xl animate-heart-burst select-none">
                 {item.type === 'heart' ? '❤️' : '🤗'}
@@ -750,16 +861,16 @@ export function ChatView({ conversationId }: ChatViewProps) {
             ))}
           </div>
 
-          {/* 1. WHATSAPP-STYLE FIXED CHAT HEADER */}
-          <div className="h-16 px-3 sm:px-5 bg-zono-surface/95 backdrop-blur-md border-b border-zono-border flex items-center justify-between shrink-0 z-20 safe-top">
-            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          {/* 1. UPPER CHAT HEADER */}
+          <div className="h-16 px-2.5 sm:px-5 bg-zono-surface/95 backdrop-blur-md border-b border-zono-border flex items-center justify-between gap-2 shrink-0 z-20 safe-top">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
               <button
                 type="button"
                 onClick={() => {
                   setActiveConv(null);
                   router.push('/chat');
                 }}
-                className="md:hidden p-1.5 -ml-1 text-zono-muted hover:text-zono-ink rounded-full hover:bg-zono-cardHover"
+                className="md:hidden p-1.5 text-zono-muted hover:text-zono-ink rounded-full hover:bg-zono-cardHover shrink-0"
                 title="Back to Chats"
               >
                 <ArrowLeft className="w-5 h-5" />
@@ -767,7 +878,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
 
               <Link
                 href={`/profile/${partner?.id}`}
-                className="flex items-center gap-2.5 sm:gap-3 min-w-0 hover:opacity-90"
+                className="flex items-center gap-2.5 min-w-0 flex-1 hover:opacity-90"
               >
                 <ProfileAvatar
                   avatarUrl={partner?.avatar_url}
@@ -777,7 +888,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                   showOnlineBadge={true}
                 />
 
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <h2 className="text-sm sm:text-base font-bold text-zono-ink truncate leading-tight">
                     {partnerDisplayName}
                   </h2>
@@ -802,15 +913,26 @@ export function ChatView({ conversationId }: ChatViewProps) {
                     ) : partner?.show_last_seen === false ? (
                       <span className="text-zono-muted">Offline</span>
                     ) : (
-                      <span className="text-zono-muted">{formatLastSeen(partner?.last_seen_at)}</span>
+                      <span className="text-zono-muted truncate">{formatLastSeen(partner?.last_seen_at)}</span>
                     )}
                   </div>
                 </div>
               </Link>
             </div>
 
-            {/* Header Right Actions */}
-            <div className="flex items-center gap-1 sm:gap-1.5">
+            {/* Header Right Actions: Manual Refresh + Heart + Search + More */}
+            <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={handleManualRefresh}
+                disabled={refreshingChat}
+                className="p-2 rounded-full text-zono-muted hover:text-zono-neonPink hover:bg-zono-cardHover transition-colors"
+                title="Refresh & sync messages"
+                aria-label="Sync messages"
+              >
+                <RefreshCw className={`w-4 h-4 ${refreshingChat ? 'animate-spin text-zono-neonPink' : ''}`} />
+              </button>
+
               <button
                 type="button"
                 onClick={() => handleSendGesture('heart')}
@@ -843,7 +965,18 @@ export function ChatView({ conversationId }: ChatViewProps) {
                 </button>
 
                 {showMoreMenu && (
-                  <div className="absolute right-0 mt-1 w-52 rounded-2xl bg-zono-surface border border-zono-border shadow-2xl p-1.5 z-50 text-xs space-y-0.5">
+                  <div className="absolute right-0 mt-1 w-52 max-w-[calc(100vw-2rem)] rounded-2xl bg-zono-surface border border-zono-border shadow-2xl p-1.5 z-50 text-xs space-y-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreMenu(false);
+                        handleManualRefresh();
+                      }}
+                      className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5 text-zono-neonPink" />
+                      <span>Refresh Chat</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
@@ -911,7 +1044,11 @@ export function ChatView({ conversationId }: ChatViewProps) {
                       }}
                       className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
                     >
-                      {activeConv.is_muted ? <Bell className="w-3.5 h-3.5 text-emerald-500" /> : <BellOff className="w-3.5 h-3.5 text-zono-muted" />}
+                      {activeConv.is_muted ? (
+                        <Bell className="w-3.5 h-3.5 text-emerald-500" />
+                      ) : (
+                        <BellOff className="w-3.5 h-3.5 text-zono-muted" />
+                      )}
                       <span>{activeConv.is_muted ? 'Unmute Chat' : 'Mute Notifications'}</span>
                     </button>
                     {partner?.id && (
@@ -936,7 +1073,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
 
           {/* Wallpaper Picker Bar */}
           {showWallpaperPicker && (
-            <div className="p-2.5 px-4 bg-zono-surface border-b border-zono-border flex items-center gap-2 overflow-x-auto z-10">
+            <div className="p-2.5 px-3 bg-zono-surface border-b border-zono-border flex items-center gap-2 overflow-x-auto z-10 max-w-full">
               <span className="text-[11px] font-bold text-zono-muted shrink-0">Wallpaper:</span>
               {WALLPAPERS.map((wp) => (
                 <button
@@ -956,7 +1093,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                   {wp.label}
                 </button>
               ))}
-              <button type="button" onClick={() => setShowWallpaperPicker(false)} className="ml-auto text-zono-muted">
+              <button type="button" onClick={() => setShowWallpaperPicker(false)} className="ml-auto text-zono-muted shrink-0">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -966,9 +1103,9 @@ export function ChatView({ conversationId }: ChatViewProps) {
           {pinnedMessage && (
             <div
               onClick={() => scrollToMessage(pinnedMessage.id)}
-              className="px-4 py-2 bg-zono-surfaceLight/90 border-b border-zono-border flex items-center justify-between gap-2 text-xs cursor-pointer z-10"
+              className="px-3 sm:px-4 py-2 bg-zono-surfaceLight/90 border-b border-zono-border flex items-center justify-between gap-2 text-xs cursor-pointer z-10 min-w-0"
             >
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
                 <Pin className="w-3.5 h-3.5 text-zono-neonPink shrink-0" />
                 <span className="font-bold text-zono-ink shrink-0">Pinned:</span>
                 <span className="text-zono-muted truncate">{pinnedMessage.content}</span>
@@ -993,7 +1130,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
 
           {/* Multi-Select Bulk Action Bar */}
           {selectionMode && (
-            <div className="px-4 py-2 bg-zono-surface border-b border-zono-border flex items-center justify-between text-xs z-10">
+            <div className="px-3 sm:px-4 py-2 bg-zono-surface border-b border-zono-border flex items-center justify-between text-xs z-10 gap-2">
               <span className="font-bold text-zono-ink">{selectedMsgIds.length} selected</span>
               <div className="flex items-center gap-2">
                 <button
@@ -1048,7 +1185,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
 
           {/* Inline Search & Starred Filter */}
           {(isSearchingInChat || showStarredOnly) && (
-            <div className="p-2.5 px-4 bg-zono-surface border-b border-zono-border flex items-center gap-2 z-10">
+            <div className="p-2.5 px-3 sm:px-4 bg-zono-surface border-b border-zono-border flex items-center gap-2 z-10 min-w-0">
               {showStarredOnly && (
                 <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-500 text-[11px] font-bold flex items-center gap-1 shrink-0">
                   <Star className="w-3 h-3 fill-current" />
@@ -1061,7 +1198,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                 value={chatSearchQuery}
                 onChange={(e) => setChatSearchQuery(e.target.value)}
                 placeholder="Search messages..."
-                className="flex-1 bg-transparent text-xs text-zono-ink placeholder-zono-muted focus:outline-none"
+                className="flex-1 min-w-0 bg-transparent text-xs text-zono-ink placeholder-zono-muted focus:outline-none"
                 autoFocus={isSearchingInChat}
               />
               <button
@@ -1071,18 +1208,18 @@ export function ChatView({ conversationId }: ChatViewProps) {
                   setIsSearchingInChat(false);
                   setShowStarredOnly(false);
                 }}
-                className="p-1 text-zono-muted hover:text-zono-ink"
+                className="p-1 text-zono-muted hover:text-zono-ink shrink-0"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
           )}
 
-          {/* 2. CHAT MESSAGE AREA */}
+          {/* 2. CHAT MESSAGE STREAM */}
           <div
             ref={messagesContainerRef}
             onScroll={handleScroll}
-            className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-2.5 z-0 relative"
+            className="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-5 space-y-2.5 z-0 relative"
           >
             {hasMoreMessages && (
               <div className="flex justify-center py-1">
@@ -1090,9 +1227,17 @@ export function ChatView({ conversationId }: ChatViewProps) {
                   type="button"
                   disabled={loadingOlder}
                   onClick={async () => {
+                    const container = messagesContainerRef.current;
+                    const prevHeight = container?.scrollHeight || 0;
+                    const prevTop = container?.scrollTop || 0;
                     setLoadingOlder(true);
                     await loadOlderMessages();
                     setLoadingOlder(false);
+                    requestAnimationFrame(() => {
+                      if (container) {
+                        container.scrollTop = container.scrollHeight - prevHeight + prevTop;
+                      }
+                    });
                   }}
                   className="px-4 py-1.5 rounded-full bg-zono-surface border border-zono-border text-[11px] font-semibold text-zono-ink hover:border-zono-neonPink shadow-sm"
                 >
@@ -1102,9 +1247,9 @@ export function ChatView({ conversationId }: ChatViewProps) {
             )}
 
             <div className="flex justify-center my-2">
-              <div className="px-3.5 py-1.5 rounded-full bg-zono-surface/85 border border-zono-border text-[11px] text-zono-muted flex items-center gap-1.5 shadow-sm">
-                <Shield className="w-3 h-3 text-zono-neonPink" />
-                <span>Private &amp; RLS-protected couple conversation</span>
+              <div className="px-3.5 py-1.5 rounded-full bg-zono-surface/90 border border-zono-border text-[11px] text-zono-muted flex items-center gap-1.5 shadow-sm max-w-full text-center">
+                <Shield className="w-3 h-3 text-zono-neonPink shrink-0" />
+                <span className="truncate">Private &amp; RLS-protected couple conversation</span>
               </div>
             </div>
 
@@ -1143,16 +1288,15 @@ export function ChatView({ conversationId }: ChatViewProps) {
                         );
                       }
                     }}
-                    className={`flex flex-col ${isMine ? 'items-end' : 'items-start'} group rounded-2xl transition-all ${
+                    className={`flex flex-col w-full min-w-0 ${isMine ? 'items-end' : 'items-start'} group rounded-2xl transition-all ${
                       isSelectedForBulk ? 'bg-zono-neonPink/10 p-1' : ''
                     }`}
                   >
                     <div
-                      className={`relative max-w-[85%] sm:max-w-[70%] rounded-2xl p-2.5 sm:p-3 shadow-md break-words ${
+                      className={`relative max-w-[85%] sm:max-w-[70%] min-w-0 rounded-2xl p-2.5 sm:p-3 shadow-md ${
                         isMine ? 'bubble-sent rounded-tr-sm' : 'bubble-received rounded-tl-sm'
                       } ${msg.is_deleted ? 'opacity-70 italic' : ''}`}
                     >
-                      {/* Reply snippet */}
                       {msg.reply_to_id && !msg.is_deleted && (
                         <button
                           type="button"
@@ -1168,9 +1312,8 @@ export function ChatView({ conversationId }: ChatViewProps) {
                         </button>
                       )}
 
-                      {/* Attachments: Image, Video, Audio/Voice, Document */}
                       {!msg.is_deleted && msg.attachments && msg.attachments.length > 0 && (
-                        <div className="mb-2 space-y-1.5">
+                        <div className="mb-2 space-y-1.5 max-w-full">
                           {msg.attachments.map((att, idx) => {
                             const url = att.file_url || (att as any).url;
                             if (att.file_type === 'audio') {
@@ -1185,7 +1328,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                             }
                             if (att.file_type === 'video') {
                               return (
-                                <div key={idx} className="rounded-xl overflow-hidden max-w-sm bg-black">
+                                <div key={idx} className="rounded-xl overflow-hidden w-full max-w-xs sm:max-w-sm bg-black">
                                   <video src={url} controls playsInline className="max-h-64 w-full" />
                                 </div>
                               );
@@ -1198,7 +1341,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   download={att.file_name}
-                                  className={`flex items-center gap-2.5 p-2.5 rounded-xl border ${
+                                  className={`flex items-center gap-2.5 p-2.5 rounded-xl border min-w-0 ${
                                     isMine
                                       ? 'bg-white/15 border-white/25 text-white'
                                       : 'bg-zono-surfaceLight border-zono-border text-zono-ink'
@@ -1220,7 +1363,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                                   e.stopPropagation();
                                   setSelectedPhoto(url);
                                 }}
-                                className="rounded-xl overflow-hidden cursor-pointer max-h-72 max-w-sm hover:opacity-95 transition-opacity bg-black/15"
+                                className="rounded-xl overflow-hidden cursor-pointer max-h-72 w-full max-w-xs sm:max-w-sm hover:opacity-95 transition-opacity bg-black/15"
                               >
                                 <img
                                   src={url}
@@ -1235,10 +1378,10 @@ export function ChatView({ conversationId }: ChatViewProps) {
                         </div>
                       )}
 
-                      {/* Message Text */}
-                      <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.content}</p>
+                      <p className="text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere">
+                        {msg.content}
+                      </p>
 
-                      {/* Timestamp + Edit/Star/Pin + WhatsApp Status Icons */}
                       <div
                         className={`flex items-center justify-end gap-1.5 mt-1 text-[10px] select-none ${
                           isMine ? 'text-white/80' : 'text-zono-muted'
@@ -1276,9 +1419,8 @@ export function ChatView({ conversationId }: ChatViewProps) {
                       </div>
                     </div>
 
-                    {/* Reaction Pills */}
                     {reactionEntries.length > 0 && (
-                      <div className="flex flex-wrap gap-1 mt-1 px-1">
+                      <div className="flex flex-wrap gap-1 mt-1 px-1 max-w-full">
                         {reactionEntries.map(([emoji, users]) => (
                           <button
                             type="button"
@@ -1304,9 +1446,8 @@ export function ChatView({ conversationId }: ChatViewProps) {
                       </div>
                     )}
 
-                    {/* Message Hover/Tap Quick Actions */}
                     {!msg.is_deleted && !selectionMode && (
-                      <div className="relative opacity-80 sm:opacity-0 group-hover:opacity-100 transition-opacity mt-0.5 px-1 flex items-center gap-2">
+                      <div className="relative opacity-85 sm:opacity-0 group-hover:opacity-100 transition-opacity mt-0.5 px-1 flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => setReplyingTo(msg)}
@@ -1329,9 +1470,8 @@ export function ChatView({ conversationId }: ChatViewProps) {
                           <div
                             className={`absolute bottom-5 ${
                               isMine ? 'right-0' : 'left-0'
-                            } w-48 rounded-2xl bg-zono-surface border border-zono-border shadow-2xl p-2 z-50 text-xs space-y-1`}
+                            } w-48 max-w-[calc(100vw-2rem)] rounded-2xl bg-zono-surface border border-zono-border shadow-2xl p-2 z-50 text-xs space-y-1`}
                           >
-                            {/* Quick Emoji Reaction Bar */}
                             <div className="flex items-center justify-between pb-1.5 mb-1 border-b border-zono-border">
                               {REACTION_EMOJIS.map((em) => (
                                 <button
@@ -1486,21 +1626,26 @@ export function ChatView({ conversationId }: ChatViewProps) {
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Scroll to Latest Message Button */}
+          {/* Scroll to Bottom / New Messages Indicator */}
           {showScrollBottom && (
             <button
               type="button"
               onClick={() => scrollToBottom(true)}
-              className="absolute bottom-24 right-5 z-20 p-2.5 rounded-full bg-zono-surface border border-zono-border text-zono-neonPink shadow-xl hover:scale-105 transition-transform"
+              className="absolute bottom-24 right-4 z-20 px-3 py-2 rounded-full bg-zono-surface border border-zono-border text-zono-neonPink shadow-xl hover:scale-105 transition-transform flex items-center gap-1.5 text-xs font-bold"
               title="Scroll to latest message"
             >
+              {newMsgWhileUpCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-zono-neonPink text-white text-[10px]">
+                  {newMsgWhileUpCount} new
+                </span>
+              )}
               <ArrowDown className="w-4 h-4" />
             </button>
           )}
 
-          {/* Staged Media Preview + Progress Bar + Retry */}
+          {/* Staged Media Preview */}
           {stagedMedia && (
-            <div className="p-3 bg-zono-surface border-t border-zono-border flex items-center justify-between gap-3 z-10">
+            <div className="p-3 bg-zono-surface border-t border-zono-border flex items-center justify-between gap-3 z-10 min-w-0">
               <div className="flex items-center gap-3 min-w-0 flex-1">
                 <div className="w-12 h-12 rounded-xl overflow-hidden border border-zono-border bg-zono-card flex items-center justify-center shrink-0">
                   {stagedMedia.type === 'image' && stagedMedia.previewUrl ? (
@@ -1513,19 +1658,12 @@ export function ChatView({ conversationId }: ChatViewProps) {
                   <div className="text-xs font-semibold text-zono-ink truncate">{stagedMedia.file.name}</div>
                   {stagedMedia.uploading ? (
                     <div className="w-full h-1.5 rounded-full bg-zono-deepPurple overflow-hidden">
-                      <div
-                        className="h-full bg-zono-neonPink transition-all"
-                        style={{ width: `${stagedMedia.progress}%` }}
-                      />
+                      <div className="h-full bg-zono-neonPink transition-all" style={{ width: `${stagedMedia.progress}%` }} />
                     </div>
                   ) : stagedMedia.error ? (
                     <div className="flex items-center gap-2 text-[11px] text-red-500">
-                      <span>{stagedMedia.error}</span>
-                      <button
-                        type="button"
-                        onClick={() => uploadStagedFile(stagedMedia)}
-                        className="font-bold underline"
-                      >
+                      <span className="truncate">{stagedMedia.error}</span>
+                      <button type="button" onClick={() => uploadStagedFile(stagedMedia)} className="font-bold underline shrink-0">
                         Retry
                       </button>
                     </div>
@@ -1540,17 +1678,17 @@ export function ChatView({ conversationId }: ChatViewProps) {
                   if (stagedMedia.previewUrl) URL.revokeObjectURL(stagedMedia.previewUrl);
                   setStagedMedia(null);
                 }}
-                className="p-1.5 rounded-full hover:bg-zono-cardHover text-zono-muted"
+                className="p-1.5 rounded-full hover:bg-zono-cardHover text-zono-muted shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
           )}
 
-          {/* Reply or Edit Banner */}
+          {/* Reply / Edit Banner */}
           {(replyingTo || editingMsg) && (
-            <div className="px-4 py-2 bg-zono-surfaceLight border-t border-zono-border flex items-center justify-between text-xs text-zono-ink z-10">
-              <div className="flex items-center gap-2 truncate">
+            <div className="px-3 sm:px-4 py-2 bg-zono-surfaceLight border-t border-zono-border flex items-center justify-between text-xs text-zono-ink z-10 min-w-0 gap-2">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
                 {editingMsg ? (
                   <Edit3 className="w-3.5 h-3.5 text-zono-neonPink shrink-0" />
                 ) : (
@@ -1570,17 +1708,17 @@ export function ChatView({ conversationId }: ChatViewProps) {
                   setEditingMsg(null);
                   if (editingMsg) setInputMessage('');
                 }}
-                className="p-1 text-zono-muted hover:text-zono-ink"
+                className="p-1 text-zono-muted hover:text-zono-ink shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
           )}
 
-          {/* Categorized Emoji + Virtual Gesture Drawer */}
+          {/* Emoji Drawer */}
           {showEmojiPicker && (
-            <div className="p-3 bg-zono-surface border-t border-zono-border space-y-2 z-10 max-h-44 overflow-y-auto">
-              <div className="flex items-center gap-2 pb-1.5 border-b border-zono-border">
+            <div className="p-3 bg-zono-surface border-t border-zono-border space-y-2 z-10 max-h-44 overflow-y-auto max-w-full">
+              <div className="flex items-center gap-2 pb-1.5 border-b border-zono-border flex-wrap">
                 <button
                   type="button"
                   onClick={() => handleSendGesture('heart')}
@@ -1597,8 +1735,8 @@ export function ChatView({ conversationId }: ChatViewProps) {
                 </button>
               </div>
               {EMOJI_GROUPS.map((grp) => (
-                <div key={grp.label} className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[10px] font-bold text-zono-muted w-10">{grp.label}</span>
+                <div key={grp.label} className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[10px] font-bold text-zono-muted w-9">{grp.label}</span>
                   {grp.emojis.map((em) => (
                     <button
                       type="button"
@@ -1617,12 +1755,12 @@ export function ChatView({ conversationId }: ChatViewProps) {
           {/* Bottom Composer */}
           <form
             onSubmit={handleSendMessage}
-            className="p-2 sm:p-3 px-3 sm:px-4 bg-zono-surface/95 backdrop-blur-md border-t border-zono-border flex items-end gap-1.5 sm:gap-2.5 shrink-0 z-20 safe-bottom"
+            className="p-2 sm:p-3 px-2.5 sm:px-4 bg-zono-surface/95 backdrop-blur-md border-t border-zono-border flex items-end gap-1 sm:gap-2 shrink-0 z-20 safe-bottom max-w-full"
           >
             <button
               type="button"
               onClick={() => setShowEmojiPicker(!showEmojiPicker)}
-              className="p-2.5 text-zono-muted hover:text-zono-neonPink transition-colors mb-0.5 rounded-full hover:bg-zono-cardHover"
+              className="p-2 text-zono-muted hover:text-zono-neonPink transition-colors mb-0.5 rounded-full hover:bg-zono-cardHover shrink-0"
               title="Emoji & Gestures"
             >
               <Smile className="w-5 h-5" />
@@ -1640,7 +1778,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={stagedMedia?.uploading || isPartnerBlocked}
-              className="p-2.5 text-zono-muted hover:text-zono-neonPink transition-colors mb-0.5 rounded-full hover:bg-zono-cardHover disabled:opacity-40"
+              className="p-2 text-zono-muted hover:text-zono-neonPink transition-colors mb-0.5 rounded-full hover:bg-zono-cardHover disabled:opacity-40 shrink-0"
               title="Share Photo, Video, Audio, or Document"
             >
               <Paperclip className="w-5 h-5" />
@@ -1656,7 +1794,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                 disabled={isPartnerBlocked}
                 placeholder={
                   isPartnerBlocked
-                    ? 'You have blocked this contact'
+                    ? 'Contact blocked'
                     : editingMsg
                     ? 'Edit message...'
                     : 'Type a message...'
@@ -1683,7 +1821,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
               <button
                 type="submit"
                 disabled={(!inputMessage.trim() && !stagedMedia) || isPartnerBlocked || stagedMedia?.uploading}
-                className="p-3 rounded-full neon-btn-primary text-white shadow-md disabled:opacity-40 hover:scale-105 transition-transform shrink-0 mb-0.5"
+                className="p-2.5 sm:p-3 rounded-full neon-btn-primary text-white shadow-md disabled:opacity-40 hover:scale-105 transition-transform shrink-0 mb-0.5"
                 title={editingMsg ? 'Save Edit' : 'Send Message'}
               >
                 {stagedMedia?.uploading ? (

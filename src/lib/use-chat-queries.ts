@@ -2,13 +2,35 @@
 
 import { useEffect, useCallback, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { chatService } from '@/lib/chat-service';
+import { chatService, ConnectionState } from '@/lib/chat-service';
 import { authFetch } from '@/lib/api-fetch';
 import { queryKeys } from '@/lib/query-provider';
 import { playIncomingMessageFeedback } from '@/lib/notification-sound';
 import { Conversation, Message, CoupleSpace, LoveNote, SpecialDate, Moment } from '@/types/database';
 
-// 1. Fetch and synchronize Conversations + global incoming delivery ACKs
+function mergeMessages(existing: Message[], incoming: Message[]): Message[] {
+  const map = new Map<string, Message>();
+  for (const m of existing) {
+    map.set(m.id, m);
+  }
+  for (const m of incoming) {
+    // Replace optimistic temp item matching client_id
+    if (m.client_id) {
+      map.forEach((v, k) => {
+        if ((v.id === m.client_id || v.client_id === m.client_id) && k !== m.id) {
+          map.delete(k);
+        }
+      });
+    }
+    const prev = map.get(m.id);
+    map.set(m.id, prev ? { ...prev, ...m } : m);
+  }
+  return Array.from(map.values()).sort(
+    (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+  );
+}
+
+// 1. Fetch & Synchronize Conversations + Global User-Level Realtime Ingestion
 export function useConversations(
   userId?: string,
   notifPrefs?: { soundEnabled?: boolean; vibrationEnabled?: boolean }
@@ -21,8 +43,9 @@ export function useConversations(
     queryKey: queryKeys.conversations(userId || ''),
     queryFn: () => chatService.getConversations(userId!),
     enabled: !!userId,
-    staleTime: 1000 * 20,
+    staleTime: 1000 * 10,
     refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
   });
 
   useEffect(() => {
@@ -35,11 +58,19 @@ export function useConversations(
         queryClient.invalidateQueries({ queryKey: ['couple', userId] });
       } else if (event === 'new_message' && payload?.conversation_id) {
         const msg = payload as Message;
-        // Recipient device sends REAL delivery ACK immediately when receiving message over WebSocket
+
+        // Immediately merge into messages cache so even backgrounded/inactive chats stay fresh!
+        queryClient.setQueryData<{ messages: Message[]; hasMore: boolean }>(
+          queryKeys.messages(msg.conversation_id),
+          (old) => {
+            if (!old) return old;
+            return { ...old, messages: mergeMessages(old.messages, [msg]) };
+          }
+        );
+
         if (msg.sender_id !== userId) {
           chatService.sendAck(msg.conversation_id, 'delivered', [msg.id]);
 
-          // Check mute state from cached conversations before ringing/vibrating
           const cachedConvs = queryClient.getQueryData<Conversation[]>(queryKeys.conversations(userId));
           const targetConv = cachedConvs?.find((c) => c.id === msg.conversation_id);
           if (!targetConv?.is_muted) {
@@ -63,7 +94,8 @@ export function useConversations(
                   ? {
                       ...m,
                       status,
-                      delivered_at: status === 'delivered' || status === 'read' ? timestamp : m.delivered_at,
+                      delivered_at:
+                        status === 'delivered' || status === 'read' ? timestamp : m.delivered_at,
                       read_at: status === 'read' ? timestamp : m.read_at,
                     }
                   : m
@@ -80,17 +112,66 @@ export function useConversations(
   return query;
 }
 
-// 2. Fetch and synchronize Conversation Messages (Paginated + Realtime + Status ACKs + Retry Queue)
-export function useMessages(conversationId?: string, currentUserId?: string) {
+// 2. Fetch, Paginate, and Delta-Sync Conversation Messages
+export function useMessages(
+  conversationId?: string,
+  currentUserId?: string,
+  connectionState?: ConnectionState
+) {
   const queryClient = useQueryClient();
 
   const query = useQuery({
     queryKey: queryKeys.messages(conversationId || ''),
     queryFn: () => chatService.getMessages(conversationId!, { limit: 50 }),
     enabled: !!conversationId,
-    staleTime: 1000 * 30,
+    staleTime: 0,
     refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
   });
+
+  // Silent delta sync helper (preserves drafts, keyboard, and scroll!)
+  const syncLatestMessages = useCallback(async () => {
+    if (!conversationId) return 0;
+    const current = queryClient.getQueryData<{ messages: Message[]; hasMore: boolean }>(
+      queryKeys.messages(conversationId)
+    );
+    const list = current?.messages || [];
+    const lastTimestamp =
+      list.length > 0
+        ? list.reduce(
+            (latest, m) => (m.updated_at > latest ? m.updated_at : latest),
+            list[0].updated_at
+          )
+        : undefined;
+
+    const result = await chatService.getMessages(
+      conversationId,
+      lastTimestamp ? { after: lastTimestamp } : { limit: 50 }
+    );
+
+    if (result.messages.length > 0) {
+      queryClient.setQueryData<{ messages: Message[]; hasMore: boolean }>(
+        queryKeys.messages(conversationId),
+        (prev) => ({
+          messages: mergeMessages(prev?.messages || [], result.messages),
+          hasMore: prev?.hasMore ?? result.hasMore,
+        })
+      );
+
+      if (currentUserId && document.visibilityState === 'visible') {
+        const hasUnread = result.messages.some(
+          (m) => m.sender_id !== currentUserId && m.status !== 'read'
+        );
+        if (hasUnread) {
+          chatService.sendAck(conversationId, 'read');
+        }
+      }
+      if (currentUserId) {
+        queryClient.invalidateQueries({ queryKey: queryKeys.conversations(currentUserId) });
+      }
+    }
+    return result.messages.length;
+  }, [conversationId, currentUserId, queryClient]);
 
   const loadOlderMessages = useCallback(async () => {
     if (!conversationId) return false;
@@ -102,17 +183,15 @@ export function useMessages(conversationId?: string, currentUserId?: string) {
     const older = await chatService.getMessages(conversationId, { limit: 50, before: oldestTime });
     queryClient.setQueryData<{ messages: Message[]; hasMore: boolean }>(
       queryKeys.messages(conversationId),
-      (prev) => {
-        if (!prev) return older;
-        const existingIds = new Set(prev.messages.map((m) => m.id));
-        const merged = [...older.messages.filter((m) => !existingIds.has(m.id)), ...prev.messages];
-        return { messages: merged, hasMore: older.hasMore };
-      }
+      (prev) => ({
+        messages: mergeMessages(older.messages, prev?.messages || []),
+        hasMore: older.hasMore,
+      })
     );
     return older.hasMore;
   }, [conversationId, queryClient]);
 
-  // Real delivery + read ACK helper whenever user opens or receives messages while visible
+  // Real read ACK whenever visible messages arrive
   useEffect(() => {
     if (!conversationId || !currentUserId || !query.data?.messages) return;
     const hasUnreadIncoming = query.data.messages.some(
@@ -123,22 +202,37 @@ export function useMessages(conversationId?: string, currentUserId?: string) {
     }
   }, [conversationId, currentUserId, query.data?.messages?.length]);
 
+  // Silent background sync when returning from mobile background, tab focus, or internet restore
   useEffect(() => {
     if (!conversationId) return;
-    const onFocusOrVisible = () => {
-      if (document.visibilityState === 'visible' && currentUserId) {
-        chatService.sendAck(conversationId, 'read');
+
+    const syncOnResume = () => {
+      if (document.visibilityState === 'visible') {
+        syncLatestMessages().catch(() => {});
       }
     };
-    window.addEventListener('focus', onFocusOrVisible);
-    document.addEventListener('visibilitychange', onFocusOrVisible);
-    return () => {
-      window.removeEventListener('focus', onFocusOrVisible);
-      document.removeEventListener('visibilitychange', onFocusOrVisible);
-    };
-  }, [conversationId, currentUserId]);
 
-  return { ...query, loadOlderMessages };
+    window.addEventListener('focus', syncOnResume);
+    window.addEventListener('online', syncOnResume);
+    document.addEventListener('visibilitychange', syncOnResume);
+    return () => {
+      window.removeEventListener('focus', syncOnResume);
+      window.removeEventListener('online', syncOnResume);
+      document.removeEventListener('visibilitychange', syncOnResume);
+    };
+  }, [conversationId, syncLatestMessages]);
+
+  // Lightweight fallback polling ONLY while WebSocket is disconnected/reconnecting (stops automatically once connected!)
+  useEffect(() => {
+    if (!conversationId || connectionState !== 'reconnecting') return;
+    const interval = setInterval(() => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      syncLatestMessages().catch(() => {});
+    }, 4500);
+    return () => clearInterval(interval);
+  }, [conversationId, connectionState, syncLatestMessages]);
+
+  return { ...query, loadOlderMessages, syncLatestMessages };
 }
 
 // 3. Send Message Mutation with Clock -> Single Tick -> Red Retry + Deduplication
@@ -150,7 +244,13 @@ export function useSendMessage() {
       conversationId: string;
       senderId: string;
       content: string;
-      attachments?: { url: string; name: string; type: 'image' | 'video' | 'audio' | 'document'; size?: number; duration_seconds?: number }[];
+      attachments?: {
+        url: string;
+        name: string;
+        type: 'image' | 'video' | 'audio' | 'document';
+        size?: number;
+        duration_seconds?: number;
+      }[];
       replyToId?: string;
       clientId?: string;
     }) => {
@@ -199,22 +299,15 @@ export function useSendMessage() {
         updated_at: new Date().toISOString(),
       };
 
-      queryClient.setQueryData<{ messages: Message[]; hasMore: boolean }>(queryKey, (old) => {
-        const list = old?.messages || [];
-        const existingIdx = list.findIndex((m) => m.id === clientId || m.client_id === clientId);
-        if (existingIdx >= 0) {
-          const next = [...list];
-          next[existingIdx] = optimisticMsg;
-          return { messages: next, hasMore: old?.hasMore ?? false };
-        }
-        return { messages: [...list, optimisticMsg], hasMore: old?.hasMore ?? false };
-      });
+      queryClient.setQueryData<{ messages: Message[]; hasMore: boolean }>(queryKey, (old) => ({
+        messages: mergeMessages(old?.messages || [], [optimisticMsg]),
+        hasMore: old?.hasMore ?? false,
+      }));
 
       return { clientId, conversationId: params.conversationId, params, prevData };
     },
 
     onError: (_err, params, context) => {
-      // Mark the optimistic bubble as 'failed' (red retry icon) instead of vanishing silently!
       if (!context?.clientId) return;
       const queryKey = queryKeys.messages(params.conversationId);
       queryClient.setQueryData<{ messages: Message[]; hasMore: boolean }>(queryKey, (old) => {
@@ -230,24 +323,12 @@ export function useSendMessage() {
       });
     },
 
-    onSuccess: (savedMsg, params, context) => {
+    onSuccess: (savedMsg, params) => {
       const queryKey = queryKeys.messages(params.conversationId);
-      queryClient.setQueryData<{ messages: Message[]; hasMore: boolean }>(queryKey, (old) => {
-        const list = old?.messages || [];
-        const replaced = list.map((m) =>
-          m.id === context?.clientId || m.client_id === context?.clientId || m.id === savedMsg.id
-            ? savedMsg
-            : m
-        );
-        // Ensure no duplicates if WebSocket raced before HTTP return
-        const seen = new Set<string>();
-        const deduped = replaced.filter((m) => {
-          if (seen.has(m.id)) return false;
-          seen.add(m.id);
-          return true;
-        });
-        return { messages: deduped, hasMore: old?.hasMore ?? false };
-      });
+      queryClient.setQueryData<{ messages: Message[]; hasMore: boolean }>(queryKey, (old) => ({
+        messages: mergeMessages(old?.messages || [], [savedMsg]),
+        hasMore: old?.hasMore ?? false,
+      }));
 
       chatService.broadcastNewMessage(params.conversationId, savedMsg);
       queryClient.invalidateQueries({ queryKey: queryKeys.conversations(params.senderId) });

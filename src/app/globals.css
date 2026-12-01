@@ -67,11 +67,25 @@ html.theme-dark {
   --zono-glass-border: rgba(139, 43, 226, 0.25);
 }
 
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  max-width: 100%;
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   background-color: rgb(var(--zono-midnight));
   color: rgb(var(--zono-softWhite));
-  min-height: 100vh;
-  overflow-x: hidden;
+  min-height: 100dvh;
+  max-width: 100%;
+  overflow-x: clip;
+  position: relative;
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   background-image:
     radial-gradient(circle at 12% 18%, rgba(236, 72, 153, 0.13) 0%, transparent 45%),
@@ -221,4 +235,16 @@ html.theme-dark body {
 
 .heart-glow {
   animation: heartFloat 3s ease-in-out infinite;
+}
+
+
+img,
+video,
+canvas {
+  max-width: 100%;
+}
+
+.wrap-anywhere {
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }

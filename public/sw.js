@@ -1,4 +1,4 @@
-const SW_VERSION = 'zono-v2.0.0';
+const SW_VERSION = 'zono-v2.1.0';
 const STATIC_CACHE = `zono-static-${SW_VERSION}`;
 const PRECACHE_URLS = [
   '/offline.html',
