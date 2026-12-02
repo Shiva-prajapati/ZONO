@@ -578,6 +578,7 @@ class ChatService {
         'conversation_created',
         'profile_updated',
         'couple_updated',
+        'call_signal',
       ]) {
         channel.on('broadcast', { event: evt }, (payload) => {
           emit(evt, payload.payload);
@@ -599,6 +600,22 @@ class ChatService {
         this.userChannels.delete(userId);
         supabase.removeChannel(current.channel).catch(() => {});
       }
+    };
+  }
+
+  public subscribeToCallRoom(callId: string, onSignal: (signal: any) => void): () => void {
+    this.syncRealtimeAuth();
+    const channel = supabase.channel(`call_${callId}`, {
+      config: { broadcast: { ack: false, self: false } },
+    });
+    channel
+      .on('broadcast', { event: 'call_signal' }, (payload) => {
+        if (payload?.payload) onSignal(payload.payload);
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel).catch(() => {});
     };
   }
 }

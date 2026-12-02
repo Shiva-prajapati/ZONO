@@ -1,4 +1,4 @@
-const SW_VERSION = 'zono-v2.3.0';
+const SW_VERSION = 'zono-v2.4.0';
 const STATIC_CACHE = `zono-static-${SW_VERSION}`;
 const PRECACHE_URLS = [
   '/offline.html',
@@ -10,6 +10,7 @@ const PRECACHE_URLS = [
   '/badge-96.png',
   '/favicon.svg',
   '/sounds/zono-tone.wav',
+  '/sounds/zono-ringtone.wav',
 ];
 
 self.addEventListener('install', (event) => {
@@ -114,6 +115,9 @@ self.addEventListener('push', (event) => {
   const data = {
     url: targetUrl,
     conversationId: payload.conversationId,
+    isCall: Boolean(payload.isCall),
+    callId: payload.callId,
+    callType: payload.callType,
   };
 
   const options = {
@@ -124,7 +128,18 @@ self.addEventListener('push', (event) => {
     timestamp: payload.timestamp || Date.now(),
     tag,
     renotify: true,
-    ...(payload.vibrate === false ? {} : { vibrate: [80, 40, 120] }),
+    ...(payload.isCall || payload.requireInteraction ? { requireInteraction: true } : {}),
+    ...(payload.isCall
+      ? {
+          actions: [
+            { action: 'accept_call', title: 'Answer' },
+            { action: 'decline_call', title: 'Decline' },
+          ],
+        }
+      : {}),
+    ...(payload.vibrate === false
+      ? {}
+      : { vibrate: payload.isCall ? [260, 150, 260, 150, 400] : [80, 40, 120] }),
     data,
   };
 
@@ -137,17 +152,25 @@ self.addEventListener('push', (event) => {
             type: 'ZONO_PUSH_RECEIVED',
             conversationId: payload.conversationId,
             unreadCount: payload.unreadCount,
+            isCall: Boolean(payload.isCall),
+            callId: payload.callId,
           });
         } catch {}
       }
 
-      // Suppress system notification ONLY when user is actively viewing this exact conversation
-      const isViewingChat = Boolean(payload.conversationId) && clientList.some(
-        (client) =>
-          client.focused === true &&
-          client.visibilityState === 'visible' &&
-          client.url.includes(payload.conversationId)
+      // Suppress system notification ONLY when user is actively viewing ZONO (calls) or this conversation (messages)
+      const isFocusedOnZono = clientList.some(
+        (client) => client.focused === true && client.visibilityState === 'visible'
       );
+      const isViewingChat = payload.isCall
+        ? isFocusedOnZono
+        : Boolean(payload.conversationId) &&
+          clientList.some(
+            (client) =>
+              client.focused === true &&
+              client.visibilityState === 'visible' &&
+              client.url.includes(payload.conversationId)
+          );
       if (isViewingChat) return;
 
       if (self.navigator && 'setAppBadge' in self.navigator && typeof payload.unreadCount === 'number') {
@@ -186,7 +209,17 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = event.notification.data?.url || '/chat';
+  const data = event.notification.data || {};
+  let targetUrl = data.url || '/chat';
+
+  if (data.isCall) {
+    const sep = targetUrl.includes('?') ? '&' : '?';
+    if (event.action === 'accept_call') {
+      targetUrl = `${targetUrl}${sep}autoAccept=1`;
+    } else if (event.action === 'decline_call') {
+      targetUrl = `${targetUrl}${sep}callAction=decline`;
+    }
+  }
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
@@ -196,9 +229,33 @@ self.addEventListener('notificationclick', (event) => {
         } catch {}
       }
 
+      if (data.isCall && event.action === 'decline_call' && clientList.length > 0) {
+        for (const client of clientList) {
+          try {
+            client.postMessage({
+              type: 'ZONO_CALL_ACTION',
+              action: 'decline',
+              callId: data.callId,
+              conversationId: data.conversationId,
+            });
+          } catch {}
+        }
+        return;
+      }
+
       for (const client of clientList) {
         if ('focus' in client) {
           client.focus();
+          if (data.isCall && event.action === 'accept_call') {
+            try {
+              client.postMessage({
+                type: 'ZONO_CALL_ACTION',
+                action: 'accept',
+                callId: data.callId,
+                conversationId: data.conversationId,
+              });
+            } catch {}
+          }
           if ('navigate' in client) {
             return client.navigate(targetUrl);
           }

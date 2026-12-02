@@ -33,6 +33,10 @@ export interface PushPayload {
   senderId: string;
   unreadCount?: number;
   vibrate?: boolean;
+  isCall?: boolean;
+  callId?: string;
+  callType?: 'voice' | 'video';
+  requireInteraction?: boolean;
 }
 
 export interface PushDeliveryResult {
@@ -121,10 +125,11 @@ export async function sendPushNotificationToUser(
     const safeIcon = sanitizePushUrl(payload.icon) || '/icon-192.png';
     const safeImage = hidePreview ? undefined : sanitizePushUrl(payload.image);
 
+    const defaultFallbackBody = payload.isCall ? 'Incoming ZONO call...' : 'New private message ❤️';
     const safePayload: PushPayload = {
       ...payload,
       title: hidePreview ? 'ZONO' : (payload.title || 'ZONO').slice(0, 80),
-      body: hidePreview ? 'New private message ❤️' : safeBody,
+      body: hidePreview ? defaultFallbackBody : safeBody,
       icon: hidePreview ? '/icon-192.png' : safeIcon,
       badge: '/badge-96.png',
       ...(safeImage ? { image: safeImage } : {}),

@@ -20,6 +20,7 @@ import { useAuth } from '@/lib/auth-context';
 import { useConversations } from '@/lib/use-chat-queries';
 import { Logo } from '@/components/ui/Logo';
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar';
+import { formatMessagePreview } from '@/lib/call-config';
 import { ThemeSelector } from '@/components/ui/ThemeSelector';
 import { InstallAppButton } from '@/components/pwa/InstallAppButton';
 
@@ -147,7 +148,7 @@ export function Header() {
                             </div>
                             <div className="text-[11px] text-zono-muted truncate">
                               {settings.preview_notifications
-                                ? conv.last_message?.content || 'New message'
+                                ? formatMessagePreview(conv.last_message?.content) || 'New message'
                                 : 'New private message ❤️'}
                             </div>
                           </div>

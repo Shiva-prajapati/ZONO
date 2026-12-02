@@ -17,6 +17,7 @@ import { InstallBanner } from '@/components/pwa/InstallBanner';
 import { useAuth } from '@/lib/auth-context';
 import { usePresence } from '@/lib/presence-context';
 import { useConversations, useCoupleSpace } from '@/lib/use-chat-queries';
+import { formatMessagePreview } from '@/lib/call-config';
 
 function calcDaysBetween(dateStr?: string | null): number | null {
   if (!dateStr) return null;
@@ -118,7 +119,7 @@ export default function DashboardPage() {
                   conversations.map((conv) => {
                     const other = conv.other_user;
                     const name = conv.partner_nickname || other?.display_name || 'Private Chat';
-                    const lastText = conv.last_message?.content || 'Started a conversation';
+                    const lastText = formatMessagePreview(conv.last_message?.content) || 'Started a conversation';
                     const time = conv.last_message_at
                       ? new Date(conv.last_message_at).toLocaleTimeString([], {
                           hour: '2-digit',

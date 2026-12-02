@@ -5,6 +5,8 @@ import { ReactQueryProvider } from '@/lib/query-provider';
 import { ThemeProvider } from '@/lib/theme-context';
 import { PWAProvider } from '@/lib/pwa-context';
 import { PresenceProvider } from '@/lib/presence-context';
+import { CallProvider } from '@/lib/call-context';
+import { CallOverlay } from '@/components/call/CallOverlay';
 import { UpdateBanner } from '@/components/pwa/UpdateBanner';
 
 const rawSiteUrl =
@@ -100,8 +102,11 @@ export default function RootLayout({
             <PWAProvider>
               <AuthProvider>
                 <PresenceProvider>
-                  {children}
-                  <UpdateBanner />
+                  <CallProvider>
+                    {children}
+                    <CallOverlay />
+                    <UpdateBanner />
+                  </CallProvider>
                 </PresenceProvider>
               </AuthProvider>
             </PWAProvider>

@@ -36,12 +36,20 @@ import {
   Palette,
   CheckSquare,
   RefreshCw,
+  Phone,
+  Video,
+  PhoneIncoming,
+  PhoneOutgoing,
+  PhoneMissed,
+  PhoneOff,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth-context';
 import { usePresence } from '@/lib/presence-context';
 import { usePWA } from '@/lib/pwa-context';
+import { useCall } from '@/lib/call-context';
+import { formatCallDuration, formatMessagePreview, parseCallLogMessage } from '@/lib/call-config';
 import { chatService, ConnectionState } from '@/lib/chat-service';
 import { useConversations, useMessages, useSendMessage } from '@/lib/use-chat-queries';
 import { queryKeys } from '@/lib/query-provider';
@@ -115,6 +123,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
   const { currentUser, blockedUserIds, blockUser, unblockUser, settings } = useAuth();
   const { isUserOnline, getUserActivity } = usePresence();
   const { setHasPendingMessages } = usePWA();
+  const { startCall, callStatus } = useCall();
 
   const { data: conversations = [] } = useConversations(currentUser?.id);
   const [activeConv, setActiveConv] = useState<Conversation | null>(null);
@@ -783,7 +792,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
               const isSelected = activeConv?.id === conv.id;
               const other = conv.other_user;
               const name = conv.partner_nickname || other?.display_name || 'Private Chat';
-              const lastMsg = conv.last_message?.content || 'Tap to chat';
+              const lastMsg = formatMessagePreview(conv.last_message?.content) || 'Tap to chat';
               const time = conv.last_message_at
                 ? new Date(conv.last_message_at).toLocaleTimeString([], {
                     hour: '2-digit',
@@ -919,13 +928,53 @@ export function ChatView({ conversationId }: ChatViewProps) {
               </Link>
             </div>
 
-            {/* Header Right Actions: Manual Refresh + Heart + Search + More */}
+            {/* Header Right Actions: Voice Call + Video Call + Refresh + Heart + Search + More */}
             <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+              {partner && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      startCall({
+                        conversationId: activeConv.id,
+                        partner,
+                        partnerDisplayName: partnerDisplayName,
+                        callType: 'voice',
+                      })
+                    }
+                    disabled={isPartnerBlocked || callStatus !== 'idle'}
+                    className="p-1.5 sm:p-2 rounded-full text-zono-muted hover:text-zono-neonPink hover:bg-zono-cardHover transition-colors disabled:opacity-40"
+                    title="Voice Call"
+                    aria-label="Start Voice Call"
+                  >
+                    <Phone className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      startCall({
+                        conversationId: activeConv.id,
+                        partner,
+                        partnerDisplayName: partnerDisplayName,
+                        callType: 'video',
+                      })
+                    }
+                    disabled={isPartnerBlocked || callStatus !== 'idle'}
+                    className="p-1.5 sm:p-2 rounded-full text-zono-muted hover:text-zono-neonPink hover:bg-zono-cardHover transition-colors disabled:opacity-40"
+                    title="Video Call"
+                    aria-label="Start Video Call"
+                  >
+                    <Video className="w-4 h-4" />
+                  </button>
+                </>
+              )}
+
               <button
                 type="button"
                 onClick={handleManualRefresh}
                 disabled={refreshingChat}
-                className="p-2 rounded-full text-zono-muted hover:text-zono-neonPink hover:bg-zono-cardHover transition-colors"
+                className="p-1.5 sm:p-2 rounded-full text-zono-muted hover:text-zono-neonPink hover:bg-zono-cardHover transition-colors"
                 title="Refresh & sync messages"
                 aria-label="Sync messages"
               >
@@ -936,7 +985,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                 type="button"
                 onClick={() => handleSendGesture('heart')}
                 disabled={isPartnerBlocked}
-                className="p-2 rounded-full text-zono-neonPink hover:bg-zono-surfaceLight transition-transform active:scale-125"
+                className="p-1.5 sm:p-2 rounded-full text-zono-neonPink hover:bg-zono-surfaceLight transition-transform active:scale-125"
                 title="Send Virtual Heart"
               >
                 <Heart className="w-4 h-4 fill-current" />
@@ -945,7 +994,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
               <button
                 type="button"
                 onClick={() => setIsSearchingInChat(!isSearchingInChat)}
-                className={`p-2 rounded-full transition-colors ${
+                className={`p-1.5 sm:p-2 rounded-full transition-colors hidden min-[360px]:inline-flex ${
                   isSearchingInChat ? 'bg-zono-surfaceLight text-zono-neonPink' : 'text-zono-muted hover:text-zono-ink'
                 }`}
                 title="Search in conversation"
@@ -1267,6 +1316,95 @@ export function ChatView({ conversationId }: ChatViewProps) {
                 currentUser && Array.isArray(msg.starred_by) && msg.starred_by.includes(currentUser.id);
               const reactionEntries = msg.reactions ? Object.entries(msg.reactions) : [];
               const isSelectedForBulk = selectedMsgIds.includes(msg.id);
+              const callLog = !msg.is_deleted ? parseCallLogMessage(msg.content) : null;
+
+              if (callLog) {
+                const iCalled = callLog.callerId === currentUser?.id;
+                const isMissedLike =
+                  callLog.outcome === 'missed' ||
+                  callLog.outcome === 'rejected' ||
+                  callLog.outcome === 'busy';
+                const label =
+                  callLog.outcome === 'completed'
+                    ? `${callLog.callType === 'video' ? 'Video' : 'Voice'} Call · ${formatCallDuration(callLog.durationSeconds)}`
+                    : callLog.outcome === 'missed'
+                    ? iCalled
+                      ? `Unanswered ${callLog.callType} call`
+                      : `Missed ${callLog.callType} call`
+                    : callLog.outcome === 'rejected'
+                    ? `Call declined`
+                    : callLog.outcome === 'busy'
+                    ? `Busy`
+                    : `Cancelled ${callLog.callType} call`;
+
+                return (
+                  <React.Fragment key={msg.id}>
+                    {showDateDivider && (
+                      <div className="flex justify-center my-3">
+                        <span className="px-3 py-1 rounded-full bg-zono-surface/90 border border-zono-border text-[10px] font-semibold text-zono-muted shadow-sm">
+                          {formatDateSeparator(msg.created_at)}
+                        </span>
+                      </div>
+                    )}
+                    <div
+                      id={`msg-${msg.id}`}
+                      className={`flex w-full min-w-0 ${isMine ? 'justify-end' : 'justify-start'}`}
+                    >
+                      <div
+                        className={`flex items-center gap-3 px-3.5 py-2.5 rounded-2xl border shadow-sm max-w-[85%] sm:max-w-xs ${
+                          isMissedLike && !iCalled
+                            ? 'bg-red-500/10 border-red-500/30 text-zono-ink'
+                            : 'bg-zono-surface/95 border-zono-border text-zono-ink'
+                        }`}
+                      >
+                        <div
+                          className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+                            isMissedLike && !iCalled
+                              ? 'bg-red-500/15 text-red-500'
+                              : 'bg-zono-neonPink/15 text-zono-neonPink'
+                          }`}
+                        >
+                          {callLog.outcome === 'missed' && !iCalled ? (
+                            <PhoneMissed className="w-4 h-4" />
+                          ) : callLog.outcome === 'rejected' || callLog.outcome === 'busy' ? (
+                            <PhoneOff className="w-4 h-4" />
+                          ) : callLog.callType === 'video' ? (
+                            <Video className="w-4 h-4" />
+                          ) : iCalled ? (
+                            <PhoneOutgoing className="w-4 h-4" />
+                          ) : (
+                            <PhoneIncoming className="w-4 h-4" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-bold truncate">{label}</div>
+                          <div className="text-[10px] text-zono-muted">
+                            {iCalled ? 'Outgoing' : 'Incoming'} · {time}
+                          </div>
+                        </div>
+                        {partner && !isPartnerBlocked && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              startCall({
+                                conversationId: activeConv.id,
+                                partner,
+                                partnerDisplayName: partnerDisplayName,
+                                callType: callLog.callType,
+                              })
+                            }
+                            disabled={callStatus !== 'idle'}
+                            className="px-2.5 py-1.5 rounded-xl bg-zono-neonPink/15 hover:bg-zono-neonPink hover:text-white text-zono-neonPink text-[11px] font-bold transition-colors shrink-0 disabled:opacity-40"
+                            title="Call back"
+                          >
+                            Call back
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </React.Fragment>
+                );
+              }
 
               return (
                 <React.Fragment key={msg.id}>

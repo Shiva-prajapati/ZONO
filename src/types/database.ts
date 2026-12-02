@@ -116,6 +116,50 @@ export interface Moment {
   author?: Profile;
 }
 
+export type CallType = 'voice' | 'video';
+
+export type CallOutcome = 'completed' | 'missed' | 'rejected' | 'busy' | 'cancelled';
+
+export interface CallLogPayload {
+  callId: string;
+  callType: CallType;
+  outcome: CallOutcome;
+  durationSeconds?: number;
+  callerId: string;
+}
+
+export type CallSignalType =
+  | 'invite'
+  | 'ringing'
+  | 'accept'
+  | 'offer'
+  | 'answer'
+  | 'ice'
+  | 'media_toggle'
+  | 'upgrade_request'
+  | 'upgrade_accept'
+  | 'reject'
+  | 'busy'
+  | 'hangup'
+  | 'missed';
+
+export interface CallSignalPayload {
+  type: CallSignalType;
+  callId: string;
+  conversationId: string;
+  callType: CallType;
+  fromUserId: string;
+  toUserId: string;
+  callerName?: string;
+  callerAvatar?: string | null;
+  sdp?: RTCSessionDescriptionInit;
+  candidate?: RTCIceCandidateInit;
+  audioMuted?: boolean;
+  videoEnabled?: boolean;
+  durationSeconds?: number;
+  timestamp: string;
+}
+
 export interface CoupleSpace {
   id: string;
   user1_id: string;
