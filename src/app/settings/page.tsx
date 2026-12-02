@@ -35,6 +35,13 @@ export default function SettingsPage() {
       color: 'text-zono-neonPink bg-zono-neonPink/10',
     },
     {
+      title: 'Chat Wallpapers',
+      description: 'Preview 12 romantic backdrops or upload your own custom wallpaper',
+      href: '/chat/wallpapers',
+      icon: Palette,
+      color: 'text-pink-500 bg-pink-500/10',
+    },
+    {
       title: 'Notifications & Sounds',
       description: 'Web Push alerts, in-app chimes, vibration, and preview privacy',
       href: '/settings/notifications',

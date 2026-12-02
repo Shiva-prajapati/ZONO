@@ -46,16 +46,20 @@ import {
 import dynamic from 'next/dynamic';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth-context';
+import { useTheme } from '@/lib/theme-context';
 import { usePresence } from '@/lib/presence-context';
 import { usePWA } from '@/lib/pwa-context';
 import { useCall } from '@/lib/call-context';
 import { formatCallDuration, formatMessagePreview, parseCallLogMessage } from '@/lib/call-config';
 import { chatService, ConnectionState } from '@/lib/chat-service';
 import { useConversations, useMessages, useSendMessage } from '@/lib/use-chat-queries';
+import { useDismissibleMenu, closeAllDismissibleMenus } from '@/lib/use-dismissible';
+import { getWallpaperContainerProps } from '@/lib/wallpapers';
 import { queryKeys } from '@/lib/query-provider';
 import { uploadMediaFile } from '@/lib/storage';
 import { Conversation, Message, ChatWallpaperId } from '@/types/database';
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar';
+import { ConfirmDialog, ConfirmDialogAction } from '@/components/ui/ConfirmDialog';
 import { AudioPlayer } from '@/components/chat/AudioPlayer';
 import { VoiceRecorder } from '@/components/chat/VoiceRecorder';
 import { ForwardModal } from '@/components/chat/ForwardModal';
@@ -68,15 +72,6 @@ const ImageViewerModal = dynamic(
 interface ChatViewProps {
   conversationId?: string;
 }
-
-const WALLPAPERS: { id: ChatWallpaperId; label: string }[] = [
-  { id: 'romantic-default', label: 'Default Romantic' },
-  { id: 'rose-petals', label: 'Rose Petals' },
-  { id: 'soft-lavender', label: 'Soft Lavender' },
-  { id: 'warm-sunset', label: 'Warm Sunset' },
-  { id: 'velvet-hearts', label: 'Velvet Glow' },
-  { id: 'starlit-night', label: 'Starlit Night' },
-];
 
 const REACTION_EMOJIS = ['❤️', '😍', '🥰', '😂', '🥺', '🔥', '👍'];
 
@@ -121,6 +116,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
   const searchParams = useSearchParams();
   const withUserId = searchParams ? searchParams.get('with') : null;
   const { currentUser, blockedUserIds, blockUser, unblockUser, settings } = useAuth();
+  const { resolvedTheme } = useTheme();
   const { isUserOnline, getUserActivity } = usePresence();
   const { setHasPendingMessages } = usePWA();
   const { startCall, callStatus } = useCall();
@@ -135,7 +131,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
   const [connectionState, setConnectionState] = useState<ConnectionState>('connected');
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
-  const [showWallpaperPicker, setShowWallpaperPicker] = useState(false);
+  const [showSelectionMenu, setShowSelectionMenu] = useState(false);
   const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [refreshingChat, setRefreshingChat] = useState(false);
@@ -156,7 +152,11 @@ export function ChatView({ conversationId }: ChatViewProps) {
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedMsgIds, setSelectedMsgIds] = useState<string[]>([]);
   const [activeMsgMenuId, setActiveMsgMenuId] = useState<string | null>(null);
-  const [forwardMsg, setForwardMsg] = useState<Message | null>(null);
+  const [forwardMsgs, setForwardMsgs] = useState<Message[]>([]);
+  const [deleteConfirmState, setDeleteConfirmState] = useState<{
+    ids: string[];
+    canDeleteForEveryone: boolean;
+  } | null>(null);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [newMsgWhileUpCount, setNewMsgWhileUpCount] = useState(0);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -173,6 +173,74 @@ export function ChatView({ conversationId }: ChatViewProps) {
   const prevConvIdRef = useRef<string | undefined>(undefined);
   const lastMsgCountRef = useRef<number>(0);
 
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
+  const moreMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const msgMenuRef = useRef<HTMLDivElement | null>(null);
+  const msgMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const emojiPickerRef = useRef<HTMLDivElement | null>(null);
+  const emojiTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const selectionMenuRef = useRef<HTMLDivElement | null>(null);
+  const selectionMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressStartRef = useRef<{ x: number; y: number } | null>(null);
+  const suppressSelectionClickRef = useRef<boolean>(false);
+
+  const closeMoreMenu = useCallback(() => setShowMoreMenu(false), []);
+  const closeMsgMenu = useCallback(() => setActiveMsgMenuId(null), []);
+  const closeEmojiPicker = useCallback(() => setShowEmojiPicker(false), []);
+  const closeSelectionMenu = useCallback(() => setShowSelectionMenu(false), []);
+
+  useDismissibleMenu({
+    menuId: 'chat-more-menu',
+    isOpen: showMoreMenu,
+    onClose: closeMoreMenu,
+    containerRef: moreMenuRef,
+    triggerRef: moreMenuTriggerRef,
+  });
+
+  useDismissibleMenu({
+    menuId: 'chat-msg-menu',
+    isOpen: Boolean(activeMsgMenuId),
+    onClose: closeMsgMenu,
+    containerRef: msgMenuRef,
+    triggerRef: msgMenuTriggerRef,
+  });
+
+  useDismissibleMenu({
+    menuId: 'chat-emoji-drawer',
+    isOpen: showEmojiPicker,
+    onClose: closeEmojiPicker,
+    containerRef: emojiPickerRef,
+    triggerRef: emojiTriggerRef,
+    allowUnderlyingClick: true,
+  });
+
+  useDismissibleMenu({
+    menuId: 'chat-selection-menu',
+    isOpen: showSelectionMenu,
+    onClose: closeSelectionMenu,
+    containerRef: selectionMenuRef,
+    triggerRef: selectionMenuTriggerRef,
+  });
+
+  const exitSelectionMode = useCallback(() => {
+    setSelectionMode(false);
+    setSelectedMsgIds([]);
+    setShowSelectionMenu(false);
+  }, []);
+
+  useEffect(() => {
+    if (!selectionMode) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !deleteConfirmState && !showSelectionMenu) {
+        exitSelectionMode();
+      }
+    };
+    document.addEventListener('keydown', handleEsc);
+    return () => document.removeEventListener('keydown', handleEsc);
+  }, [selectionMode, deleteConfirmState, showSelectionMenu, exitSelectionMode]);
+
   const showToast = (text: string, isError = false) => {
     setToastMsg({ text, isError });
     setTimeout(() => setToastMsg(null), 2400);
@@ -186,13 +254,32 @@ export function ChatView({ conversationId }: ChatViewProps) {
     }, 2500);
   }, []);
 
-  // Resolve active conversation
+  const activeConvIdRef = useRef<string | undefined>(undefined);
+  activeConvIdRef.current = activeConv?.id;
+
+  // Resolve active conversation without causing infinite state identity re-renders
   useEffect(() => {
     if (!currentUser) return;
     if (conversationId) {
       const found = conversations.find((c) => c.id === conversationId);
       if (found) {
-        setActiveConv((prev) => (prev?.id === found.id ? { ...prev, ...found } : found));
+        setActiveConv((prev) => {
+          if (
+            prev &&
+            prev.id === found.id &&
+            prev.wallpaper === found.wallpaper &&
+            prev.is_muted === found.is_muted &&
+            prev.partner_nickname === found.partner_nickname &&
+            prev.unread_count === found.unread_count &&
+            prev.last_message_at === found.last_message_at &&
+            prev.other_user?.avatar_url === found.other_user?.avatar_url &&
+            prev.other_user?.display_name === found.other_user?.display_name &&
+            prev.other_user?.is_online === found.other_user?.is_online
+          ) {
+            return prev;
+          }
+          return prev?.id === found.id ? { ...prev, ...found } : found;
+        });
       } else {
         chatService.getConversationById(conversationId, currentUser.id).then((direct) => {
           if (direct) setActiveConv(direct);
@@ -206,11 +293,11 @@ export function ChatView({ conversationId }: ChatViewProps) {
       conversations.length > 0 &&
       typeof window !== 'undefined' &&
       window.innerWidth >= 768 &&
-      !activeConv
+      !activeConvIdRef.current
     ) {
       setActiveConv(conversations[0]);
     }
-  }, [currentUser, conversationId, withUserId, conversations, activeConv]);
+  }, [currentUser, conversationId, withUserId, conversations]);
 
   // Restore saved unsent message draft per conversation
   useEffect(() => {
@@ -379,11 +466,32 @@ export function ChatView({ conversationId }: ChatViewProps) {
   }, [activeConv?.id, currentUser?.id, queryClient, triggerFloatingAnimation]);
 
   const scrollToBottom = useCallback((smooth = true) => {
-    messagesEndRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto' });
+    const el = messagesContainerRef.current;
+    if (el) {
+      el.scrollTo({
+        top: el.scrollHeight,
+        behavior: smooth ? 'smooth' : 'auto',
+      });
+    } else {
+      messagesEndRef.current?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'end' });
+    }
     setNewMsgWhileUpCount(0);
     setShowScrollBottom(false);
     isNearBottomRef.current = true;
   }, []);
+
+  // Keep inner messages pinned cleanly to bottom when mobile keyboard opens/resizes viewport
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.visualViewport) return;
+    const vv = window.visualViewport;
+    const onResize = () => {
+      if (isNearBottomRef.current) {
+        requestAnimationFrame(() => scrollToBottom(false));
+      }
+    };
+    vv.addEventListener('resize', onResize);
+    return () => vv.removeEventListener('resize', onResize);
+  }, [scrollToBottom]);
 
   // Smart WhatsApp Scroll: Only auto-scroll if near bottom or initial load
   useEffect(() => {
@@ -706,17 +814,229 @@ export function ChatView({ conversationId }: ChatViewProps) {
   const activeWallpaper: ChatWallpaperId =
     activeConv?.wallpaper || settings.chat_wallpaper || 'romantic-default';
 
+  const wallpaperProps = useMemo(
+    () =>
+      getWallpaperContainerProps(activeWallpaper, {
+        isDarkTheme: resolvedTheme === 'dark',
+        userId: currentUser?.id,
+        conversationId: activeConv?.id,
+      }),
+    [activeWallpaper, resolvedTheme, currentUser?.id, activeConv?.id]
+  );
+
+  const selectedMessages = useMemo(
+    () => messages.filter((m) => selectedMsgIds.includes(m.id)),
+    [messages, selectedMsgIds]
+  );
+
+  const selectionCaps = useMemo(() => {
+    const count = selectedMessages.length;
+    const single = count === 1 ? selectedMessages[0] : null;
+    const allNonDeleted = count > 0 && selectedMessages.every((m) => !m.is_deleted);
+    return {
+      count,
+      canReply: Boolean(single && !single.is_deleted),
+      canReact: Boolean(single && !single.is_deleted && !parseCallLogMessage(single.content)),
+      canCopy:
+        count > 0 &&
+        selectedMessages.some((m) => !m.is_deleted && !parseCallLogMessage(m.content) && Boolean(m.content?.trim())),
+      canEdit: Boolean(
+        single &&
+          single.sender_id === currentUser?.id &&
+          !single.is_deleted &&
+          !parseCallLogMessage(single.content)
+      ),
+      canForward: allNonDeleted,
+      canPin: Boolean(single && !single.is_deleted),
+      canStar: allNonDeleted,
+      allSelectedStarred:
+        Boolean(currentUser) &&
+        count > 0 &&
+        selectedMessages.every((m) => Array.isArray(m.starred_by) && m.starred_by.includes(currentUser!.id)),
+      canDeleteForMe: count > 0,
+      canDeleteForEveryone:
+        count > 0 && selectedMessages.every((m) => m.sender_id === currentUser?.id && !m.is_deleted),
+    };
+  }, [selectedMessages, currentUser]);
+
+  const cancelLongPress = useCallback(() => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    longPressStartRef.current = null;
+  }, []);
+
+  const toggleMessageSelection = useCallback((msgId: string) => {
+    setSelectedMsgIds((prev) => {
+      const exists = prev.includes(msgId);
+      const next = exists ? prev.filter((x) => x !== msgId) : [...prev, msgId];
+      if (exists && prev.length > 0 && next.length === 0) {
+        setSelectionMode(false);
+        setShowSelectionMenu(false);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleBubblePointerDown = useCallback(
+    (msg: Message, e: React.PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const targetEl = e.target as HTMLElement | null;
+      if (targetEl?.closest('a, button, audio, video, input, textarea')) return;
+      if (selectionMode) return;
+
+      cancelLongPress();
+      longPressStartRef.current = { x: e.clientX, y: e.clientY };
+
+      longPressTimerRef.current = setTimeout(() => {
+        try {
+          if (typeof navigator !== 'undefined' && navigator.vibrate) {
+            navigator.vibrate(25);
+          }
+        } catch {}
+        closeAllDismissibleMenus();
+        setActiveMsgMenuId(null);
+        setShowMoreMenu(false);
+        suppressSelectionClickRef.current = true;
+        setTimeout(() => {
+          suppressSelectionClickRef.current = false;
+        }, 380);
+        setSelectionMode(true);
+        setSelectedMsgIds([msg.id]);
+        longPressStartRef.current = null;
+      }, 420);
+    },
+    [selectionMode, cancelLongPress]
+  );
+
+  const handleBubblePointerMove = useCallback(
+    (e: React.PointerEvent) => {
+      const start = longPressStartRef.current;
+      if (!start) return;
+      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) {
+        cancelLongPress();
+      }
+    },
+    [cancelLongPress]
+  );
+
+  const handleMessageClick = useCallback(
+    (msg: Message, e: React.MouseEvent) => {
+      if (suppressSelectionClickRef.current) {
+        suppressSelectionClickRef.current = false;
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      if (!selectionMode) return;
+      e.stopPropagation();
+      toggleMessageSelection(msg.id);
+    },
+    [selectionMode, toggleMessageSelection]
+  );
+
+  const handleCopySelected = () => {
+    const text = selectedMessages
+      .filter((m) => !m.is_deleted && !parseCallLogMessage(m.content) && m.content?.trim())
+      .map((m) => m.content)
+      .join('\n');
+    if (text) {
+      navigator.clipboard?.writeText(text);
+      showToast(selectedMessages.length > 1 ? 'Messages copied' : 'Message copied');
+    }
+    exitSelectionMode();
+  };
+
+  const handleStarSelected = async () => {
+    if (!activeConv || !currentUser || !selectionCaps.canStar) return;
+    const targets = selectionCaps.allSelectedStarred
+      ? selectedMessages
+      : selectedMessages.filter(
+          (m) => !Array.isArray(m.starred_by) || !m.starred_by.includes(currentUser.id)
+        );
+    for (const m of targets) {
+      await chatService.messageAction({
+        action: 'star',
+        messageId: m.id,
+        conversationId: activeConv.id,
+      });
+    }
+    showToast(selectionCaps.allSelectedStarred ? 'Removed star' : 'Starred');
+    exitSelectionMode();
+  };
+
+  const executeConfirmedDelete = async (mode: 'delete_for_me' | 'delete_for_everyone') => {
+    if (!activeConv || !deleteConfirmState) return;
+    const { ids } = deleteConfirmState;
+    setDeleteConfirmState(null);
+    exitSelectionMode();
+
+    // Immediate optimistic update so sender UX feels instant even on slow connections
+    queryClient.setQueryData<{ messages: Message[]; hasMore: boolean }>(
+      queryKeys.messages(activeConv.id),
+      (old) => {
+        if (!old) return old;
+        if (mode === 'delete_for_me') {
+          return {
+            ...old,
+            messages: old.messages.filter((m) => !ids.includes(m.id)),
+          };
+        }
+        return {
+          ...old,
+          messages: old.messages.map((m) =>
+            ids.includes(m.id)
+              ? { ...m, is_deleted: true, content: 'This message was deleted' }
+              : m
+          ),
+        };
+      }
+    );
+
+    try {
+      for (const id of ids) {
+        await chatService.messageAction({
+          action: mode,
+          messageId: id,
+          conversationId: activeConv.id,
+        });
+      }
+      queryClient.invalidateQueries({ queryKey: queryKeys.messages(activeConv.id) });
+      showToast(
+        mode === 'delete_for_me'
+          ? ids.length > 1
+            ? 'Messages deleted for you'
+            : 'Message deleted for you'
+          : ids.length > 1
+          ? 'Deleted for everyone'
+          : 'Message deleted for everyone'
+      );
+    } catch {
+      queryClient.invalidateQueries({ queryKey: queryKeys.messages(activeConv.id) });
+      showToast('Failed to delete message', true);
+    }
+  };
+
   const scrollToMessage = (id: string) => {
+    const container = messagesContainerRef.current;
     const el = document.getElementById(`msg-${id}`);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (el && container) {
+      const containerRect = container.getBoundingClientRect();
+      const elRect = el.getBoundingClientRect();
+      const nextTop =
+        container.scrollTop +
+        (elRect.top - containerRect.top) -
+        container.clientHeight / 2 +
+        el.clientHeight / 2;
+      container.scrollTo({ top: Math.max(0, nextTop), behavior: 'smooth' });
       el.classList.add('ring-2', 'ring-zono-neonPink');
       setTimeout(() => el.classList.remove('ring-2', 'ring-zono-neonPink'), 1800);
     }
   };
 
   return (
-    <div className="flex h-full w-full max-w-full bg-zono-midnight overflow-x-hidden select-none relative">
+    <div className="flex h-full min-h-0 w-full max-w-full bg-zono-midnight overflow-hidden overscroll-none relative">
       {toastMsg && (
         <div
           className={`fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full text-xs font-bold text-white shadow-xl max-w-[90%] truncate ${
@@ -786,7 +1106,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto divide-y divide-zono-border/40">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain touch-pan-y divide-y divide-zono-border/40 pb-20 md:pb-0">
           {filteredConversations.length > 0 ? (
             filteredConversations.map((conv) => {
               const isSelected = activeConv?.id === conv.id;
@@ -859,7 +1179,10 @@ export function ChatView({ conversationId }: ChatViewProps) {
 
       {/* RIGHT PANE: Full-Screen Active Chat */}
       {activeConv ? (
-        <div className={`flex-1 flex flex-col h-full min-w-0 max-w-full overflow-x-hidden relative wallpaper-${activeWallpaper}`}>
+        <div
+          style={wallpaperProps.style}
+          className="flex-1 flex flex-col h-full min-h-0 min-w-0 max-w-full overflow-hidden overscroll-none relative"
+        >
           {/* Floating Virtual Hearts & Hugs */}
           <div className="pointer-events-none fixed bottom-24 right-6 z-40 flex flex-col items-center">
             {floatingHearts.map((item) => (
@@ -869,281 +1192,477 @@ export function ChatView({ conversationId }: ChatViewProps) {
             ))}
           </div>
 
-          {/* 1. UPPER CHAT HEADER */}
-          <div className="h-16 px-2.5 sm:px-5 bg-zono-surface/95 backdrop-blur-md border-b border-zono-border flex items-center justify-between gap-2 shrink-0 z-20 safe-top">
-            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveConv(null);
-                  router.push('/chat');
-                }}
-                className="md:hidden p-1.5 text-zono-muted hover:text-zono-ink rounded-full hover:bg-zono-cardHover shrink-0"
-                title="Back to Chats"
-              >
-                <ArrowLeft className="w-5 h-5" />
-              </button>
-
-              <Link
-                href={`/profile/${partner?.id}`}
-                className="flex items-center gap-2.5 min-w-0 flex-1 hover:opacity-90"
-              >
-                <ProfileAvatar
-                  avatarUrl={partner?.avatar_url}
-                  name={partnerDisplayName}
-                  size="md"
-                  isOnline={partnerPresenceOnline}
-                  showOnlineBadge={true}
-                />
-
-                <div className="min-w-0 flex-1">
-                  <h2 className="text-sm sm:text-base font-bold text-zono-ink truncate leading-tight">
-                    {partnerDisplayName}
-                  </h2>
-                  <div className="text-[11px] truncate flex items-center gap-1.5">
-                    {connectionState === 'reconnecting' ? (
-                      <span className="text-amber-500 font-medium">Reconnecting...</span>
-                    ) : connectionState === 'connecting' ? (
-                      <span className="text-zono-muted">Connecting...</span>
-                    ) : effectiveActivity === 'recording_audio' ? (
-                      <span className="text-zono-neonPink font-semibold animate-pulse">
-                        recording audio...
-                      </span>
-                    ) : effectiveActivity === 'typing' ? (
-                      <span className="text-zono-neonPink font-semibold animate-pulse">
-                        typing...
-                      </span>
-                    ) : partnerPresenceOnline ? (
-                      <span className="text-emerald-500 font-semibold flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
-                        <span>Online</span>
-                      </span>
-                    ) : partner?.show_last_seen === false ? (
-                      <span className="text-zono-muted">Offline</span>
-                    ) : (
-                      <span className="text-zono-muted truncate">{formatLastSeen(partner?.last_seen_at)}</span>
-                    )}
-                  </div>
-                </div>
-              </Link>
-            </div>
-
-            {/* Header Right Actions: Voice Call + Video Call + Refresh + Heart + Search + More */}
-            <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
-              {partner && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      startCall({
-                        conversationId: activeConv.id,
-                        partner,
-                        partnerDisplayName: partnerDisplayName,
-                        callType: 'voice',
-                      })
-                    }
-                    disabled={isPartnerBlocked || callStatus !== 'idle'}
-                    className="p-1.5 sm:p-2 rounded-full text-zono-muted hover:text-zono-neonPink hover:bg-zono-cardHover transition-colors disabled:opacity-40"
-                    title="Voice Call"
-                    aria-label="Start Voice Call"
-                  >
-                    <Phone className="w-4 h-4" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      startCall({
-                        conversationId: activeConv.id,
-                        partner,
-                        partnerDisplayName: partnerDisplayName,
-                        callType: 'video',
-                      })
-                    }
-                    disabled={isPartnerBlocked || callStatus !== 'idle'}
-                    className="p-1.5 sm:p-2 rounded-full text-zono-muted hover:text-zono-neonPink hover:bg-zono-cardHover transition-colors disabled:opacity-40"
-                    title="Video Call"
-                    aria-label="Start Video Call"
-                  >
-                    <Video className="w-4 h-4" />
-                  </button>
-                </>
-              )}
-
-              <button
-                type="button"
-                onClick={handleManualRefresh}
-                disabled={refreshingChat}
-                className="p-1.5 sm:p-2 rounded-full text-zono-muted hover:text-zono-neonPink hover:bg-zono-cardHover transition-colors"
-                title="Refresh & sync messages"
-                aria-label="Sync messages"
-              >
-                <RefreshCw className={`w-4 h-4 ${refreshingChat ? 'animate-spin text-zono-neonPink' : ''}`} />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSendGesture('heart')}
-                disabled={isPartnerBlocked}
-                className="p-1.5 sm:p-2 rounded-full text-zono-neonPink hover:bg-zono-surfaceLight transition-transform active:scale-125"
-                title="Send Virtual Heart"
-              >
-                <Heart className="w-4 h-4 fill-current" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsSearchingInChat(!isSearchingInChat)}
-                className={`p-1.5 sm:p-2 rounded-full transition-colors hidden min-[360px]:inline-flex ${
-                  isSearchingInChat ? 'bg-zono-surfaceLight text-zono-neonPink' : 'text-zono-muted hover:text-zono-ink'
-                }`}
-                title="Search in conversation"
-              >
-                <Search className="w-4 h-4" />
-              </button>
-
-              <div className="relative">
+          {/* 1. UPPER CHAT HEADER (Contextual Multi-Select Bar OR Partner Header) */}
+          {selectionMode ? (
+            <div
+              data-testid="chat-selection-header"
+              className="h-16 px-2.5 sm:px-5 bg-zono-surface/98 backdrop-blur-md border-b border-zono-neonPink/30 flex items-center justify-between gap-2 shrink-0 z-30 safe-top"
+            >
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                 <button
                   type="button"
-                  onClick={() => setShowMoreMenu(!showMoreMenu)}
-                  className="p-2 rounded-full text-zono-muted hover:text-zono-ink hover:bg-zono-cardHover"
-                  title="More options"
+                  onClick={exitSelectionMode}
+                  className="p-1.5 sm:p-2 rounded-full text-zono-ink hover:bg-zono-cardHover shrink-0"
+                  aria-label="Exit selection"
+                  title="Close selection"
                 >
-                  <MoreVertical className="w-4 h-4" />
+                  <ArrowLeft className="w-5 h-5" />
                 </button>
+                <span
+                  data-testid="selection-count"
+                  className="text-sm sm:text-base font-bold text-zono-ink whitespace-nowrap"
+                >
+                  {selectedMsgIds.length} selected
+                </span>
+              </div>
 
-                {showMoreMenu && (
-                  <div className="absolute right-0 mt-1 w-52 max-w-[calc(100vw-2rem)] rounded-2xl bg-zono-surface border border-zono-border shadow-2xl p-1.5 z-50 text-xs space-y-0.5">
+              <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+                {selectionCaps.canReply && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReplyingTo(selectedMessages[0]);
+                      exitSelectionMode();
+                      textareaRef.current?.focus();
+                    }}
+                    className="p-2 rounded-full text-zono-ink hover:bg-zono-cardHover"
+                    title="Reply"
+                    aria-label="Reply"
+                  >
+                    <Reply className="w-4 h-4" />
+                  </button>
+                )}
+
+                {selectionCaps.canEdit && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = selectedMessages[0];
+                      setEditingMsg(target);
+                      setInputMessage(target.content);
+                      exitSelectionMode();
+                      textareaRef.current?.focus();
+                    }}
+                    className="p-2 rounded-full text-zono-ink hover:bg-zono-cardHover"
+                    title="Edit"
+                    aria-label="Edit"
+                  >
+                    <Edit3 className="w-4 h-4" />
+                  </button>
+                )}
+
+                {selectionCaps.canCopy && (
+                  <button
+                    type="button"
+                    onClick={handleCopySelected}
+                    className="p-2 rounded-full text-zono-ink hover:bg-zono-cardHover"
+                    title="Copy"
+                    aria-label="Copy"
+                  >
+                    <Copy className="w-4 h-4" />
+                  </button>
+                )}
+
+                {selectionCaps.canStar && (
+                  <button
+                    type="button"
+                    onClick={handleStarSelected}
+                    className="p-2 rounded-full text-amber-500 hover:bg-zono-cardHover"
+                    title={selectionCaps.allSelectedStarred ? 'Unstar' : 'Star'}
+                    aria-label={selectionCaps.allSelectedStarred ? 'Unstar' : 'Star'}
+                  >
+                    <Star
+                      className={`w-4 h-4 ${selectionCaps.allSelectedStarred ? 'fill-current' : ''}`}
+                    />
+                  </button>
+                )}
+
+                {selectionCaps.canForward && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForwardMsgs(selectedMessages);
+                      exitSelectionMode();
+                    }}
+                    className="hidden min-[380px]:inline-flex p-2 rounded-full text-zono-ink hover:bg-zono-cardHover"
+                    title="Forward"
+                    aria-label="Forward"
+                  >
+                    <Forward className="w-4 h-4" />
+                  </button>
+                )}
+
+                {selectionCaps.canDeleteForMe && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDeleteConfirmState({
+                        ids: selectedMsgIds,
+                        canDeleteForEveryone: selectionCaps.canDeleteForEveryone,
+                      })
+                    }
+                    className="p-2 rounded-full text-red-500 hover:bg-red-500/10"
+                    title="Delete"
+                    aria-label="Delete"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+
+                {selectionCaps.count > 0 && (
+                  <div className="relative">
                     <button
+                      ref={selectionMenuTriggerRef}
+                      data-dismiss-trigger="chat-selection-menu"
                       type="button"
-                      onClick={() => {
-                        setShowMoreMenu(false);
-                        handleManualRefresh();
-                      }}
-                      className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
+                      onClick={() => setShowSelectionMenu(!showSelectionMenu)}
+                      className="p-2 rounded-full text-zono-muted hover:text-zono-ink hover:bg-zono-cardHover"
+                      title="More actions"
+                      aria-label="More selection actions"
                     >
-                      <RefreshCw className="w-3.5 h-3.5 text-zono-neonPink" />
-                      <span>Refresh Chat</span>
+                      <MoreVertical className="w-4 h-4" />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMoreMenu(false);
-                        if (partner?.id) router.push(`/profile/${partner.id}`);
-                      }}
-                      className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
-                    >
-                      <UserIcon className="w-3.5 h-3.5 text-zono-neonPink" />
-                      <span>View Profile</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMoreMenu(false);
-                        router.push('/couple');
-                      }}
-                      className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
-                    >
-                      <Heart className="w-3.5 h-3.5 text-zono-neonPink" />
-                      <span>Couple Space</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMoreMenu(false);
-                        setShowStarredOnly(!showStarredOnly);
-                      }}
-                      className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
-                    >
-                      <Star className="w-3.5 h-3.5 text-amber-500" />
-                      <span>{showStarredOnly ? 'Show All Messages' : 'Starred Messages'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMoreMenu(false);
-                        setSelectionMode(!selectionMode);
-                        setSelectedMsgIds([]);
-                      }}
-                      className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
-                    >
-                      <CheckSquare className="w-3.5 h-3.5 text-zono-royalViolet" />
-                      <span>{selectionMode ? 'Exit Select Mode' : 'Select Messages'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMoreMenu(false);
-                        setShowWallpaperPicker(!showWallpaperPicker);
-                      }}
-                      className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
-                    >
-                      <Palette className="w-3.5 h-3.5 text-zono-neonPink" />
-                      <span>Chat Wallpaper</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        setShowMoreMenu(false);
-                        const nextMute = !activeConv.is_muted;
-                        setActiveConv((prev) => (prev ? { ...prev, is_muted: nextMute } : null));
-                        await chatService.updateConversationPrefs(activeConv.id, { is_muted: nextMute });
-                        showToast(nextMute ? 'Chat muted' : 'Chat unmuted');
-                      }}
-                      className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
-                    >
-                      {activeConv.is_muted ? (
-                        <Bell className="w-3.5 h-3.5 text-emerald-500" />
-                      ) : (
-                        <BellOff className="w-3.5 h-3.5 text-zono-muted" />
-                      )}
-                      <span>{activeConv.is_muted ? 'Unmute Chat' : 'Mute Notifications'}</span>
-                    </button>
-                    {partner?.id && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          setShowMoreMenu(false);
-                          if (isPartnerBlocked) await unblockUser(partner.id);
-                          else await blockUser(partner.id);
-                        }}
-                        className="w-full text-left px-3 py-2 rounded-xl text-red-500 hover:bg-red-500/10 flex items-center gap-2"
+
+                    {showSelectionMenu && (
+                      <div
+                        ref={selectionMenuRef}
+                        className="absolute right-0 mt-1 w-44 max-w-[calc(100vw-2rem)] rounded-2xl bg-zono-surface border border-zono-border shadow-2xl p-1.5 z-50 text-xs space-y-0.5"
                       >
-                        <Ban className="w-3.5 h-3.5" />
-                        <span>{isPartnerBlocked ? 'Unblock Contact' : 'Block Contact'}</span>
-                      </button>
+                        {selectionCaps.canPin && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const target = selectedMessages[0];
+                              exitSelectionMode();
+                              await chatService.messageAction({
+                                action: 'pin',
+                                messageId: target.id,
+                                conversationId: activeConv.id,
+                              });
+                            }}
+                            className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
+                          >
+                            <Pin className="w-3.5 h-3.5 text-zono-neonPink" />
+                            <span>{selectedMessages[0].is_pinned ? 'Unpin' : 'Pin'}</span>
+                          </button>
+                        )}
+                        {selectionCaps.canForward && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const targets = [...selectedMessages];
+                              exitSelectionMode();
+                              setForwardMsgs(targets);
+                            }}
+                            className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
+                          >
+                            <Forward className="w-3.5 h-3.5 text-zono-royalViolet" />
+                            <span>Forward</span>
+                          </button>
+                        )}
+                        {selectionCaps.canCopy && (
+                          <button
+                            type="button"
+                            onClick={handleCopySelected}
+                            className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                            <span>Copy Text</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={exitSelectionMode}
+                          className="w-full text-left px-3 py-2 rounded-xl text-zono-muted hover:bg-zono-cardHover flex items-center gap-2"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                          <span>Clear Selection</span>
+                        </button>
+                      </div>
                     )}
                   </div>
                 )}
               </div>
             </div>
-          </div>
-
-          {/* Wallpaper Picker Bar */}
-          {showWallpaperPicker && (
-            <div className="p-2.5 px-3 bg-zono-surface border-b border-zono-border flex items-center gap-2 overflow-x-auto z-10 max-w-full">
-              <span className="text-[11px] font-bold text-zono-muted shrink-0">Wallpaper:</span>
-              {WALLPAPERS.map((wp) => (
+          ) : (
+            <div className="h-16 px-2.5 sm:px-5 bg-zono-surface/95 backdrop-blur-md border-b border-zono-border flex items-center justify-between gap-2 shrink-0 z-20 safe-top">
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
                 <button
                   type="button"
-                  key={wp.id}
-                  onClick={async () => {
-                    setActiveConv((prev) => (prev ? { ...prev, wallpaper: wp.id } : null));
-                    await chatService.updateConversationPrefs(activeConv.id, { wallpaper: wp.id });
-                    setShowWallpaperPicker(false);
+                  onClick={() => {
+                    setActiveConv(null);
+                    router.push('/chat');
                   }}
-                  className={`px-3 py-1 rounded-full text-[11px] font-semibold border shrink-0 ${
-                    activeWallpaper === wp.id
-                      ? 'neon-btn-primary border-transparent text-white'
-                      : 'bg-zono-card border-zono-border text-zono-ink'
-                  }`}
+                  className="md:hidden p-1.5 text-zono-muted hover:text-zono-ink rounded-full hover:bg-zono-cardHover shrink-0"
+                  title="Back to Chats"
                 >
-                  {wp.label}
+                  <ArrowLeft className="w-5 h-5" />
+                </button>
+
+                <Link
+                  href={`/profile/${partner?.id}`}
+                  className="flex items-center gap-2.5 min-w-0 flex-1 hover:opacity-90"
+                >
+                  <ProfileAvatar
+                    avatarUrl={partner?.avatar_url}
+                    name={partnerDisplayName}
+                    size="md"
+                    isOnline={partnerPresenceOnline}
+                    showOnlineBadge={true}
+                  />
+
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-sm sm:text-base font-bold text-zono-ink truncate leading-tight">
+                      {partnerDisplayName}
+                    </h2>
+                    <div className="text-[11px] truncate flex items-center gap-1.5">
+                      {connectionState === 'reconnecting' ? (
+                        <span className="text-amber-500 font-medium">Reconnecting...</span>
+                      ) : connectionState === 'connecting' ? (
+                        <span className="text-zono-muted">Connecting...</span>
+                      ) : effectiveActivity === 'recording_audio' ? (
+                        <span className="text-zono-neonPink font-semibold animate-pulse">
+                          recording audio...
+                        </span>
+                      ) : effectiveActivity === 'typing' ? (
+                        <span className="text-zono-neonPink font-semibold animate-pulse">
+                          typing...
+                        </span>
+                      ) : partnerPresenceOnline ? (
+                        <span className="text-emerald-500 font-semibold flex items-center gap-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
+                          <span>Online</span>
+                        </span>
+                      ) : partner?.show_last_seen === false ? (
+                        <span className="text-zono-muted">Offline</span>
+                      ) : (
+                        <span className="text-zono-muted truncate">{formatLastSeen(partner?.last_seen_at)}</span>
+                      )}
+                    </div>
+                  </div>
+                </Link>
+              </div>
+
+              {/* Header Right Actions: Voice Call + Video Call + Refresh + Heart + Search + More */}
+              <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+                {partner && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        startCall({
+                          conversationId: activeConv.id,
+                          partner,
+                          partnerDisplayName: partnerDisplayName,
+                          callType: 'voice',
+                        })
+                      }
+                      disabled={isPartnerBlocked || callStatus !== 'idle'}
+                      className="p-1.5 sm:p-2 rounded-full text-zono-muted hover:text-zono-neonPink hover:bg-zono-cardHover transition-colors disabled:opacity-40"
+                      title="Voice Call"
+                      aria-label="Start Voice Call"
+                    >
+                      <Phone className="w-4 h-4" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        startCall({
+                          conversationId: activeConv.id,
+                          partner,
+                          partnerDisplayName: partnerDisplayName,
+                          callType: 'video',
+                        })
+                      }
+                      disabled={isPartnerBlocked || callStatus !== 'idle'}
+                      className="p-1.5 sm:p-2 rounded-full text-zono-muted hover:text-zono-neonPink hover:bg-zono-cardHover transition-colors disabled:opacity-40"
+                      title="Video Call"
+                      aria-label="Start Video Call"
+                    >
+                      <Video className="w-4 h-4" />
+                    </button>
+                  </>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleManualRefresh}
+                  disabled={refreshingChat}
+                  className="p-1.5 sm:p-2 rounded-full text-zono-muted hover:text-zono-neonPink hover:bg-zono-cardHover transition-colors"
+                  title="Refresh & sync messages"
+                  aria-label="Sync messages"
+                >
+                  <RefreshCw className={`w-4 h-4 ${refreshingChat ? 'animate-spin text-zono-neonPink' : ''}`} />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleSendGesture('heart')}
+                  disabled={isPartnerBlocked}
+                  className="p-1.5 sm:p-2 rounded-full text-zono-neonPink hover:bg-zono-surfaceLight transition-transform active:scale-125"
+                  title="Send Virtual Heart"
+                >
+                  <Heart className="w-4 h-4 fill-current" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsSearchingInChat(!isSearchingInChat)}
+                  className={`p-1.5 sm:p-2 rounded-full transition-colors hidden min-[360px]:inline-flex ${
+                    isSearchingInChat ? 'bg-zono-surfaceLight text-zono-neonPink' : 'text-zono-muted hover:text-zono-ink'
+                  }`}
+                  title="Search in conversation"
+                >
+                  <Search className="w-4 h-4" />
+                </button>
+
+                <div className="relative">
+                  <button
+                    ref={moreMenuTriggerRef}
+                    data-dismiss-trigger="chat-more-menu"
+                    type="button"
+                    onClick={() => setShowMoreMenu(!showMoreMenu)}
+                    className="p-2 rounded-full text-zono-muted hover:text-zono-ink hover:bg-zono-cardHover"
+                    title="More options"
+                    aria-label="More options"
+                  >
+                    <MoreVertical className="w-4 h-4" />
+                  </button>
+
+                  {showMoreMenu && (
+                    <div
+                      ref={moreMenuRef}
+                      className="absolute right-0 mt-1 w-52 max-w-[calc(100vw-2rem)] rounded-2xl bg-zono-surface border border-zono-border shadow-2xl p-1.5 z-50 text-xs space-y-0.5"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowMoreMenu(false);
+                          handleManualRefresh();
+                        }}
+                        className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5 text-zono-neonPink" />
+                        <span>Refresh Chat</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowMoreMenu(false);
+                          if (partner?.id) router.push(`/profile/${partner.id}`);
+                        }}
+                        className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
+                      >
+                        <UserIcon className="w-3.5 h-3.5 text-zono-neonPink" />
+                        <span>View Profile</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowMoreMenu(false);
+                          router.push('/couple');
+                        }}
+                        className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
+                      >
+                        <Heart className="w-3.5 h-3.5 text-zono-neonPink" />
+                        <span>Couple Space</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowMoreMenu(false);
+                          setShowStarredOnly(!showStarredOnly);
+                        }}
+                        className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
+                      >
+                        <Star className="w-3.5 h-3.5 text-amber-500" />
+                        <span>{showStarredOnly ? 'Show All Messages' : 'Starred Messages'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowMoreMenu(false);
+                          setSelectionMode(true);
+                          setSelectedMsgIds([]);
+                        }}
+                        className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
+                      >
+                        <CheckSquare className="w-3.5 h-3.5 text-zono-royalViolet" />
+                        <span>Select Messages</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowMoreMenu(false);
+                          router.push(`/chat/wallpapers?conversationId=${encodeURIComponent(activeConv.id)}`);
+                        }}
+                        className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
+                      >
+                        <Palette className="w-3.5 h-3.5 text-zono-neonPink" />
+                        <span>Chat Wallpaper</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setShowMoreMenu(false);
+                          const nextMute = !activeConv.is_muted;
+                          setActiveConv((prev) => (prev ? { ...prev, is_muted: nextMute } : null));
+                          await chatService.updateConversationPrefs(activeConv.id, { is_muted: nextMute });
+                          showToast(nextMute ? 'Chat muted' : 'Chat unmuted');
+                        }}
+                        className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
+                      >
+                        {activeConv.is_muted ? (
+                          <Bell className="w-3.5 h-3.5 text-emerald-500" />
+                        ) : (
+                          <BellOff className="w-3.5 h-3.5 text-zono-muted" />
+                        )}
+                        <span>{activeConv.is_muted ? 'Unmute Chat' : 'Mute Notifications'}</span>
+                      </button>
+                      {partner?.id && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setShowMoreMenu(false);
+                            if (isPartnerBlocked) await unblockUser(partner.id);
+                            else await blockUser(partner.id);
+                          }}
+                          className="w-full text-left px-3 py-2 rounded-xl text-red-500 hover:bg-red-500/10 flex items-center gap-2"
+                        >
+                          <Ban className="w-3.5 h-3.5" />
+                          <span>{isPartnerBlocked ? 'Unblock Contact' : 'Block Contact'}</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Quick Single-Message Emoji Reaction Strip in Selection Mode (floating overlay so messages never jump vertically) */}
+          {selectionMode && selectionCaps.canReact && (
+            <div className="absolute top-[4.4rem] left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-zono-surface/95 backdrop-blur-md border border-zono-border shadow-xl flex items-center justify-center gap-1.5 z-30 max-w-[calc(100%-1.5rem)] overflow-x-auto">
+              {REACTION_EMOJIS.map((em) => (
+                <button
+                  key={em}
+                  type="button"
+                  onClick={async () => {
+                    const target = selectedMessages[0];
+                    exitSelectionMode();
+                    await chatService.messageAction({
+                      action: 'react',
+                      messageId: target.id,
+                      conversationId: activeConv.id,
+                      emoji: em,
+                    });
+                  }}
+                  className="w-8 h-8 rounded-full hover:bg-zono-cardHover active:scale-110 transition-transform text-lg flex items-center justify-center shrink-0"
+                >
+                  {em}
                 </button>
               ))}
-              <button type="button" onClick={() => setShowWallpaperPicker(false)} className="ml-auto text-zono-muted shrink-0">
-                <X className="w-4 h-4" />
-              </button>
             </div>
           )}
 
@@ -1151,7 +1670,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
           {pinnedMessage && (
             <div
               onClick={() => scrollToMessage(pinnedMessage.id)}
-              className="px-3 sm:px-4 py-2 bg-zono-surfaceLight/90 border-b border-zono-border flex items-center justify-between gap-2 text-xs cursor-pointer z-10 min-w-0"
+              className="px-3 sm:px-4 py-2 bg-zono-surfaceLight/90 border-b border-zono-border flex items-center justify-between gap-2 text-xs cursor-pointer z-10 min-w-0 shrink-0"
             >
               <div className="flex items-center gap-2 min-w-0 flex-1">
                 <Pin className="w-3.5 h-3.5 text-zono-neonPink shrink-0" />
@@ -1173,61 +1692,6 @@ export function ChatView({ conversationId }: ChatViewProps) {
               >
                 <X className="w-3.5 h-3.5" />
               </button>
-            </div>
-          )}
-
-          {/* Multi-Select Bulk Action Bar */}
-          {selectionMode && (
-            <div className="px-3 sm:px-4 py-2 bg-zono-surface border-b border-zono-border flex items-center justify-between text-xs z-10 gap-2">
-              <span className="font-bold text-zono-ink">{selectedMsgIds.length} selected</span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={selectedMsgIds.length === 0}
-                  onClick={() => {
-                    const text = messages
-                      .filter((m) => selectedMsgIds.includes(m.id))
-                      .map((m) => m.content)
-                      .join('\n');
-                    navigator.clipboard?.writeText(text);
-                    setSelectionMode(false);
-                    setSelectedMsgIds([]);
-                    showToast('Copied selected messages');
-                  }}
-                  className="px-3 py-1 rounded-lg bg-zono-card border border-zono-border text-zono-ink disabled:opacity-40"
-                >
-                  Copy
-                </button>
-                <button
-                  type="button"
-                  disabled={selectedMsgIds.length === 0}
-                  onClick={async () => {
-                    for (const id of selectedMsgIds) {
-                      await chatService.messageAction({
-                        action: 'delete_for_me',
-                        messageId: id,
-                        conversationId: activeConv.id,
-                      });
-                    }
-                    queryClient.invalidateQueries({ queryKey: queryKeys.messages(activeConv.id) });
-                    setSelectionMode(false);
-                    setSelectedMsgIds([]);
-                  }}
-                  className="px-3 py-1 rounded-lg bg-red-500 text-white font-semibold disabled:opacity-40"
-                >
-                  Delete for Me
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectionMode(false);
-                    setSelectedMsgIds([]);
-                  }}
-                  className="p-1 text-zono-muted"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
             </div>
           )}
 
@@ -1266,8 +1730,23 @@ export function ChatView({ conversationId }: ChatViewProps) {
           {/* 2. CHAT MESSAGE STREAM */}
           <div
             ref={messagesContainerRef}
-            onScroll={handleScroll}
-            className="flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-5 space-y-2.5 z-0 relative"
+            onScroll={() => {
+              cancelLongPress();
+              handleScroll();
+            }}
+            onClick={(e) => {
+              if (suppressSelectionClickRef.current) {
+                suppressSelectionClickRef.current = false;
+                return;
+              }
+              if (
+                selectionMode &&
+                !(e.target as HTMLElement)?.closest('[data-message-bubble], button, a')
+              ) {
+                exitSelectionMode();
+              }
+            }}
+            className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain touch-pan-y p-3 sm:p-5 space-y-2.5 z-0 relative"
           >
             {hasMoreMessages && (
               <div className="flex justify-center py-1">
@@ -1348,10 +1827,24 @@ export function ChatView({ conversationId }: ChatViewProps) {
                     )}
                     <div
                       id={`msg-${msg.id}`}
-                      className={`flex w-full min-w-0 ${isMine ? 'justify-end' : 'justify-start'}`}
+                      data-message-row="true"
+                      className={`flex w-full min-w-0 p-1 rounded-2xl transition-colors ${
+                        isMine ? 'justify-end' : 'justify-start'
+                      } ${
+                        isSelectedForBulk
+                          ? 'bg-zono-neonPink/15 ring-1 ring-inset ring-zono-neonPink/40'
+                          : ''
+                      }`}
                     >
                       <div
-                        className={`flex items-center gap-3 px-3.5 py-2.5 rounded-2xl border shadow-sm max-w-[85%] sm:max-w-xs ${
+                        data-message-bubble="true"
+                        onPointerDown={(e) => handleBubblePointerDown(msg, e)}
+                        onPointerMove={handleBubblePointerMove}
+                        onPointerUp={cancelLongPress}
+                        onPointerCancel={cancelLongPress}
+                        onContextMenu={(e) => e.preventDefault()}
+                        onClick={(e) => handleMessageClick(msg, e)}
+                        className={`flex items-center gap-3 px-3.5 py-2.5 rounded-2xl border shadow-sm max-w-[85%] sm:max-w-xs no-native-callout ${
                           isMissedLike && !iCalled
                             ? 'bg-red-500/10 border-red-500/30 text-zono-ink'
                             : 'bg-zono-surface/95 border-zono-border text-zono-ink'
@@ -1418,19 +1911,24 @@ export function ChatView({ conversationId }: ChatViewProps) {
 
                   <div
                     id={`msg-${msg.id}`}
-                    onClick={() => {
-                      if (selectionMode) {
-                        setSelectedMsgIds((prev) =>
-                          prev.includes(msg.id) ? prev.filter((x) => x !== msg.id) : [...prev, msg.id]
-                        );
-                      }
-                    }}
-                    className={`flex flex-col w-full min-w-0 ${isMine ? 'items-end' : 'items-start'} group rounded-2xl transition-all ${
-                      isSelectedForBulk ? 'bg-zono-neonPink/10 p-1' : ''
+                    data-message-row="true"
+                    className={`flex flex-col w-full min-w-0 px-1.5 py-0.5 ${
+                      isMine ? 'items-end' : 'items-start'
+                    } group rounded-2xl transition-colors ${
+                      isSelectedForBulk
+                        ? 'bg-zono-neonPink/15 ring-1 ring-inset ring-zono-neonPink/40'
+                        : ''
                     }`}
                   >
                     <div
-                      className={`relative max-w-[85%] sm:max-w-[70%] min-w-0 rounded-2xl p-2.5 sm:p-3 shadow-md ${
+                      data-message-bubble="true"
+                      onPointerDown={(e) => handleBubblePointerDown(msg, e)}
+                      onPointerMove={handleBubblePointerMove}
+                      onPointerUp={cancelLongPress}
+                      onPointerCancel={cancelLongPress}
+                      onContextMenu={(e) => e.preventDefault()}
+                      onClick={(e) => handleMessageClick(msg, e)}
+                      className={`relative max-w-[85%] sm:max-w-[70%] min-w-0 rounded-2xl p-2.5 sm:p-3 shadow-md no-native-callout ${
                         isMine ? 'bubble-sent rounded-tr-sm' : 'bubble-received rounded-tl-sm'
                       } ${msg.is_deleted ? 'opacity-70 italic' : ''}`}
                     >
@@ -1497,6 +1995,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                               <div
                                 key={idx}
                                 onClick={(e) => {
+                                  if (selectionMode) return;
                                   e.stopPropagation();
                                   setSelectedPhoto(url);
                                 }}
@@ -1594,17 +2093,23 @@ export function ChatView({ conversationId }: ChatViewProps) {
                           <span>Reply</span>
                         </button>
                         <button
+                          ref={(el) => {
+                            if (activeMsgMenuId === msg.id) msgMenuTriggerRef.current = el;
+                          }}
+                          data-dismiss-trigger="chat-msg-menu"
                           type="button"
                           onClick={() =>
                             setActiveMsgMenuId(activeMsgMenuId === msg.id ? null : msg.id)
                           }
                           className="text-[10px] text-zono-muted hover:text-zono-ink px-1"
+                          aria-label="Message actions"
                         >
                           •••
                         </button>
 
                         {activeMsgMenuId === msg.id && (
                           <div
+                            ref={msgMenuRef}
                             className={`absolute bottom-5 ${
                               isMine ? 'right-0' : 'left-0'
                             } w-48 max-w-[calc(100vw-2rem)] rounded-2xl bg-zono-surface border border-zono-border shadow-2xl p-2 z-50 text-xs space-y-1`}
@@ -1663,7 +2168,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                               type="button"
                               onClick={() => {
                                 setActiveMsgMenuId(null);
-                                setForwardMsg(msg);
+                                setForwardMsgs([msg]);
                               }}
                               className="w-full text-left px-2.5 py-1.5 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
                             >
@@ -1705,38 +2210,18 @@ export function ChatView({ conversationId }: ChatViewProps) {
 
                             <button
                               type="button"
-                              onClick={async () => {
+                              onClick={() => {
                                 setActiveMsgMenuId(null);
-                                await chatService.messageAction({
-                                  action: 'delete_for_me',
-                                  messageId: msg.id,
-                                  conversationId: activeConv.id,
+                                setDeleteConfirmState({
+                                  ids: [msg.id],
+                                  canDeleteForEveryone: isMine && !msg.is_deleted,
                                 });
-                                queryClient.invalidateQueries({ queryKey: queryKeys.messages(activeConv.id) });
                               }}
                               className="w-full text-left px-2.5 py-1.5 rounded-xl text-red-500 hover:bg-red-500/10 flex items-center gap-2"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
-                              <span>Delete for me</span>
+                              <span>Delete</span>
                             </button>
-
-                            {isMine && (
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  setActiveMsgMenuId(null);
-                                  await chatService.messageAction({
-                                    action: 'delete_for_everyone',
-                                    messageId: msg.id,
-                                    conversationId: activeConv.id,
-                                  });
-                                }}
-                                className="w-full text-left px-2.5 py-1.5 rounded-xl text-red-500 hover:bg-red-500/10 flex items-center gap-2 font-semibold"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                                <span>Delete for everyone</span>
-                              </button>
-                            )}
                           </div>
                         )}
                       </div>
@@ -1854,7 +2339,10 @@ export function ChatView({ conversationId }: ChatViewProps) {
 
           {/* Emoji Drawer */}
           {showEmojiPicker && (
-            <div className="p-3 bg-zono-surface border-t border-zono-border space-y-2 z-10 max-h-44 overflow-y-auto max-w-full">
+            <div
+              ref={emojiPickerRef}
+              className="p-3 bg-zono-surface border-t border-zono-border space-y-2 z-10 max-h-44 overflow-y-auto overscroll-y-contain max-w-full shrink-0"
+            >
               <div className="flex items-center gap-2 pb-1.5 border-b border-zono-border flex-wrap">
                 <button
                   type="button"
@@ -1895,6 +2383,8 @@ export function ChatView({ conversationId }: ChatViewProps) {
             className="p-2 sm:p-3 px-2.5 sm:px-4 bg-zono-surface/95 backdrop-blur-md border-t border-zono-border flex items-end gap-1 sm:gap-2 shrink-0 z-20 safe-bottom max-w-full"
           >
             <button
+              ref={emojiTriggerRef}
+              data-dismiss-trigger="chat-emoji-drawer"
               type="button"
               onClick={() => setShowEmojiPicker(!showEmojiPicker)}
               className="p-2 text-zono-muted hover:text-zono-neonPink transition-colors mb-0.5 rounded-full hover:bg-zono-cardHover shrink-0"
@@ -1997,19 +2487,62 @@ export function ChatView({ conversationId }: ChatViewProps) {
       />
 
       <ForwardModal
-        isOpen={!!forwardMsg}
+        isOpen={forwardMsgs.length > 0}
         conversations={conversations}
-        onClose={() => setForwardMsg(null)}
+        onClose={() => setForwardMsgs([])}
         onForward={async (targetIds) => {
-          if (!forwardMsg || !activeConv) return;
-          await chatService.messageAction({
-            action: 'forward',
-            messageId: forwardMsg.id,
-            conversationId: activeConv.id,
-            targetConversationIds: targetIds,
-          });
-          showToast('Message forwarded');
+          if (forwardMsgs.length === 0 || !activeConv) return;
+          for (const item of forwardMsgs) {
+            await chatService.messageAction({
+              action: 'forward',
+              messageId: item.id,
+              conversationId: activeConv.id,
+              targetConversationIds: targetIds,
+            });
+          }
+          showToast(forwardMsgs.length > 1 ? 'Messages forwarded' : 'Message forwarded');
+          setForwardMsgs([]);
         }}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteConfirmState)}
+        title={
+          deleteConfirmState && deleteConfirmState.ids.length > 1
+            ? `Delete ${deleteConfirmState.ids.length} messages?`
+            : 'Delete this message?'
+        }
+        description={
+          deleteConfirmState?.canDeleteForEveryone
+            ? 'Choose whether to remove this for only yourself or for everyone in the chat.'
+            : 'This message will be permanently hidden from your view.'
+        }
+        onClose={() => setDeleteConfirmState(null)}
+        actions={
+          deleteConfirmState
+            ? [
+                ...(deleteConfirmState.canDeleteForEveryone
+                  ? ([
+                      {
+                        label: 'Delete for everyone',
+                        variant: 'danger',
+                        onClick: () => executeConfirmedDelete('delete_for_everyone'),
+                      },
+                    ] as ConfirmDialogAction[])
+                  : []),
+                {
+                  label: 'Delete for me',
+                  variant: deleteConfirmState.canDeleteForEveryone ? 'secondary' : 'danger',
+                  onClick: () => executeConfirmedDelete('delete_for_me'),
+                },
+                {
+                  label: 'Cancel',
+                  variant: 'secondary',
+                  onClick: () => setDeleteConfirmState(null),
+                },
+              ]
+            : []
+        }
       />
     </div>
   );

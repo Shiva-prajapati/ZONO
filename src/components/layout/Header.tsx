@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { useConversations } from '@/lib/use-chat-queries';
+import { useDismissibleMenu } from '@/lib/use-dismissible';
 import { Logo } from '@/components/ui/Logo';
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar';
 import { formatMessagePreview } from '@/lib/call-config';
@@ -34,24 +35,43 @@ export function Header() {
   const [showNotificationPanel, setShowNotificationPanel] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
 
-  const profileRef = useRef<HTMLDivElement | null>(null);
-  const notifRef = useRef<HTMLDivElement | null>(null);
+  const profilePanelRef = useRef<HTMLDivElement | null>(null);
+  const profileTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const notifPanelRef = useRef<HTMLDivElement | null>(null);
+  const notifTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const mobileMenuPanelRef = useRef<HTMLDivElement | null>(null);
+  const mobileMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const unreadConvs = conversations.filter((c) => (c.unread_count || 0) > 0);
   const totalUnread = unreadConvs.reduce((acc, c) => acc + (c.unread_count || 0), 0);
 
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
-        setShowProfileMenu(false);
-      }
-      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
-        setShowNotificationPanel(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  const closeNotifications = useCallback(() => setShowNotificationPanel(false), []);
+  const closeProfileMenu = useCallback(() => setShowProfileMenu(false), []);
+  const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), []);
+
+  useDismissibleMenu({
+    menuId: 'header-notifications',
+    isOpen: showNotificationPanel,
+    onClose: closeNotifications,
+    containerRef: notifPanelRef,
+    triggerRef: notifTriggerRef,
+  });
+
+  useDismissibleMenu({
+    menuId: 'header-profile',
+    isOpen: showProfileMenu,
+    onClose: closeProfileMenu,
+    containerRef: profilePanelRef,
+    triggerRef: profileTriggerRef,
+  });
+
+  useDismissibleMenu({
+    menuId: 'header-mobile-menu',
+    isOpen: mobileMenuOpen,
+    onClose: closeMobileMenu,
+    containerRef: mobileMenuPanelRef,
+    triggerRef: mobileMenuTriggerRef,
+  });
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,6 +87,8 @@ export function Header() {
         {/* Mobile Logo & Drawer Button */}
         <div className="flex items-center gap-2.5 lg:hidden">
           <button
+            ref={mobileMenuTriggerRef}
+            data-dismiss-trigger="header-mobile-menu"
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="p-2 rounded-xl text-zono-muted hover:text-zono-ink bg-zono-card border border-zono-border/60"
@@ -98,8 +120,10 @@ export function Header() {
           </div>
 
           {/* Real Unread Notifications Dropdown */}
-          <div className="relative" ref={notifRef}>
+          <div className="relative">
             <button
+              ref={notifTriggerRef}
+              data-dismiss-trigger="header-notifications"
               type="button"
               onClick={() => setShowNotificationPanel(!showNotificationPanel)}
               className="relative p-2.5 rounded-full bg-zono-card border border-zono-border text-zono-muted hover:text-zono-neonPink hover:border-zono-neonPink/50 transition-colors"
@@ -115,7 +139,10 @@ export function Header() {
             </button>
 
             {showNotificationPanel && (
-              <div className="fixed inset-x-3 top-14 sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 sm:w-80 p-3.5 rounded-2xl bg-zono-surface border border-zono-border shadow-2xl text-xs z-50 space-y-2.5">
+              <div
+                ref={notifPanelRef}
+                className="fixed inset-x-3 top-14 sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 sm:w-80 p-3.5 rounded-2xl bg-zono-surface border border-zono-border shadow-2xl text-xs z-50 space-y-2.5"
+              >
                 <div className="font-bold text-zono-ink flex items-center justify-between px-1">
                   <span>Unread Messages ({totalUnread})</span>
                   <Link
@@ -169,8 +196,10 @@ export function Header() {
           </div>
 
           {/* Profile Menu Dropdown (with Theme Selector & Install App) */}
-          <div className="relative" ref={profileRef}>
+          <div className="relative">
             <button
+              ref={profileTriggerRef}
+              data-dismiss-trigger="header-profile"
               type="button"
               onClick={() => setShowProfileMenu(!showProfileMenu)}
               className="flex items-center gap-2 p-1 pr-2.5 rounded-full bg-zono-card border border-zono-border hover:border-zono-neonPink/50 transition-colors group"
@@ -189,7 +218,10 @@ export function Header() {
             </button>
 
             {showProfileMenu && (
-              <div className="absolute right-0 mt-2 w-64 p-3 rounded-2xl bg-zono-surface border border-zono-border shadow-2xl z-50 space-y-2.5">
+              <div
+                ref={profilePanelRef}
+                className="absolute right-0 mt-2 w-64 p-3 rounded-2xl bg-zono-surface border border-zono-border shadow-2xl z-50 space-y-2.5"
+              >
                 <div className="px-2 pb-2 border-b border-zono-border/70">
                   <div className="text-xs font-bold text-zono-ink truncate">
                     {currentUser?.display_name}
@@ -262,7 +294,10 @@ export function Header() {
 
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="lg:hidden mt-3 pt-3 border-t border-zono-border/70 flex flex-col gap-1.5 pb-2">
+        <div
+          ref={mobileMenuPanelRef}
+          className="lg:hidden mt-3 pt-3 border-t border-zono-border/70 flex flex-col gap-1.5 pb-2"
+        >
           <form onSubmit={handleSearch} className="mb-2">
             <div className="relative flex items-center">
               <Search className="absolute left-3.5 w-4 h-4 text-zono-muted" />

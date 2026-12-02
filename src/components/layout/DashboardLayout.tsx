@@ -10,11 +10,18 @@ import { useAuth } from '@/lib/auth-context';
 import { useConversations } from '@/lib/use-chat-queries';
 import { bindAudioUnlockOnce } from '@/lib/notification-sound';
 import { syncGrantedPushSubscription } from '@/lib/push-client';
+import { useViewportLock } from '@/lib/use-viewport-lock';
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { currentUser, settings, isLoading } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
+  const isChatRoute = pathname.startsWith('/chat');
+  const isWallpaperPage = pathname.startsWith('/chat/wallpapers');
+  const isWallpaperPreview = pathname.startsWith('/chat/wallpapers/preview');
+  const isChatViewportLocked = (isChatRoute && !isWallpaperPage) || isWallpaperPreview;
+
+  useViewportLock(isChatViewportLocked);
   const { data: conversations = [] } = useConversations(currentUser?.id, {
     playAudio: true,
     soundEnabled: settings.sound_enabled,
@@ -104,20 +111,33 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const isChatRoute = pathname.startsWith('/chat');
-
   return (
-    <div className="flex h-[100dvh] w-full max-w-full bg-zono-midnight text-zono-softWhite overflow-hidden">
+    <div
+      style={isChatViewportLocked ? { height: 'var(--zono-app-height, 100dvh)' } : undefined}
+      className={`flex w-full max-w-full bg-zono-midnight text-zono-softWhite ${
+        isChatViewportLocked
+          ? 'overflow-hidden overscroll-none'
+          : isWallpaperPage
+          ? 'min-h-[100dvh]'
+          : 'h-[100dvh] overflow-hidden'
+      }`}
+    >
       <Sidebar />
 
-      <div className="flex-1 flex flex-col min-w-0 w-full h-full overflow-hidden">
+      <div
+        className={`flex-1 flex flex-col min-w-0 w-full ${
+          isWallpaperPage ? 'min-h-[100dvh]' : 'h-full min-h-0 overflow-hidden'
+        }`}
+      >
         {!isChatRoute && <Header />}
 
         <main
-          className={`flex-1 min-w-0 ${
-            isChatRoute
-              ? 'p-0 m-0 w-full h-full overflow-hidden'
-              : 'p-3 sm:p-5 md:p-6 lg:p-8 max-w-7xl mx-auto w-full overflow-y-auto overflow-x-hidden pb-24 lg:pb-8'
+          className={`flex-1 min-w-0 min-h-0 ${
+            isChatViewportLocked
+              ? 'p-0 m-0 w-full h-full overflow-hidden overscroll-none'
+              : isWallpaperPage
+              ? 'p-0 m-0 w-full overflow-y-auto overflow-x-hidden'
+              : 'p-3 sm:p-5 md:p-6 lg:p-8 max-w-7xl mx-auto w-full overflow-y-auto overflow-x-hidden overscroll-y-contain pb-24 lg:pb-8'
           }`}
         >
           {children}

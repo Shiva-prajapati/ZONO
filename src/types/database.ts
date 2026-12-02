@@ -15,13 +15,27 @@ export type Gender =
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 
-export type ChatWallpaperId =
+export type ChatWallpaperPresetId =
   | 'romantic-default'
+  | 'romantic-pink-hearts'
+  | 'soft-rose-gradient'
+  | 'lavender-love'
+  | 'midnight-dark'
+  | 'moon-stars'
+  | 'beautiful-sunset'
+  | 'minimal-pastel'
+  | 'cute-couple'
+  | 'aesthetic-floral'
+  | 'dreamy-clouds'
+  | 'elegant-dark-hearts'
+  // Legacy aliases preserved seamlessly
   | 'rose-petals'
   | 'starlit-night'
   | 'soft-lavender'
   | 'warm-sunset'
   | 'velvet-hearts';
+
+export type ChatWallpaperId = ChatWallpaperPresetId | string;
 
 export interface Profile {
   id: string;

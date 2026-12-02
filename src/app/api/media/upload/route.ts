@@ -31,6 +31,7 @@ export async function POST(request: Request) {
     const file = formData.get('file') as File | null;
     const bucket = (formData.get('bucket') as string) || 'chat-attachments';
     const conversationId = (formData.get('conversationId') as string) || '';
+    const wallpaperScope = (formData.get('wallpaperScope') as string) || '';
 
     if (!file) {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 });
@@ -57,16 +58,20 @@ export async function POST(request: Request) {
     }
 
     const safeExt = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8) || 'bin';
+    const safeScope = wallpaperScope.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+    const isFixedWallpaper = Boolean(safeScope && bucket === 'avatars');
     const scope = conversationId && bucket === 'chat-attachments' ? `conv_${conversationId}` : `user_${user.id}`;
-    const filePath = `${scope}/${Date.now()}_${Math.random().toString(36).slice(2, 9)}.${safeExt}`;
+    const filePath = isFixedWallpaper
+      ? `user_${user.id}/wp_${safeScope}.jpg`
+      : `${scope}/${Date.now()}_${Math.random().toString(36).slice(2, 9)}.${safeExt}`;
 
     const arrayBuffer = await file.arrayBuffer();
     const { error: uploadErr } = await supabaseAdmin.storage
       .from(bucket)
       .upload(filePath, Buffer.from(arrayBuffer), {
         contentType: file.type || 'application/octet-stream',
-        cacheControl: '3600',
-        upsert: false,
+        cacheControl: isFixedWallpaper ? '60' : '3600',
+        upsert: isFixedWallpaper,
       });
 
     if (uploadErr) {
