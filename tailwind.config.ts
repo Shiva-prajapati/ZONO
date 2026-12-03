@@ -33,7 +33,6 @@ const config: Config = {
           offWhite: "#F7F4ED",
           mint: "#DCF3E3",
           readBlue: "#34B7F1",
-          logoPurple: "#B52BD4",
         },
       },
       backgroundImage: {

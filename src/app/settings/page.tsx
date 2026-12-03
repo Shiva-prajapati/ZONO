@@ -16,6 +16,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { Logo } from '@/components/ui/Logo';
 import { ThemeSelector } from '@/components/ui/ThemeSelector';
 import { InstallAppButton } from '@/components/pwa/InstallAppButton';
 import { useAuth } from '@/lib/auth-context';
@@ -81,14 +82,16 @@ export default function SettingsPage() {
   return (
     <DashboardLayout>
       <div className="max-w-2xl mx-auto space-y-6">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-bold text-zono-ink flex items-center gap-2">
-            <span>Settings</span>
-            <Heart className="w-5 h-5 text-zono-neonPink fill-current" />
-          </h1>
-          <p className="text-xs text-zono-muted">
-            Personalize your light or dark green theme, notifications, privacy, and app installation.
-          </p>
+        <div className="flex items-center justify-between gap-3">
+          <div className="space-y-1">
+            <h1 className="text-2xl font-bold text-zono-ink flex items-center gap-2.5">
+              <Logo size="sm" showText={false} href="" />
+              <span>Settings</span>
+            </h1>
+            <p className="text-xs text-zono-muted">
+              Personalize your light or dark green theme, notifications, privacy, and app installation.
+            </p>
+          </div>
         </div>
 
         {/* Theme Switcher Card */}

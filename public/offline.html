@@ -12,19 +12,19 @@
       align-items: center;
       justify-content: center;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: linear-gradient(135deg, #fff4f8 0%, #f6e5f2 100%);
-      color: #2a122c;
+      background: #F7F4ED;
+      color: #182420;
       padding: 24px;
       text-align: center;
     }
     @media (prefers-color-scheme: dark) {
       body {
-        background: linear-gradient(135deg, #100d1d 0%, #25143f 100%);
-        color: #f4eaf5;
+        background: #0B141A;
+        color: #E9EDEF;
       }
       .card {
-        background: rgba(23, 18, 43, 0.9) !important;
-        border-color: rgba(240, 44, 155, 0.3) !important;
+        background: #111B21 !important;
+        border-color: #263238 !important;
       }
     }
     .card {
@@ -32,13 +32,15 @@
       width: 100%;
       padding: 32px 24px;
       border-radius: 24px;
-      background: rgba(255, 255, 255, 0.92);
-      border: 1px solid rgba(225, 29, 116, 0.25);
-      box-shadow: 0 20px 50px rgba(225, 29, 116, 0.14);
+      background: #FAF7F0;
+      border: 1px solid #E3E0D8;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
     }
-    .heart {
-      font-size: 40px;
-      margin-bottom: 12px;
+    .logo {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 14px;
+      display: block;
     }
     h1 {
       margin: 0 0 8px;
@@ -51,8 +53,8 @@
       line-height: 1.5;
     }
     button {
-      background: linear-gradient(135deg, #ec4899 0%, #9333ea 100%);
-      color: white;
+      background: #21C063;
+      color: #0B141A;
       border: none;
       padding: 12px 24px;
       border-radius: 9999px;
@@ -64,7 +66,7 @@
 </head>
 <body>
   <div class="card">
-    <div class="heart">💕</div>
+    <img src="/icon-192.png" alt="ZONO" class="logo" />
     <h1>You&apos;re Offline</h1>
     <p>ZONO could not reach the network right now. Any queued messages will sync automatically once your connection returns.</p>
     <button onclick="window.location.reload()">Try Reconnecting</button>

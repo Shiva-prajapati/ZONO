@@ -4,6 +4,7 @@ import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Home, Search, MessageCircle, Heart, User } from 'lucide-react';
+import { Logo } from '@/components/ui/Logo';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { Header } from '@/components/layout/Header';
 import { useAuth } from '@/lib/auth-context';
@@ -104,8 +105,9 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   if (isLoading || !currentUser) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-zono-midnight text-zono-softWhite">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 rounded-full border-2 border-zono-neonPink border-t-transparent animate-spin" />
+        <div className="flex flex-col items-center gap-4">
+          <Logo size="lg" showText={true} href="" />
+          <div className="w-8 h-8 rounded-full border-2 border-[#21C063] border-t-transparent animate-spin" />
           <div className="text-xs font-medium text-zono-muted tracking-wider">Loading your space...</div>
         </div>
       </div>
