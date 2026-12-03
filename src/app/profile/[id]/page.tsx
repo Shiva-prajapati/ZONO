@@ -59,7 +59,7 @@ export default function ProfilePreviewPage() {
       <div className="max-w-xl mx-auto space-y-6">
         <button
           onClick={() => router.back()}
-          className="inline-flex items-center gap-2 text-xs text-zono-muted hover:text-white transition-colors"
+          className="inline-flex items-center gap-2 text-xs text-zono-muted hover:text-zono-ink transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back</span>
@@ -78,17 +78,14 @@ export default function ProfilePreviewPage() {
             </p>
             <button
               onClick={() => router.push('/search')}
-              className="neon-btn-primary px-5 py-2 rounded-xl text-xs font-semibold text-white"
+              className="neon-btn-primary px-5 py-2 rounded-xl text-xs font-semibold"
             >
               Back to Search
             </button>
           </div>
         ) : (
-          <div className="rounded-3xl p-6 sm:p-8 bg-zono-surface/80 border border-zono-border/80 backdrop-blur-xl shadow-2xl relative overflow-hidden space-y-6">
-            {/* Top decorative gradient glow */}
-            <div className="absolute top-0 left-0 right-0 h-32 bg-gradient-to-b from-zono-royalViolet/30 via-zono-deepPurple/20 to-transparent pointer-events-none" />
-
-            <div className="relative flex flex-col items-center text-center space-y-4 pt-4">
+          <div className="rounded-3xl p-6 sm:p-8 bg-zono-surface border border-zono-border shadow-xl relative overflow-hidden space-y-6">
+            <div className="relative flex flex-col items-center text-center space-y-4 pt-2">
               {/* Profile Avatar */}
               <ProfileAvatar
                 avatarUrl={profile.avatar_url}
@@ -96,7 +93,7 @@ export default function ProfilePreviewPage() {
                 size="2xl"
                 isOnline={isUserOnline(profile.id, profile.show_online_status, profile.is_online)}
                 showOnlineBadge={true}
-                className="shadow-2xl shadow-zono-neonPink/25"
+                className="shadow-md"
               />
 
               {/* Names & Tag */}
@@ -135,7 +132,7 @@ export default function ProfilePreviewPage() {
                 <button
                   onClick={handleStartChat}
                   disabled={isBlocked}
-                  className="neon-btn-primary flex-1 py-3 px-6 rounded-2xl font-bold text-sm text-white flex items-center justify-center gap-2 shadow-lg disabled:opacity-50"
+                  className="neon-btn-primary flex-1 py-3 px-6 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 shadow-sm disabled:opacity-50"
                 >
                   <MessageCircle className="w-4 h-4" />
                   <span>Send Message</span>
@@ -145,8 +142,8 @@ export default function ProfilePreviewPage() {
                   onClick={handleBlock}
                   className={`px-4 py-3 rounded-2xl text-xs font-semibold border transition-colors flex items-center justify-center gap-1.5 ${
                     isBlocked
-                      ? 'bg-red-500/20 text-red-300 border-red-500/40'
-                      : 'bg-zono-card text-zono-muted hover:text-white border-zono-border hover:border-red-500/40'
+                      ? 'bg-red-500/20 text-red-500 border-red-500/40'
+                      : 'bg-zono-card text-zono-muted hover:text-zono-ink border-zono-border hover:border-red-500/40'
                   }`}
                 >
                   <Ban className="w-4 h-4 text-red-400" />
@@ -176,8 +173,8 @@ export default function ProfilePreviewPage() {
       {reportModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
           <div className="w-full max-w-sm rounded-3xl p-6 bg-zono-surface border border-zono-border shadow-2xl space-y-4">
-            <h3 className="text-base font-bold text-white flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-400" />
+            <h3 className="text-base font-bold text-zono-ink flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-500" />
               <span>Report User</span>
             </h3>
             <p className="text-xs text-zono-muted">
@@ -187,7 +184,7 @@ export default function ProfilePreviewPage() {
             <select
               value={reportReason}
               onChange={(e) => setReportReason(e.target.value)}
-              className="w-full p-2.5 rounded-xl bg-zono-card border border-zono-border text-xs text-white focus:outline-none focus:border-zono-neonPink"
+              className="w-full p-2.5 rounded-xl bg-zono-card border border-zono-border text-xs text-zono-ink focus:outline-none focus:border-zono-neonPink"
             >
               <option value="Harassment or Spam">Harassment or Spam</option>
               <option value="Impersonation">Impersonation</option>
@@ -198,7 +195,7 @@ export default function ProfilePreviewPage() {
             <div className="flex gap-2 pt-2">
               <button
                 onClick={() => setReportModalOpen(false)}
-                className="flex-1 py-2 rounded-xl bg-zono-card text-xs text-zono-muted hover:text-white"
+                className="flex-1 py-2 rounded-xl bg-zono-card text-xs text-zono-muted hover:text-zono-ink"
               >
                 Cancel
               </button>

@@ -99,12 +99,12 @@ export const WALLPAPER_PRESETS: WallpaperPreset[] = [
     name: 'Classic Minimal Chat',
     subtitle: 'Signature crisp ZONO theme canvas',
     tone: 'adaptive',
-    previewSwatch: 'linear-gradient(135deg, #FFF5F9 0%, #F5EBFF 100%)',
+    previewSwatch: 'linear-gradient(135deg, #EFF4EF 0%, #DCF3E3 100%)',
     getStyle: (isDark) => ({
-      backgroundColor: isDark ? '#110C22' : '#FFF7FA',
+      backgroundColor: isDark ? '#062B22' : '#EFF4EF',
       backgroundImage: isDark
-        ? 'radial-gradient(circle at 18% 15%, rgba(240, 44, 155, 0.14) 0%, transparent 45%), radial-gradient(circle at 82% 85%, rgba(139, 43, 226, 0.14) 0%, transparent 45%)'
-        : 'radial-gradient(circle at 18% 15%, rgba(244, 63, 142, 0.08) 0%, transparent 45%), radial-gradient(circle at 82% 85%, rgba(139, 92, 246, 0.08) 0%, transparent 45%)',
+        ? 'radial-gradient(circle at 18% 15%, rgba(0, 213, 99, 0.10) 0%, transparent 45%), radial-gradient(circle at 82% 85%, rgba(7, 61, 46, 0.25) 0%, transparent 45%)'
+        : 'radial-gradient(circle at 18% 15%, rgba(0, 213, 99, 0.08) 0%, transparent 45%), radial-gradient(circle at 82% 85%, rgba(7, 61, 46, 0.06) 0%, transparent 45%)',
     }),
   },
   {

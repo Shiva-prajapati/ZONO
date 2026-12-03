@@ -36,10 +36,10 @@ export default function SettingsPage() {
     },
     {
       title: 'Chat Wallpapers',
-      description: 'Preview 12 romantic backdrops or upload your own custom wallpaper',
+      description: 'Preview 12 backdrops or upload your own custom wallpaper',
       href: '/chat/wallpapers',
       icon: Palette,
-      color: 'text-pink-500 bg-pink-500/10',
+      color: 'text-[#073D2E] dark:text-[#00D563] bg-[#DCF3E3] dark:bg-[#0B4D3B]',
     },
     {
       title: 'Notifications & Sounds',
@@ -87,7 +87,7 @@ export default function SettingsPage() {
             <Heart className="w-5 h-5 text-zono-neonPink fill-current" />
           </h1>
           <p className="text-xs text-zono-muted">
-            Personalize your romantic theme, notifications, privacy, and app installation.
+            Personalize your light or dark green theme, notifications, privacy, and app installation.
           </p>
         </div>
 
@@ -139,7 +139,7 @@ export default function SettingsPage() {
               <button
                 type="button"
                 onClick={applyUpdateNow}
-                className="neon-btn-primary px-4 py-2.5 rounded-2xl text-xs font-bold text-white flex items-center gap-1.5"
+                className="neon-btn-primary px-4 py-2.5 rounded-2xl text-xs font-bold flex items-center gap-1.5"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>Update Now</span>

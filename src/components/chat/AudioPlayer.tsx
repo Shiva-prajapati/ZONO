@@ -74,8 +74,8 @@ export function AudioPlayer({ src, durationSeconds = 0, isMine = false }: AudioP
         onClick={togglePlay}
         className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95 ${
           isMine
-            ? 'bg-white/25 hover:bg-white/35 text-white'
-            : 'bg-zono-neonPink/15 hover:bg-zono-neonPink/25 text-zono-neonPink'
+            ? 'bg-[#073D2E]/15 hover:bg-[#073D2E]/25 text-[#073D2E] dark:bg-white/20 dark:hover:bg-white/30 dark:text-white'
+            : 'bg-[#DCF3E3] dark:bg-[#0B4D3B] hover:opacity-90 text-[#073D2E] dark:text-[#00D563]'
         }`}
         aria-label={playing ? 'Pause voice message' : 'Play voice message'}
       >
@@ -85,7 +85,7 @@ export function AudioPlayer({ src, durationSeconds = 0, isMine = false }: AudioP
       <div className="flex-1 space-y-1 min-w-0">
         <div
           className={`h-1.5 rounded-full overflow-hidden cursor-pointer ${
-            isMine ? 'bg-white/25' : 'bg-zono-border'
+            isMine ? 'bg-[#073D2E]/20 dark:bg-white/25' : 'bg-zono-border'
           }`}
           onClick={(e) => {
             const audio = audioRef.current;
@@ -97,7 +97,7 @@ export function AudioPlayer({ src, durationSeconds = 0, isMine = false }: AudioP
         >
           <div
             className={`h-full rounded-full transition-all ${
-              isMine ? 'bg-white' : 'bg-zono-neonPink'
+              isMine ? 'bg-[#073D2E] dark:bg-[#00D563]' : 'bg-[#00D563]'
             }`}
             style={{ width: `${progress}%` }}
           />

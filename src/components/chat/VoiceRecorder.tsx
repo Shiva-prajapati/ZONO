@@ -123,7 +123,7 @@ export function VoiceRecorder({
         <button
           type="button"
           onClick={finishAndSend}
-          className="p-2 rounded-full neon-btn-primary text-white"
+          className="p-2 rounded-full neon-btn-primary"
           title="Send voice message"
         >
           <Send className="w-3.5 h-3.5" />

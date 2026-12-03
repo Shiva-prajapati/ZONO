@@ -212,7 +212,7 @@ export default function CoupleSpacePage() {
     <DashboardLayout>
       <div className="max-w-5xl mx-auto space-y-6">
         {toast && (
-          <div className="fixed top-20 right-4 z-50 px-4 py-2.5 rounded-2xl neon-btn-primary text-xs font-bold text-white shadow-xl flex items-center gap-2">
+          <div className="fixed top-20 right-4 z-50 px-4 py-2.5 rounded-2xl neon-btn-primary text-xs font-bold shadow-xl flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4" />
             <span>{toast}</span>
           </div>
@@ -231,9 +231,9 @@ export default function CoupleSpacePage() {
             </p>
           </div>
         ) : !couple ? (
-          <div className="rounded-3xl p-8 sm:p-12 bg-zono-surface border border-zono-border text-center space-y-4 shadow-xl">
-            <div className="w-16 h-16 rounded-full neon-btn-primary mx-auto flex items-center justify-center heart-glow">
-              <Heart className="w-8 h-8 text-white fill-current" />
+          <div className="rounded-3xl p-8 sm:p-12 bg-zono-surface border border-zono-border text-center space-y-4 shadow-sm">
+            <div className="w-16 h-16 rounded-full neon-btn-primary mx-auto flex items-center justify-center">
+              <Heart className="w-8 h-8 text-[#062B22] fill-current" />
             </div>
             <h1 className="text-xl font-bold text-zono-ink">Start Your Private Couple World</h1>
             <p className="text-xs sm:text-sm text-zono-muted max-w-md mx-auto">
@@ -241,7 +241,7 @@ export default function CoupleSpacePage() {
             </p>
             <Link
               href="/search"
-              className="inline-flex items-center gap-2 neon-btn-primary px-6 py-3 rounded-full text-xs font-bold text-white shadow"
+              className="inline-flex items-center gap-2 neon-btn-primary px-6 py-3 rounded-full text-xs font-bold shadow-sm"
             >
               <span>Find Your Partner</span>
             </Link>
@@ -249,27 +249,27 @@ export default function CoupleSpacePage() {
         ) : (
           <>
             {/* Couple Hero Card */}
-            <div className="rounded-3xl p-6 sm:p-8 bg-gradient-to-br from-zono-surface via-zono-card to-zono-deepPurple border border-zono-border shadow-xl relative overflow-hidden">
+            <div className="rounded-3xl p-6 sm:p-8 bg-[#073D2E] text-white border border-[#062B22] shadow-sm relative overflow-hidden">
               <div className="flex flex-col md:flex-row items-center justify-between gap-6">
                 <div className="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
                   <div className="flex items-center -space-x-3">
                     <ProfileAvatar avatarUrl={currentUser?.avatar_url} name={currentUser?.display_name} size="xl" />
-                    <div className="w-9 h-9 rounded-full neon-btn-primary flex items-center justify-center z-10 ring-4 ring-zono-surface heart-glow">
-                      <Heart className="w-4 h-4 text-white fill-current" />
+                    <div className="w-9 h-9 rounded-full neon-btn-primary flex items-center justify-center z-10 ring-4 ring-[#073D2E]">
+                      <Heart className="w-4 h-4 text-[#062B22] fill-current" />
                     </div>
                     <ProfileAvatar avatarUrl={couple.partner?.avatar_url} name={partnerNickname || couple.partner?.display_name} size="xl" />
                   </div>
 
                   <div className="space-y-1">
-                    <h1 className="text-2xl font-extrabold text-zono-ink">{couple.couple_title}</h1>
-                    <p className="text-xs font-semibold text-zono-neonPink">
+                    <h1 className="text-2xl font-extrabold text-white">{couple.couple_title}</h1>
+                    <p className="text-xs font-semibold text-[#DCF3E3]">
                       {currentUser?.display_name} &amp; {partnerNickname || couple.partner?.display_name}
                       {partnerNickname && couple.partner?.display_name ? (
-                        <span className="text-zono-muted font-normal"> ({couple.partner.display_name})</span>
+                        <span className="text-white/75 font-normal"> ({couple.partner.display_name})</span>
                       ) : null}
                     </p>
                     {couple.welcome_note && (
-                      <p className="text-xs italic text-zono-muted pt-1">&ldquo;{couple.welcome_note}&rdquo;</p>
+                      <p className="text-xs italic text-white/80 pt-1">&ldquo;{couple.welcome_note}&rdquo;</p>
                     )}
                   </div>
                 </div>
@@ -277,17 +277,17 @@ export default function CoupleSpacePage() {
                 {/* Days Counter & Actions */}
                 <div className="flex flex-wrap items-center justify-center gap-3">
                   {daysTogether && (
-                    <div className="px-4 py-2.5 rounded-2xl bg-zono-midnight/80 border border-zono-neonPink/30 text-center">
-                      <div className="text-2xl font-black gradient-text-pink">{daysTogether}</div>
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-zono-muted">
+                    <div className="px-4 py-2.5 rounded-2xl bg-white/10 border border-white/15 text-center">
+                      <div className="text-2xl font-black text-[#00D563]">{daysTogether}</div>
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-white/80">
                         Days Together
                       </div>
                     </div>
                   )}
                   {nextAnniversaryDays !== null && (
-                    <div className="px-4 py-2.5 rounded-2xl bg-zono-midnight/80 border border-zono-border text-center">
-                      <div className="text-2xl font-black text-zono-ink">{nextAnniversaryDays}</div>
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-zono-muted">
+                    <div className="px-4 py-2.5 rounded-2xl bg-white/10 border border-white/15 text-center">
+                      <div className="text-2xl font-black text-white">{nextAnniversaryDays}</div>
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-white/80">
                         Days to Anniversary
                       </div>
                     </div>
@@ -297,15 +297,15 @@ export default function CoupleSpacePage() {
                     <button
                       type="button"
                       onClick={startEditDetails}
-                      className="px-4 py-2 rounded-xl bg-zono-card hover:bg-zono-cardHover border border-zono-border text-xs font-semibold text-zono-ink flex items-center gap-1.5"
+                      className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-semibold text-white flex items-center gap-1.5"
                     >
-                      <Edit3 className="w-3.5 h-3.5 text-zono-neonPink" />
+                      <Edit3 className="w-3.5 h-3.5 text-[#00D563]" />
                       <span>Customize</span>
                     </button>
                     {couple.conversation_id && (
                       <Link
                         href={`/chat/${couple.conversation_id}`}
-                        className="px-4 py-2 rounded-xl neon-btn-primary text-xs font-bold text-white flex items-center gap-1.5"
+                        className="px-4 py-2 rounded-xl neon-btn-primary text-xs font-bold flex items-center gap-1.5"
                       >
                         <MessageCircle className="w-3.5 h-3.5" />
                         <span>Open Chat</span>
@@ -367,7 +367,7 @@ export default function CoupleSpacePage() {
                     <button
                       type="submit"
                       disabled={saving}
-                      className="neon-btn-primary px-5 py-2 rounded-xl text-xs font-bold text-white"
+                      className="neon-btn-primary px-5 py-2 rounded-xl text-xs font-bold"
                     >
                       {saving ? 'Saving...' : 'Save Couple Details'}
                     </button>
@@ -419,7 +419,7 @@ export default function CoupleSpacePage() {
                   <button
                     type="submit"
                     disabled={saving || !noteText.trim()}
-                    className="w-full neon-btn-primary py-2 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1.5"
+                    className="w-full neon-btn-primary py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Pin Love Note</span>
@@ -521,7 +521,7 @@ export default function CoupleSpacePage() {
                   <button
                     type="submit"
                     disabled={saving || !dateTitle.trim() || !dateValue}
-                    className="w-full neon-btn-primary py-2 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1.5"
+                    className="w-full neon-btn-primary py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
                   >
                     <Calendar className="w-3.5 h-3.5" />
                     <span>Add Reminder</span>
@@ -599,7 +599,7 @@ export default function CoupleSpacePage() {
                     type="button"
                     onClick={() => momentFileRef.current?.click()}
                     disabled={uploadingMoment}
-                    className="neon-btn-primary px-4 py-2 rounded-xl text-xs font-bold text-white flex items-center gap-1.5 shrink-0"
+                    className="neon-btn-primary px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0"
                   >
                     {uploadingMoment ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
                     <span>Add Memory</span>

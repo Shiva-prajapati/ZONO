@@ -7,64 +7,58 @@ interface LogoProps {
   size?: 'sm' | 'md' | 'lg' | 'xl';
   showText?: boolean;
   className?: string;
+  textClassName?: string;
   href?: string;
 }
 
-export function Logo({ size = 'md', showText = true, className = '', href = '/' }: LogoProps) {
+export function Logo({
+  size = 'md',
+  showText = true,
+  className = '',
+  textClassName = '',
+  href = '/',
+}: LogoProps) {
   const iconSizes = {
     sm: 'w-7 h-7',
-    md: 'w-9 h-9',
-    lg: 'w-12 h-12',
-    xl: 'w-16 h-16',
+    md: 'w-8 h-8',
+    lg: 'w-11 h-11',
+    xl: 'w-14 h-14',
   };
 
   const textSizes = {
-    sm: 'text-xl tracking-wider',
-    md: 'text-2xl tracking-widest',
-    lg: 'text-3xl tracking-widest',
-    xl: 'text-5xl tracking-widest',
+    sm: 'text-xl tracking-wide',
+    md: 'text-2xl tracking-wide',
+    lg: 'text-3xl tracking-wide',
+    xl: 'text-4xl tracking-wide',
   };
 
   const content = (
-    <div className={`flex items-center gap-2.5 select-none ${className}`}>
-      {/* Stylized Neon Gradient Z Logo */}
-      <div className={`relative flex items-center justify-center ${iconSizes[size]}`}>
-        <svg
-          viewBox="0 0 48 48"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-          className="w-full h-full drop-shadow-[0_0_12px_rgba(240,44,155,0.65)]"
-        >
+    <div className={`flex items-center gap-2 select-none ${className}`}>
+      {/* Original ZONO Purple Brand Mark */}
+      <div className={`relative flex items-center justify-center shrink-0 ${iconSizes[size]}`}>
+        <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full">
           <defs>
-            <linearGradient id="zonoGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#8B2BE2" />
-              <stop offset="60%" stopColor="#C929BD" />
-              <stop offset="100%" stopColor="#F02C9B" />
+            <linearGradient id="zonoBrandPurple" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#9E22C0" />
+              <stop offset="100%" stopColor="#B52BD4" />
             </linearGradient>
-            <filter id="glowFilter" x="-20%" y="-20%" width="140%" height="140%">
-              <feGaussianBlur stdDeviation="3" result="blur" />
-              <feComposite in="SourceGraphic" in2="blur" operator="over" />
-            </filter>
           </defs>
-
-          {/* Top segment */}
           <path
             d="M8 12C8 9.79086 9.79086 8 12 8H38C39.6569 8 41 9.34315 41 11C41 11.8906 40.6033 12.7356 39.9192 13.3056L17.5 32H38C39.6569 32 41 33.3431 41 35C41 36.6569 39.6569 38 38 38H10C8.34315 38 7 36.6569 7 35C7 34.1094 7.39667 33.2644 8.08082 32.6944L30.5 14H12C9.79086 14 8 12.2091 8 10Z"
-            fill="url(#zonoGradient)"
+            fill="url(#zonoBrandPurple)"
           />
-          {/* Subtle interior neon slash line */}
           <path
             d="M13 11H37L11 35H35"
             stroke="#FFFFFF"
-            strokeWidth="1.5"
+            strokeWidth="1.25"
             strokeLinecap="round"
-            strokeOpacity="0.45"
+            strokeOpacity="0.28"
           />
         </svg>
       </div>
 
       {showText && (
-        <span className={`font-black text-zono-ink ${textSizes[size]}`}>
+        <span className={`font-black text-zono-ink ${textSizes[size]} ${textClassName}`}>
           ZONO
         </span>
       )}

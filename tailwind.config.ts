@@ -24,6 +24,13 @@ const config: Config = {
           borderGlow: "var(--zono-border-glow)",
           muted: "rgb(var(--zono-muted) / <alpha-value>)",
           chatCanvas: "rgb(var(--zono-chatCanvas) / <alpha-value>)",
+          green: "#00D563",
+          forest: "#073D2E",
+          darkGreen: "#062B22",
+          offWhite: "#F7F7F2",
+          mint: "#DCF3E3",
+          readBlue: "#34B7F1",
+          logoPurple: "#B52BD4",
         },
       },
       backgroundImage: {

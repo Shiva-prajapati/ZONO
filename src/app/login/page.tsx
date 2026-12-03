@@ -68,11 +68,6 @@ export default function LoginPage() {
         {resolvedTheme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
       </button>
 
-      <div className="fixed inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
-        <div className="absolute top-1/4 -left-20 w-72 sm:w-80 h-72 sm:h-80 bg-zono-royalViolet/20 rounded-full blur-3xl" />
-        <div className="absolute bottom-1/4 -right-20 w-72 sm:w-80 h-72 sm:h-80 bg-zono-neonPink/20 rounded-full blur-3xl" />
-      </div>
-
       <div className="mb-5 text-center z-10 max-w-full px-2">
         <Logo size="lg" href="/" />
         <p className="mt-2 text-xs text-zono-muted tracking-widest uppercase">
@@ -84,7 +79,7 @@ export default function LoginPage() {
         <div className="flex rounded-2xl bg-zono-midnight p-1 mb-6 border border-zono-border/70">
           <button
             type="button"
-            className="flex-1 py-2 text-sm font-semibold rounded-xl neon-btn-primary text-white shadow-sm"
+            className="flex-1 py-2 text-sm font-bold rounded-xl neon-btn-primary shadow-sm"
           >
             Login
           </button>
@@ -174,7 +169,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full neon-btn-primary py-3.5 rounded-2xl font-bold text-sm text-white flex items-center justify-center gap-2 shadow-lg disabled:opacity-50 mt-2"
+            className="w-full neon-btn-primary py-3.5 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 mt-2"
           >
             <span>{loading ? 'Logging in...' : 'Sign In'}</span>
             <ArrowRight className="w-4 h-4" />
@@ -182,15 +177,14 @@ export default function LoginPage() {
         </form>
 
         <div className="mt-6 text-center text-xs text-zono-muted flex items-center justify-center gap-1">
-          <Shield className="w-3.5 h-3.5 text-zono-neonPink" />
+          <Shield className="w-3.5 h-3.5 text-[#00D563]" />
           <span>Your privacy is our priority</span>
-          <Heart className="w-3.5 h-3.5 text-zono-neonPink" />
         </div>
       </div>
 
       {/* Subtle Install App Option Before Login */}
       <div className="mt-5 z-10 text-center space-y-1.5">
-        <InstallAppButton variant="soft" label="Install App • Take Love With You" />
+        <InstallAppButton variant="soft" label="Download ZONO App" />
         <p className="text-[11px] text-zono-muted">Your private space, just one tap away.</p>
       </div>
     </div>

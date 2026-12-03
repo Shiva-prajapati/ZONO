@@ -48,45 +48,26 @@ export default function DashboardPage() {
         {/* Compact Dismissible PWA Install Banner */}
         <InstallBanner />
 
-        {/* Welcome Back Romantic Banner */}
-        <div className="relative rounded-3xl p-6 sm:p-8 bg-gradient-to-r from-zono-deepPurple via-zono-surface to-zono-card border border-zono-border backdrop-blur-xl overflow-hidden shadow-lg">
+        {/* Welcome Back Banner */}
+        <div className="relative rounded-3xl p-6 sm:p-8 bg-[#073D2E] text-white border border-[#062B22] overflow-hidden shadow-sm">
           <div className="relative z-10 max-w-xl space-y-2">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-zono-ink flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-white flex flex-wrap items-center gap-2">
               <span>Welcome Back, {currentUser?.display_name || 'Friend'}!</span>
-              <Heart className="w-6 h-6 text-zono-neonPink fill-current animate-pulse" />
             </h1>
-            <p className="text-sm sm:text-base text-zono-neonPink font-semibold">
-              {couple?.welcome_note || 'Your Space. Your People. Your Moments.'}
+            <p className="text-sm sm:text-base text-[#DCF3E3] font-medium">
+              {couple?.welcome_note || 'Simple, private messaging for two.'}
             </p>
             {daysTogether && partnerName && (
               <Link
                 href="/couple"
-                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-zono-card/90 border border-zono-neonPink/30 text-xs font-bold text-zono-ink shadow-sm hover:border-zono-neonPink transition-colors"
+                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/20 text-xs font-bold text-white hover:bg-white/15 transition-colors"
               >
-                <Sparkles className="w-3.5 h-3.5 text-zono-neonPink" />
+                <Heart className="w-3.5 h-3.5 text-[#00D563] fill-current" />
                 <span>
-                  {daysTogether} {daysTogether === 1 ? 'Day' : 'Days'} with {partnerName} ❤️
+                  {daysTogether} {daysTogether === 1 ? 'Day' : 'Days'} with {partnerName}
                 </span>
               </Link>
             )}
-          </div>
-
-          <div className="hidden sm:block absolute top-1/2 -translate-y-1/2 right-6 sm:right-12 pointer-events-none opacity-85">
-            <svg viewBox="0 0 120 120" className="w-28 h-28 sm:w-32 sm:h-32 heart-glow" fill="none">
-              <path
-                d="M60 100C60 100 15 70 15 37.5C15 20 28 10 45 15C54 18 60 27 60 27C60 27 66 18 75 15C92 10 105 20 105 37.5C105 70 60 100 60 100Z"
-                stroke="url(#bannerHeartGrad)"
-                strokeWidth="4"
-                strokeLinecap="round"
-              />
-              <defs>
-                <linearGradient id="bannerHeartGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#8B2BE2" />
-                  <stop offset="50%" stopColor="#F02C9B" />
-                  <stop offset="100%" stopColor="#FF66C4" />
-                </linearGradient>
-              </defs>
-            </svg>
           </div>
         </div>
 
@@ -153,7 +134,7 @@ export default function DashboardPage() {
                         <div className="flex flex-col items-end gap-1 shrink-0 ml-2">
                           <span className="text-[11px] text-zono-muted">{time}</span>
                           {conv.unread_count && conv.unread_count > 0 ? (
-                            <span className="w-5 h-5 flex items-center justify-center text-[10px] font-bold text-white bg-zono-neonPink rounded-full shadow">
+                            <span className="w-5 h-5 flex items-center justify-center text-[10px] font-bold text-[#062B22] bg-[#00D563] rounded-full shadow-sm">
                               {conv.unread_count}
                             </span>
                           ) : null}
@@ -174,9 +155,9 @@ export default function DashboardPage() {
             </div>
 
             {/* Find Someone Special */}
-            <div className="rounded-3xl p-6 bg-gradient-to-br from-zono-card to-zono-deepPurple border border-zono-border backdrop-blur-xl shadow-lg flex flex-col items-center text-center">
-              <div className="w-12 h-12 rounded-2xl bg-zono-neonPink/15 border border-zono-neonPink/30 flex items-center justify-center text-zono-neonPink mb-3">
-                <Heart className="w-6 h-6 fill-zono-neonPink/20" />
+            <div className="rounded-3xl p-6 bg-zono-surface border border-zono-border shadow-sm flex flex-col items-center text-center">
+              <div className="w-12 h-12 rounded-2xl bg-[#DCF3E3] dark:bg-[#0B4D3B] flex items-center justify-center text-[#073D2E] dark:text-[#00D563] mb-3">
+                <Heart className="w-6 h-6" />
               </div>
               <h3 className="text-base font-bold text-zono-ink mb-1">Find Someone Special</h3>
               <p className="text-xs text-zono-muted mb-4 max-w-xs">
@@ -184,7 +165,7 @@ export default function DashboardPage() {
               </p>
               <Link
                 href="/search"
-                className="neon-btn-primary px-6 py-2.5 rounded-full text-xs font-bold text-white flex items-center gap-1.5 shadow-md"
+                className="neon-btn-primary px-6 py-2.5 rounded-full text-xs font-bold flex items-center gap-1.5 shadow-sm"
               >
                 <span>Search People</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -195,26 +176,26 @@ export default function DashboardPage() {
           {/* Right Column (7 cols): Couple Space Widget & My Profile */}
           <div className="lg:col-span-7 space-y-6">
             {/* Couple Space Card */}
-            <div className="rounded-3xl p-6 bg-gradient-to-br from-zono-surface via-zono-card to-zono-surfaceLight border border-zono-border shadow-lg space-y-4">
+            <div className="rounded-3xl p-6 bg-zono-surface border border-zono-border shadow-sm space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-bold text-zono-ink flex items-center gap-2">
-                  <Heart className="w-4 h-4 text-zono-neonPink fill-current" />
+                  <Heart className="w-4 h-4 text-[#00D563] fill-current" />
                   <span>{couple?.couple_title || 'Our Couple Space'}</span>
                 </h2>
                 <Link
                   href="/couple"
-                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold neon-btn-primary text-white shadow"
+                  className="px-3.5 py-1.5 rounded-full text-xs font-bold neon-btn-primary shadow-sm"
                 >
                   Open Space
                 </Link>
               </div>
 
               {couple?.partner ? (
-                <div className="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-2xl bg-zono-midnight/70 border border-zono-border">
+                <div className="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-2xl bg-zono-midnight border border-zono-border">
                   <div className="flex items-center -space-x-3">
                     <ProfileAvatar avatarUrl={currentUser?.avatar_url} name={currentUser?.display_name} size="lg" />
                     <div className="w-7 h-7 rounded-full neon-btn-primary flex items-center justify-center z-10 ring-2 ring-zono-surface">
-                      <Heart className="w-3.5 h-3.5 text-white fill-current" />
+                      <Heart className="w-3.5 h-3.5 text-[#062B22] fill-current" />
                     </div>
                     <ProfileAvatar avatarUrl={couple.partner.avatar_url} name={partnerName || couple.partner.display_name} size="lg" />
                   </div>
@@ -248,7 +229,7 @@ export default function DashboardPage() {
                 </h2>
                 <Link
                   href="/profile/edit"
-                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-zono-royalViolet text-white hover:opacity-90 transition-opacity"
+                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#073D2E] text-white hover:opacity-90 transition-opacity"
                 >
                   Edit Profile
                 </Link>

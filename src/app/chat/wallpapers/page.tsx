@@ -132,9 +132,9 @@ function WallpaperGalleryContent() {
           type="button"
           onClick={handleRestoreDefault}
           disabled={restoringDefault || normalizedActive === 'romantic-default'}
-          className="px-2.5 sm:px-3 py-1.5 rounded-full bg-zono-card border border-zono-border text-[11px] font-semibold text-zono-ink hover:border-zono-neonPink disabled:opacity-40 flex items-center gap-1.5 shrink-0"
+          className="px-2.5 sm:px-3 py-1.5 rounded-full bg-zono-card border border-zono-border text-[11px] font-semibold text-zono-ink hover:border-[#00D563] disabled:opacity-40 flex items-center gap-1.5 shrink-0"
         >
-          <RotateCcw className="w-3.5 h-3.5 text-zono-neonPink" />
+          <RotateCcw className="w-3.5 h-3.5 text-[#073D2E] dark:text-[#00D563]" />
           <span className="hidden min-[380px]:inline">Restore Default</span>
           <span className="min-[380px]:hidden">Reset</span>
         </button>
@@ -150,14 +150,14 @@ function WallpaperGalleryContent() {
         {/* Custom Upload Banner */}
         <section className="p-4 rounded-3xl bg-zono-surface border border-zono-border shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-zono-neonPink/12 border border-zono-neonPink/25 flex items-center justify-center text-zono-neonPink shrink-0">
+            <div className="w-11 h-11 rounded-2xl bg-[#DCF3E3] dark:bg-[#073D2E]/50 border border-[#00D563]/30 flex items-center justify-center text-[#073D2E] dark:text-[#00D563] shrink-0">
               <ImagePlus className="w-5 h-5" />
             </div>
             <div className="min-w-0">
               <div className="text-xs sm:text-sm font-bold text-zono-ink flex items-center gap-1.5">
                 <span>Upload Custom Photo</span>
                 {hasActiveCustom && (
-                  <span className="px-2 py-0.5 rounded-full bg-zono-neonPink text-white text-[10px] font-bold">
+                  <span className="px-2 py-0.5 rounded-full bg-[#00D563] text-[#062B22] text-[10px] font-bold">
                     Active
                   </span>
                 )}
@@ -193,7 +193,7 @@ function WallpaperGalleryContent() {
             <h2 className="text-xs font-bold uppercase tracking-wider text-zono-muted px-1">
               Current Custom Wallpaper
             </h2>
-            <div className="max-w-[200px] rounded-2xl overflow-hidden border-2 border-zono-neonPink shadow-lg">
+            <div className="max-w-[200px] rounded-2xl overflow-hidden border-2 border-[#00D563] shadow-lg">
               <div
                 className="aspect-[3/4] p-2.5 flex flex-col justify-between relative"
                 style={
@@ -204,12 +204,12 @@ function WallpaperGalleryContent() {
                   }).style
                 }
               >
-                <span className="self-end px-2 py-0.5 rounded-full bg-zono-neonPink text-white text-[10px] font-bold flex items-center gap-1 shadow">
+                <span className="self-end px-2 py-0.5 rounded-full bg-[#00D563] text-[#062B22] text-[10px] font-bold flex items-center gap-1 shadow">
                   <Check className="w-3 h-3" />
                   <span>Active</span>
                 </span>
                 <div className="space-y-1.5">
-                  <div className="w-3/4 px-2 py-1 rounded-xl bg-white/90 text-[#1F1635] text-[10px] shadow">
+                  <div className="w-3/4 px-2 py-1 rounded-xl bubble-received text-[10px] shadow">
                     My favorite photo ❤️
                   </div>
                   <div className="w-2/3 ml-auto px-2 py-1 rounded-xl bubble-sent text-[10px] shadow">
@@ -225,8 +225,8 @@ function WallpaperGalleryContent() {
         <section className="space-y-3">
           <div className="flex items-center justify-between px-1">
             <h2 className="text-xs font-bold uppercase tracking-wider text-zono-muted flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-zono-neonPink" />
-              <span>Curated Romantic Collection ({WALLPAPER_PRESETS.length})</span>
+              <Sparkles className="w-3.5 h-3.5 text-[#073D2E] dark:text-[#00D563]" />
+              <span>Curated Collection ({WALLPAPER_PRESETS.length})</span>
             </h2>
             <span className="text-[11px] text-zono-muted">Tap to preview</span>
           </div>
@@ -244,8 +244,8 @@ function WallpaperGalleryContent() {
                   onClick={() => openPresetPreview(preset.id)}
                   className={`group text-left rounded-2xl sm:rounded-3xl overflow-hidden border-2 transition-all bg-zono-surface shadow-sm hover:shadow-xl hover:-translate-y-0.5 flex flex-col min-w-0 ${
                     isActive
-                      ? 'border-zono-neonPink ring-2 ring-zono-neonPink/25'
-                      : 'border-zono-border hover:border-zono-neonPink/50'
+                      ? 'border-[#00D563] ring-2 ring-[#00D563]/25'
+                      : 'border-zono-border hover:border-[#00D563]/50'
                   }`}
                 >
                   {/* Visual Preview Thumbnail with Realistic Mini Bubbles */}
@@ -255,7 +255,7 @@ function WallpaperGalleryContent() {
                   >
                     <div className="flex justify-end">
                       {isActive && (
-                        <span className="px-2 py-0.5 rounded-full bg-zono-neonPink text-white text-[10px] font-bold flex items-center gap-1 shadow-md">
+                        <span className="px-2 py-0.5 rounded-full bg-[#00D563] text-[#062B22] text-[10px] font-bold flex items-center gap-1 shadow-md">
                           <Check className="w-3 h-3" />
                           <span>Active</span>
                         </span>
@@ -274,7 +274,7 @@ function WallpaperGalleryContent() {
 
                   {/* Card Footer */}
                   <div className="p-2.5 sm:p-3 bg-zono-surface border-t border-zono-border/60 w-full min-w-0">
-                    <div className="text-xs font-bold text-zono-ink truncate group-hover:text-zono-neonPink transition-colors">
+                    <div className="text-xs font-bold text-zono-ink truncate group-hover:text-[#073D2E] dark:group-hover:text-[#00D563] transition-colors">
                       {preset.name}
                     </div>
                     <div className="text-[10px] text-zono-muted truncate mt-0.5">
@@ -297,7 +297,7 @@ export default function ChatWallpapersPage() {
       <Suspense
         fallback={
           <div className="py-20 flex justify-center items-center">
-            <div className="w-8 h-8 rounded-full border-2 border-zono-neonPink border-t-transparent animate-spin" />
+            <div className="w-8 h-8 rounded-full border-2 border-[#00D563] border-t-transparent animate-spin" />
           </div>
         }
       >

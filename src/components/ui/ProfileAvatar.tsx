@@ -48,7 +48,7 @@ export function ProfileAvatar({
     <div
       className={`relative rounded-full select-none shrink-0 ${sizeClasses[size]} ${
         borderGradient
-          ? 'p-[1.5px] bg-gradient-to-tr from-zono-royalViolet via-zono-neonPink to-zono-royalViolet'
+          ? 'p-[1.5px] bg-gradient-to-tr from-[#073D2E] via-[#00D563] to-[#073D2E]'
           : ''
       } ${className}`}
     >
@@ -63,7 +63,7 @@ export function ProfileAvatar({
             decoding="async"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-zono-royalViolet/40 to-zono-deepPurple/50 text-white font-bold">
+          <div className="w-full h-full flex items-center justify-center bg-[#073D2E] text-white font-bold">
             {initial}
           </div>
         )}
@@ -71,7 +71,7 @@ export function ProfileAvatar({
 
       {showOnlineBadge && isOnline && (
         <span
-          className={`absolute bottom-0 right-0 rounded-full bg-emerald-500 ring-zono-surface ${badgeSizes[size]}`}
+          className={`absolute bottom-0 right-0 rounded-full bg-[#00D563] ring-zono-surface ${badgeSizes[size]}`}
           title="Active now"
         />
       )}

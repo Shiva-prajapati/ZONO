@@ -68,7 +68,7 @@ export function ForwardModal({ isOpen, conversations, onClose, onForward }: Forw
                   </div>
                   <div
                     className={`w-5 h-5 rounded-full flex items-center justify-center border ${
-                      checked ? 'neon-btn-primary border-transparent text-white' : 'border-zono-border'
+                      checked ? 'neon-btn-primary border-transparent' : 'border-zono-border'
                     }`}
                   >
                     {checked && <Check className="w-3 h-3" />}
@@ -83,7 +83,7 @@ export function ForwardModal({ isOpen, conversations, onClose, onForward }: Forw
           type="button"
           disabled={selectedIds.length === 0 || sending}
           onClick={handleConfirm}
-          className="w-full neon-btn-primary py-2.5 rounded-2xl text-xs font-bold text-white disabled:opacity-40"
+          className="w-full neon-btn-primary py-2.5 rounded-2xl text-xs font-bold disabled:opacity-40"
         >
           {sending ? 'Forwarding...' : `Forward to ${selectedIds.length || ''} Chat`}
         </button>

@@ -110,7 +110,7 @@ function SearchContent() {
             <button
               type="button"
               onClick={handleClear}
-              className="p-1 rounded-full bg-zono-card hover:bg-zono-cardHover text-zono-muted hover:text-white transition-colors"
+              className="p-1 rounded-full bg-zono-card hover:bg-zono-cardHover text-zono-muted hover:text-zono-ink transition-colors"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -210,7 +210,7 @@ function SearchContent() {
                   type="button"
                   onClick={() => handleStartChat(user.id)}
                   disabled={chatStartingId === user.id}
-                  className="neon-btn-primary px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold text-white flex items-center gap-1.5 shadow-md disabled:opacity-50"
+                  className="neon-btn-primary px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-50"
                 >
                   {chatStartingId === user.id ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />

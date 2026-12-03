@@ -10,17 +10,17 @@ export function InstallBanner() {
   if (isStandalone || bannerDismissed) return null;
 
   return (
-    <div className="rounded-2xl p-3.5 sm:px-5 bg-gradient-to-r from-zono-surfaceLight via-zono-card to-zono-deepPurple/60 border border-zono-neonPink/30 shadow-md flex items-center justify-between gap-3">
+    <div className="rounded-2xl p-3.5 sm:px-5 bg-zono-surface border border-zono-border shadow-sm flex items-center justify-between gap-3">
       <div className="flex items-center gap-3 min-w-0">
         <div className="w-10 h-10 rounded-2xl neon-btn-primary flex items-center justify-center shrink-0">
-          <Heart className="w-5 h-5 text-white fill-current" />
+          <Heart className="w-5 h-5 text-[#062B22] fill-current" />
         </div>
         <div className="min-w-0">
           <div className="text-xs sm:text-sm font-bold text-zono-ink truncate">
-            Take Love With You ❤️
+            Install ZONO App
           </div>
           <div className="text-[11px] sm:text-xs text-zono-muted truncate">
-            Install our app for a better private chatting experience.
+            Install our app for a faster, private chatting experience.
           </div>
         </div>
       </div>
@@ -29,7 +29,7 @@ export function InstallBanner() {
         <button
           type="button"
           onClick={() => triggerInstall()}
-          className="neon-btn-primary px-3.5 py-2 rounded-xl text-xs font-bold text-white flex items-center gap-1.5"
+          className="neon-btn-primary px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5"
         >
           <Download className="w-3.5 h-3.5" />
           <span>Install Now</span>

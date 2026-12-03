@@ -53,9 +53,6 @@ export default function ResetPasswordPage() {
 
   return (
     <div className="min-h-screen bg-zono-midnight text-zono-softWhite flex flex-col justify-center items-center p-4 relative overflow-hidden">
-      <div className="absolute top-1/4 -right-20 w-80 h-80 bg-zono-royalViolet/25 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-1/4 -left-20 w-80 h-80 bg-zono-neonPink/25 rounded-full blur-3xl pointer-events-none" />
-
       <div className="mb-8 text-center z-10">
         <Logo size="lg" href="/" />
         <p className="mt-2 text-xs text-zono-muted tracking-widest uppercase">
@@ -63,23 +60,23 @@ export default function ResetPasswordPage() {
         </p>
       </div>
 
-      <div className="w-full max-w-md rounded-3xl p-6 sm:p-8 bg-zono-surface/85 border border-zono-border/80 backdrop-blur-xl shadow-2xl glow-card relative z-10">
+      <div className="w-full max-w-md rounded-3xl p-6 sm:p-8 bg-zono-surface border border-zono-border shadow-xl glow-card relative z-10">
         <div className="text-center space-y-1 mb-6">
           <h2 className="text-xl font-bold text-zono-ink">Create New Password</h2>
           <p className="text-xs text-zono-muted">Enter and confirm your new secure password</p>
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs text-center">
+          <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-xs text-center">
             {error}
           </div>
         )}
 
         {success ? (
           <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-center space-y-2">
-            <CheckCircle className="w-8 h-8 text-emerald-400 mx-auto" />
-            <h3 className="text-sm font-bold text-white">Password Updated</h3>
-            <p className="text-xs text-emerald-200">
+            <CheckCircle className="w-8 h-8 text-emerald-500 mx-auto" />
+            <h3 className="text-sm font-bold text-zono-ink">Password Updated</h3>
+            <p className="text-xs text-zono-muted">
               Your password has been reset successfully. Redirecting to login...
             </p>
           </div>
@@ -96,13 +93,13 @@ export default function ResetPasswordPage() {
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full pl-10 pr-9 py-2.5 bg-zono-card text-zono-softWhite text-sm rounded-2xl border border-zono-border/80 focus:outline-none focus:border-zono-neonPink"
+                  className="w-full pl-10 pr-9 py-2.5 bg-zono-card text-zono-softWhite text-sm rounded-2xl border border-zono-border focus:outline-none focus:border-zono-neonPink"
                   required
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 text-zono-muted hover:text-white"
+                  className="absolute right-3 text-zono-muted hover:text-zono-ink"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -120,7 +117,7 @@ export default function ResetPasswordPage() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full pl-10 pr-4 py-2.5 bg-zono-card text-zono-softWhite text-sm rounded-2xl border border-zono-border/80 focus:outline-none focus:border-zono-neonPink"
+                  className="w-full pl-10 pr-4 py-2.5 bg-zono-card text-zono-softWhite text-sm rounded-2xl border border-zono-border focus:outline-none focus:border-zono-neonPink"
                   required
                 />
               </div>
@@ -129,7 +126,7 @@ export default function ResetPasswordPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full neon-btn-primary py-3.5 rounded-2xl font-bold text-sm text-white flex items-center justify-center gap-2 shadow-lg disabled:opacity-50 mt-2"
+              className="w-full neon-btn-primary py-3.5 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 mt-2"
             >
               <span>{loading ? 'Updating Password...' : 'Save New Password'}</span>
               <ArrowRight className="w-4 h-4" />

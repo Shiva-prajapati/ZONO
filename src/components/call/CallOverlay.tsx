@@ -131,13 +131,13 @@ export function CallOverlay() {
         <div
           className={`fixed inset-0 z-[100] w-full max-w-full h-[100dvh] overflow-hidden flex flex-col justify-between select-none ${
             isVideoScreen
-              ? 'bg-[#090712] text-white'
-              : 'bg-gradient-to-b from-zono-midnight via-zono-surface to-zono-deepPurple text-zono-ink'
+              ? 'bg-[#062B22] text-white'
+              : 'bg-[#073D2E] text-white'
           }`}
         >
           {/* Remote Fullscreen Video Layer */}
           {isVideoScreen && (
-            <div className="absolute inset-0 bg-[#090712]">
+            <div className="absolute inset-0 bg-[#062B22]">
               <video
                 ref={remoteVideoRef}
                 data-zono-call-video
@@ -149,20 +149,20 @@ export function CallOverlay() {
                 }`}
               />
               {(!remoteStream || !partnerCameraOn) && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-[#170F2C] via-[#100D1D] to-[#24113D] px-6 text-center">
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-[#073D2E] via-[#062B22] to-[#041D17] px-6 text-center">
                   <div className="relative">
                     {showRingingPulse && (
-                      <span className="absolute -inset-4 rounded-full border-2 border-zono-neonPink/40 animate-ping" />
+                      <span className="absolute -inset-4 rounded-full border-2 border-[#00D563]/40 animate-ping" />
                     )}
                     <ProfileAvatar
                       avatarUrl={activeCall.partnerAvatar}
                       name={activeCall.partnerName}
                       size="2xl"
-                      className="shadow-2xl border-2 border-zono-neonPink/50"
+                      className="shadow-2xl border-2 border-[#00D563]/50"
                     />
                   </div>
                   <div className="mt-5 text-xl font-bold text-white">{activeCall.partnerName}</div>
-                  <div className="mt-1 text-xs text-pink-200/80">
+                  <div className="mt-1 text-xs text-[#DCF3E3]/80">
                     {callStatus === 'connected' ? 'Camera is off' : statusDisplay}
                   </div>
                 </div>
@@ -183,9 +183,7 @@ export function CallOverlay() {
               className={`p-2.5 rounded-full backdrop-blur-md transition-colors ${
                 callStatus === 'incoming'
                   ? 'opacity-0 pointer-events-none'
-                  : isVideoScreen
-                  ? 'bg-white/15 text-white hover:bg-white/25'
-                  : 'bg-zono-card/85 border border-zono-border text-zono-ink hover:bg-zono-cardHover'
+                  : 'bg-white/15 text-white hover:bg-white/25'
               }`}
               title="Minimize call"
             >
@@ -193,13 +191,13 @@ export function CallOverlay() {
             </button>
 
             <div className="text-center min-w-0">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold opacity-80">
-                <Lock className="w-3 h-3 text-zono-neonPink" />
-                <span>ZONO End-to-End Encrypted</span>
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white/85">
+                <Lock className="w-3 h-3 text-[#00D563]" />
+                <span>ZONO Private Call</span>
               </div>
               {isVideoScreen && (
-                <div className="text-sm font-bold truncate mt-0.5">
-                  {activeCall.partnerName} · <span className="text-emerald-400">{statusDisplay}</span>
+                <div className="text-sm font-bold truncate mt-0.5 text-white">
+                  {activeCall.partnerName} · <span className="text-[#00D563]">{statusDisplay}</span>
                 </div>
               )}
             </div>
@@ -225,27 +223,27 @@ export function CallOverlay() {
               <div className="relative flex items-center justify-center">
                 {showRingingPulse && (
                   <>
-                    <span className="absolute -inset-6 rounded-full bg-zono-neonPink/15 animate-ping" />
-                    <span className="absolute -inset-3 rounded-full border border-zono-neonPink/35 animate-pulse" />
+                    <span className="absolute -inset-6 rounded-full bg-[#00D563]/15 animate-ping" />
+                    <span className="absolute -inset-3 rounded-full border border-[#00D563]/35 animate-pulse" />
                   </>
                 )}
                 <ProfileAvatar
                   avatarUrl={activeCall.partnerAvatar}
                   name={activeCall.partnerName}
                   size="2xl"
-                  className="shadow-2xl border-2 border-zono-neonPink/50"
+                  className="shadow-2xl border-2 border-[#00D563]/50"
                 />
               </div>
 
-              <h2 className="mt-6 text-2xl sm:text-3xl font-black tracking-tight text-zono-ink max-w-xs truncate">
+              <h2 className="mt-6 text-2xl sm:text-3xl font-black tracking-tight text-white max-w-xs truncate">
                 {activeCall.partnerName}
               </h2>
 
-              <div className="mt-2 inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-zono-card/85 border border-zono-border text-xs sm:text-sm font-semibold text-zono-neonPink">
+              <div className="mt-2 inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/10 border border-white/15 text-xs sm:text-sm font-semibold text-[#DCF3E3]">
                 {activeCall.callType === 'video' ? (
-                  <Video className="w-3.5 h-3.5" />
+                  <Video className="w-3.5 h-3.5 text-[#00D563]" />
                 ) : (
-                  <Phone className="w-3.5 h-3.5" />
+                  <Phone className="w-3.5 h-3.5 text-[#00D563]" />
                 )}
                 <span>{statusDisplay}</span>
               </div>
@@ -342,9 +340,9 @@ export function CallOverlay() {
                   onClick={toggleSpeaker}
                   className={`p-3.5 rounded-2xl transition-colors ${
                     isSpeakerOn
-                      ? 'bg-zono-neonPink/20 text-zono-neonPink'
+                      ? 'bg-[#00D563] text-[#062B22] shadow-md'
                       : isVideoScreen
-                      ? 'bg-white/10 text-white/80 hover:bg-white/20'
+                      ? 'bg-white/10 text-white/85 hover:bg-white/20'
                       : 'bg-zono-card text-zono-muted hover:text-zono-ink'
                   }`}
                   title={isSpeakerOn ? 'Speaker On' : 'Speaker Off'}
@@ -358,9 +356,9 @@ export function CallOverlay() {
                   onClick={activeCall.callType === 'video' ? toggleCamera : switchToVideo}
                   className={`p-3.5 rounded-2xl transition-colors ${
                     isCameraOn
-                      ? 'bg-zono-neonPink/20 text-zono-neonPink'
+                      ? 'bg-[#00D563] text-[#062B22] shadow-md'
                       : isVideoScreen
-                      ? 'bg-white/10 text-white/80 hover:bg-white/20'
+                      ? 'bg-white/10 text-white/85 hover:bg-white/20'
                       : 'bg-zono-card text-zono-muted hover:text-zono-ink'
                   }`}
                   title={isCameraOn ? 'Turn Camera Off' : 'Turn Camera On'}

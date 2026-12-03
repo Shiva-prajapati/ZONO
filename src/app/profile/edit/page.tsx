@@ -213,7 +213,7 @@ export default function EditProfilePage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full neon-btn-primary py-3 rounded-2xl font-bold text-sm text-white flex items-center justify-center gap-2 shadow-lg disabled:opacity-50 mt-2"
+              className="w-full neon-btn-primary py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 mt-2"
             >
               <Save className="w-4 h-4" />
               <span>{loading ? 'Saving...' : 'Save Changes'}</span>

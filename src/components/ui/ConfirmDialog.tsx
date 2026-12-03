@@ -80,7 +80,7 @@ export function ConfirmDialog({
               variant === 'danger'
                 ? 'bg-red-500 hover:bg-red-600 text-white font-bold shadow-sm'
                 : variant === 'primary'
-                ? 'neon-btn-primary text-white font-bold'
+                ? 'neon-btn-primary font-bold'
                 : 'bg-zono-card hover:bg-zono-cardHover border border-zono-border text-zono-ink font-semibold';
 
             return (

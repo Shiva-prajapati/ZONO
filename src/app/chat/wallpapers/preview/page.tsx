@@ -135,12 +135,12 @@ function WallpaperPreviewContent() {
       className="w-full flex flex-col overflow-hidden overscroll-none relative"
     >
       {/* Sample Chat Header */}
-      <header className="h-16 px-3 sm:px-5 bg-zono-surface/95 backdrop-blur-md border-b border-zono-border flex items-center justify-between gap-2 shrink-0 z-20 safe-top">
+      <header className="h-16 px-3 sm:px-5 bg-[#073D2E] text-white border-b border-[#062B22] flex items-center justify-between gap-2 shrink-0 z-20 safe-top">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={handleCancel}
-            className="p-1.5 rounded-full text-zono-muted hover:text-zono-ink hover:bg-zono-cardHover shrink-0"
+            className="p-1.5 rounded-full text-white/85 hover:text-white hover:bg-white/10 shrink-0"
             aria-label="Back to wallpapers"
           >
             <ArrowLeft className="w-5 h-5" />
@@ -153,16 +153,16 @@ function WallpaperPreviewContent() {
             showOnlineBadge={true}
           />
           <div className="min-w-0">
-            <h2 className="text-sm sm:text-base font-bold text-zono-ink truncate leading-tight">
+            <h2 className="text-sm sm:text-base font-bold text-white truncate leading-tight">
               {partnerName}
             </h2>
-            <p className="text-[11px] text-zono-neonPink font-semibold truncate">
+            <p className="text-[11px] text-[#00D563] font-semibold truncate">
               Preview · {isCustomPending ? 'Custom Photo' : preset.name}
             </p>
           </div>
         </div>
 
-        <span className="px-2.5 py-1 rounded-full bg-zono-card border border-zono-border text-[10px] font-bold text-zono-muted shrink-0">
+        <span className="px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold text-white/90 shrink-0">
           Live Preview
         </span>
       </header>
@@ -171,7 +171,7 @@ function WallpaperPreviewContent() {
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain p-3 sm:p-5 space-y-3 flex flex-col justify-end">
         <div className="flex justify-center my-1">
           <div className="px-3.5 py-1 rounded-full bg-zono-surface/90 border border-zono-border text-[11px] text-zono-muted flex items-center gap-1.5 shadow-sm">
-            <Shield className="w-3 h-3 text-zono-neonPink shrink-0" />
+            <Shield className="w-3 h-3 text-[#073D2E] dark:text-[#00D563] shrink-0" />
             <span>Private &amp; visible only to you</span>
           </div>
         </div>
@@ -196,11 +196,11 @@ function WallpaperPreviewContent() {
         <div className="flex flex-col items-end">
           <div className="max-w-[82%] sm:max-w-[68%] rounded-2xl rounded-tr-sm p-3 bubble-sent shadow-md">
             <p className="text-sm leading-relaxed">
-              So romantic &amp; peaceful 💕 Every detail stays crystal clear!
+              So clean &amp; peaceful 💚 Every detail stays crystal clear!
             </p>
-            <div className="flex items-center justify-end gap-1 text-[10px] text-white/80 mt-1">
+            <div className="flex items-center justify-end gap-1 text-[10px] bubble-sent-muted mt-1">
               <span>09:42 AM</span>
-              <CheckCheck className="w-3.5 h-3.5 text-sky-200" />
+              <CheckCheck className="w-3.5 h-3.5 text-[#34B7F1]" />
             </div>
           </div>
         </div>
@@ -224,7 +224,7 @@ function WallpaperPreviewContent() {
           <Smile className="w-4 h-4 text-zono-muted shrink-0" />
           <Paperclip className="w-4 h-4 text-zono-muted shrink-0" />
           <span className="flex-1 text-xs text-zono-muted truncate">Type a message...</span>
-          <Heart className="w-4 h-4 text-zono-neonPink shrink-0" />
+          <Heart className="w-4 h-4 text-[#073D2E] dark:text-[#00D563] shrink-0" />
           <div className="w-7 h-7 rounded-full neon-btn-primary flex items-center justify-center shrink-0">
             <Send className="w-3.5 h-3.5" />
           </div>
@@ -280,7 +280,7 @@ export default function ChatWallpaperPreviewPage() {
       <Suspense
         fallback={
           <div className="py-20 flex justify-center items-center">
-            <div className="w-8 h-8 rounded-full border-2 border-zono-neonPink border-t-transparent animate-spin" />
+            <div className="w-8 h-8 rounded-full border-2 border-[#00D563] border-t-transparent animate-spin" />
           </div>
         }
       >

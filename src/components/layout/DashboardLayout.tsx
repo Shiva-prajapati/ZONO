@@ -165,12 +165,12 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                 <div className="relative">
                   <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.5]' : 'stroke-[1.75]'}`} />
                   {item.badge && item.badge > 0 ? (
-                    <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-zono-neonPink text-white text-[9px] font-bold">
+                    <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-[#00D563] text-[#062B22] text-[9px] font-bold">
                       {item.badge > 9 ? '9+' : item.badge}
                     </span>
                   ) : null}
                   {isActive && (
-                    <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-zono-neonPink" />
+                    <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-[#00D563]" />
                   )}
                 </div>
                 <span className="text-[10px] mt-1">{item.label}</span>

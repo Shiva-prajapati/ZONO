@@ -38,7 +38,7 @@ export default function BlockedUsersPage() {
       <div className="max-w-2xl mx-auto space-y-6">
         <button
           onClick={() => router.back()}
-          className="inline-flex items-center gap-1.5 text-xs text-zono-muted hover:text-white transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs text-zono-muted hover:text-zono-ink transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to settings</span>

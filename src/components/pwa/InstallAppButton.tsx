@@ -58,7 +58,7 @@ export function InstallAppButton({
       <button
         type="button"
         onClick={handleClick}
-        className={`neon-btn-primary px-5 py-2.5 rounded-full text-sm font-semibold text-white inline-flex items-center gap-2 shadow-md ${className}`}
+        className={`neon-btn-primary px-5 py-2.5 rounded-full text-sm font-bold inline-flex items-center gap-2 shadow-sm ${className}`}
       >
         <Smartphone className="w-4 h-4" />
         <span>{label}</span>
@@ -96,13 +96,13 @@ export function InstallGuideModal() {
         </button>
 
         <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl neon-btn-primary flex items-center justify-center shrink-0 shadow-md">
-            <Smartphone className="w-6 h-6 text-white" />
+          <div className="w-12 h-12 rounded-2xl neon-btn-primary flex items-center justify-center shrink-0 shadow-sm">
+            <Smartphone className="w-6 h-6 text-[#062B22]" />
           </div>
           <div>
             <h3 className="text-base font-bold text-zono-ink flex items-center gap-1.5">
-              <span>Take Love With You</span>
-              <Sparkles className="w-4 h-4 text-zono-neonPink" />
+              <span>Install ZONO</span>
+              <Sparkles className="w-4 h-4 text-[#00D563]" />
             </h3>
             <p className="text-xs text-zono-muted">Your private space, just one tap away.</p>
           </div>
@@ -143,7 +143,7 @@ export function InstallGuideModal() {
               <button
                 type="button"
                 onClick={triggerInstall}
-                className="w-full neon-btn-primary py-2.5 rounded-xl font-bold text-xs text-white mt-2"
+                className="w-full neon-btn-primary py-2.5 rounded-xl font-bold text-xs mt-2"
               >
                 Open Native Installer
               </button>

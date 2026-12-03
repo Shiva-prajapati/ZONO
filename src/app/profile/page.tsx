@@ -31,7 +31,7 @@ export default function MyProfilePage() {
           </h1>
           <Link
             href="/profile/edit"
-            className="neon-btn-primary px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold text-white flex items-center gap-1.5 shadow-md shrink-0"
+            className="neon-btn-primary px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm shrink-0"
           >
             <Edit3 className="w-3.5 h-3.5" />
             <span>Edit Profile</span>
@@ -122,7 +122,7 @@ export default function MyProfilePage() {
           <div className="pt-2 flex flex-col sm:flex-row gap-3">
             <Link
               href="/couple"
-              className="flex-1 p-3 rounded-2xl neon-btn-primary text-xs font-bold text-white flex items-center justify-center gap-2"
+              className="flex-1 p-3 rounded-2xl neon-btn-primary text-xs font-bold flex items-center justify-center gap-2"
             >
               <Heart className="w-4 h-4 fill-current" />
               <span>Our Couple Space</span>

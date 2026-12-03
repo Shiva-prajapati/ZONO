@@ -263,12 +263,6 @@ export default function RegisterPage() {
       >
         {resolvedTheme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
       </button>
-      {/* Background ambient lighting */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
-        <div className="absolute top-1/4 -right-20 w-72 sm:w-80 h-72 sm:h-80 bg-zono-royalViolet/20 rounded-full blur-3xl" />
-        <div className="absolute bottom-1/4 -left-20 w-72 sm:w-80 h-72 sm:h-80 bg-zono-neonPink/20 rounded-full blur-3xl" />
-      </div>
-
       {/* Brand Header */}
       <div className="mb-4 text-center z-10 max-w-full px-2">
         <Logo size="lg" href="/" />
@@ -279,28 +273,28 @@ export default function RegisterPage() {
 
       {/* Card Container */}
       {showNotifPrompt ? (
-        <div className="w-full max-w-md rounded-3xl p-6 sm:p-8 bg-zono-surface/95 border border-zono-border backdrop-blur-xl shadow-2xl glow-card relative z-10 text-center space-y-5">
-          <div className="mx-auto w-16 h-16 rounded-2xl neon-btn-primary flex items-center justify-center shadow-lg shadow-zono-neonPink/25">
-            <Bell className="w-8 h-8 text-white" />
+        <div className="w-full max-w-md rounded-3xl p-6 sm:p-8 bg-zono-surface/95 border border-zono-border backdrop-blur-xl shadow-xl glow-card relative z-10 text-center space-y-5">
+          <div className="mx-auto w-16 h-16 rounded-2xl neon-btn-primary flex items-center justify-center shadow-sm">
+            <Bell className="w-8 h-8 text-[#062B22]" />
           </div>
 
           <div className="space-y-2">
             <h2 className="text-xl font-bold text-zono-ink flex items-center justify-center gap-1.5">
               <span>Stay Connected Instantly</span>
-              <Sparkles className="w-4 h-4 text-zono-neonPink" />
+              <Sparkles className="w-4 h-4 text-[#00D563]" />
             </h2>
             <p className="text-xs sm:text-sm text-zono-muted leading-relaxed">
               Enable ZONO notifications so new messages, love notes, and alerts reach you right away — even when the app is closed.
             </p>
           </div>
 
-          <div className="rounded-2xl p-3.5 bg-zono-card/80 border border-zono-border text-left space-y-2.5 text-xs">
+          <div className="rounded-2xl p-3.5 bg-zono-midnight border border-zono-border text-left space-y-2.5 text-xs">
             <div className="flex items-center gap-2.5 text-zono-ink">
               <Bell className="w-4 h-4 text-zono-neonPink shrink-0" />
               <span>Instant lock-screen &amp; background alerts with ZONO branding</span>
             </div>
             <div className="flex items-center gap-2.5 text-zono-ink">
-              <Volume2 className="w-4 h-4 text-zono-royalViolet shrink-0" />
+              <Volume2 className="w-4 h-4 text-zono-neonPink shrink-0" />
               <span>Distinctive ZONO tone &amp; gentle vibration</span>
             </div>
             <div className="flex items-center gap-2.5 text-zono-ink">
@@ -310,7 +304,7 @@ export default function RegisterPage() {
           </div>
 
           {notifNotice && (
-            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-500 text-xs leading-relaxed">
+            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs leading-relaxed">
               {notifNotice}
             </div>
           )}
@@ -323,7 +317,7 @@ export default function RegisterPage() {
               <button
                 type="button"
                 onClick={handleMaybeLater}
-                className="w-full neon-btn-primary py-3 rounded-2xl font-bold text-sm text-white flex items-center justify-center gap-2 shadow-lg"
+                className="w-full neon-btn-primary py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 shadow-sm"
               >
                 <span>Continue to ZONO</span>
                 <ArrowRight className="w-4 h-4" />
@@ -336,7 +330,7 @@ export default function RegisterPage() {
                   type="button"
                   onClick={handleEnableNotifications}
                   disabled={enablingNotifs}
-                  className="w-full neon-btn-primary py-3 rounded-2xl font-bold text-sm text-white flex items-center justify-center gap-2 shadow-lg disabled:opacity-60"
+                  className="w-full neon-btn-primary py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 shadow-sm disabled:opacity-60"
                 >
                   {enablingNotifs ? <Loader2 className="w-4 h-4 animate-spin" /> : <Bell className="w-4 h-4" />}
                   <span>{enablingNotifs ? 'Activating Notifications...' : 'Enable Notifications'}</span>
@@ -345,7 +339,7 @@ export default function RegisterPage() {
                 <button
                   type="button"
                   onClick={() => router.push('/dashboard')}
-                  className="w-full neon-btn-primary py-3 rounded-2xl font-bold text-sm text-white flex items-center justify-center gap-2 shadow-lg"
+                  className="w-full neon-btn-primary py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 shadow-sm"
                 >
                   <span>Continue to ZONO</span>
                   <ArrowRight className="w-4 h-4" />
@@ -375,7 +369,7 @@ export default function RegisterPage() {
           </Link>
           <button
             type="button"
-            className="flex-1 py-2 text-sm font-semibold rounded-xl neon-btn-primary text-white shadow-sm"
+            className="flex-1 py-2 text-sm font-bold rounded-xl neon-btn-primary shadow-sm"
           >
             Sign Up
           </button>
@@ -539,7 +533,7 @@ export default function RegisterPage() {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 text-zono-muted hover:text-white"
+                className="absolute right-3 text-zono-muted hover:text-zono-ink"
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
@@ -588,7 +582,7 @@ export default function RegisterPage() {
           <button
             type="submit"
             disabled={loading || phoneStatus === 'taken' || usernameStatus === 'taken'}
-            className="w-full neon-btn-primary py-3 rounded-2xl font-bold text-sm text-white flex items-center justify-center gap-2 shadow-lg disabled:opacity-50 mt-1"
+            className="w-full neon-btn-primary py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 mt-1"
           >
             <span>{loading ? 'Creating Your Account...' : 'Complete Registration'}</span>
             <ArrowRight className="w-4 h-4" />
@@ -596,7 +590,7 @@ export default function RegisterPage() {
         </form>
 
         <div className="mt-4 text-center text-xs text-zono-muted flex items-center justify-center gap-1">
-          <Shield className="w-3.5 h-3.5 text-zono-neonPink" />
+          <Shield className="w-3.5 h-3.5 text-[#00D563]" />
           <span>Your privacy is protected with Row Level Security</span>
         </div>
       </div>
@@ -604,7 +598,7 @@ export default function RegisterPage() {
 
       {/* Subtle Install App Option Before Registration */}
       <div className="mt-5 z-10 text-center space-y-1.5">
-        <InstallAppButton variant="soft" label="Install App • Take Love With You" />
+        <InstallAppButton variant="soft" label="Download ZONO App" />
         <p className="text-[11px] text-zono-muted">Your private space, just one tap away.</p>
       </div>
     </div>

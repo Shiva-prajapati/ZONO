@@ -118,7 +118,7 @@ export default function PrivacySettingsPage() {
                   onChange={(e) => handleToggle(item.key, e.target.checked)}
                   className="sr-only peer"
                 />
-                <div className="w-11 h-6 bg-zono-deepPurple rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-zono-neonPink"></div>
+                <div className="w-11 h-6 bg-[#CBD8D1] dark:bg-[#0D4636] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#00D563]"></div>
               </label>
             </div>
           ))}

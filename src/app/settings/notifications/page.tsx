@@ -186,7 +186,7 @@ export default function NotificationSettingsPage() {
               type="button"
               onClick={() => handleTogglePush(true)}
               disabled={subscribing}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zono-neonPink text-white font-semibold text-xs shadow-sm"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#00D563] text-[#062B22] font-bold text-xs shadow-sm"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${subscribing ? 'animate-spin' : ''}`} />
               <span>I Allowed It — Check Again</span>
@@ -222,7 +222,7 @@ export default function NotificationSettingsPage() {
                 onChange={(e) => handleTogglePush(e.target.checked)}
                 className="sr-only peer"
               />
-              <div className="w-11 h-6 bg-zono-deepPurple rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-zono-neonPink"></div>
+              <div className="w-11 h-6 bg-[#CBD8D1] dark:bg-[#0D4636] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#00D563]"></div>
             </label>
           </div>
 
@@ -244,7 +244,7 @@ export default function NotificationSettingsPage() {
                 onChange={(e) => updateSettings({ preview_notifications: e.target.checked })}
                 className="sr-only peer"
               />
-              <div className="w-11 h-6 bg-zono-deepPurple rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-zono-neonPink"></div>
+              <div className="w-11 h-6 bg-[#CBD8D1] dark:bg-[#0D4636] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#00D563]"></div>
             </label>
           </div>
 
@@ -273,7 +273,7 @@ export default function NotificationSettingsPage() {
                 onChange={(e) => updateSettings({ sound_enabled: e.target.checked })}
                 className="sr-only peer"
               />
-              <div className="w-11 h-6 bg-zono-deepPurple rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-zono-neonPink"></div>
+              <div className="w-11 h-6 bg-[#CBD8D1] dark:bg-[#0D4636] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#00D563]"></div>
             </label>
           </div>
 
@@ -295,7 +295,7 @@ export default function NotificationSettingsPage() {
                 onChange={(e) => updateSettings({ vibration_enabled: e.target.checked })}
                 className="sr-only peer"
               />
-              <div className="w-11 h-6 bg-zono-deepPurple rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-zono-neonPink"></div>
+              <div className="w-11 h-6 bg-[#CBD8D1] dark:bg-[#0D4636] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#00D563]"></div>
             </label>
           </div>
         </div>

@@ -120,7 +120,7 @@ export default function AccountManagementPage() {
             <button
               type="submit"
               disabled={changingPass || newPassword.length < 8}
-              className="neon-btn-primary px-5 py-2.5 rounded-xl text-xs font-bold text-white disabled:opacity-50"
+              className="neon-btn-primary px-5 py-2.5 rounded-xl text-xs font-bold disabled:opacity-50"
             >
               {changingPass ? 'Updating...' : 'Update Password'}
             </button>

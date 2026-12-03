@@ -22,8 +22,8 @@ export function ThemeSelector({ compact = false }: ThemeSelectorProps) {
   };
 
   const options: { id: ThemePreference; label: string; sub: string; icon: any }[] = [
-    { id: 'light', label: 'Light Mode', sub: 'Romantic Blush', icon: Sun },
-    { id: 'dark', label: 'Dark Mode', sub: 'Midnight Velvet', icon: Moon },
+    { id: 'light', label: 'Light Mode', sub: 'Clean Off-White', icon: Sun },
+    { id: 'dark', label: 'Dark Mode', sub: 'Deep Forest Green', icon: Moon },
     { id: 'system', label: 'System Default', sub: 'Match Device', icon: Monitor },
   ];
 
@@ -40,7 +40,7 @@ export function ThemeSelector({ compact = false }: ThemeSelectorProps) {
               onClick={() => handleSelect(opt.id)}
               className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-lg text-[10px] font-semibold transition-all ${
                 active
-                  ? 'neon-btn-primary text-white shadow-sm'
+                  ? 'neon-btn-primary font-bold shadow-sm'
                   : 'text-zono-muted hover:text-zono-ink hover:bg-zono-cardHover'
               }`}
             >
@@ -65,15 +65,15 @@ export function ThemeSelector({ compact = false }: ThemeSelectorProps) {
             onClick={() => handleSelect(opt.id)}
             className={`p-3.5 rounded-2xl border text-left transition-all flex items-center gap-3 ${
               active
-                ? 'border-zono-neonPink bg-zono-surfaceLight shadow-md'
+                ? 'border-[#00D563] bg-zono-surfaceLight shadow-sm'
                 : 'border-zono-border bg-zono-card hover:bg-zono-cardHover'
             }`}
           >
             <div
               className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                 active
-                  ? 'neon-btn-primary text-white'
-                  : 'bg-zono-surfaceLight text-zono-neonPink'
+                  ? 'neon-btn-primary'
+                  : 'bg-zono-surfaceLight text-[#073D2E] dark:text-[#00D563]'
               }`}
             >
               <Icon className="w-5 h-5" />
