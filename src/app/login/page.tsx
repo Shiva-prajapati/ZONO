@@ -51,7 +51,7 @@ export default function LoginPage() {
     const res = await loginWithPassword(phoneDigits, password);
     setLoading(false);
     if (res.success) {
-      router.push('/dashboard');
+      router.push(res.redirectTo || '/dashboard');
     } else {
       setError(res.error || 'Invalid mobile number or password.');
     }

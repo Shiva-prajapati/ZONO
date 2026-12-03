@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { authFetch } from '@/lib/api-fetch';
 import { uploadMediaFile } from '@/lib/storage';
 import { useTheme } from '@/lib/theme-context';
+import { chatService } from '@/lib/chat-service';
 
 interface RegisterData {
   fullName: string;
@@ -20,12 +21,16 @@ interface RegisterData {
 
 interface AuthContextType {
   currentUser: Profile | null;
+  userRole: 'user' | 'super_admin' | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   settings: UserSettings;
   blockedUserIds: string[];
   registerWithPassword: (data: RegisterData) => Promise<{ success: boolean; error?: string }>;
-  loginWithPassword: (phoneDigits: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  loginWithPassword: (
+    phoneDigits: string,
+    password: string
+  ) => Promise<{ success: boolean; redirectTo?: string; error?: string }>;
   checkUsernameAvailable: (username: string) => Promise<boolean>;
   checkPhoneAvailable: (phoneDigits: string) => Promise<boolean>;
   updateProfile: (profileData: Partial<Profile>) => Promise<{ success: boolean; error?: string }>;
@@ -61,9 +66,29 @@ export function normalizePhone(digits: string): string {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { syncThemeFromServer } = useTheme();
   const [currentUser, setCurrentUser] = useState<Profile | null>(null);
+  const [userRole, setUserRole] = useState<'user' | 'super_admin' | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [settings, setSettings] = useState<UserSettings>(defaultSettings);
   const [blockedUserIds, setBlockedUserIds] = useState<string[]>([]);
+
+  const resolveSessionRole = useCallback(async (method: 'GET' | 'POST' = 'GET') => {
+    try {
+      const res = await authFetch('/api/auth/session-info', { method });
+      if (res.status === 401 || res.status === 403) {
+        await supabase.auth.signOut().catch(() => {});
+        setCurrentUser(null);
+        setUserRole(null);
+        return { role: null as 'user' | 'super_admin' | null, redirectTo: '/login', rejected: true, status: res.status };
+      }
+      if (res.ok) {
+        const info = await res.json();
+        const role = info.role === 'super_admin' ? 'super_admin' : 'user';
+        setUserRole(role);
+        return { role, redirectTo: info.redirectTo || '/dashboard', rejected: false };
+      }
+    } catch {}
+    return { role: 'user' as const, redirectTo: '/dashboard', rejected: false };
+  }, []);
 
   const fetchProfile = useCallback(async (userId: string, authUser?: any): Promise<Profile | null> => {
     try {
@@ -142,10 +167,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           data: { session },
         } = await supabase.auth.getSession();
         if (session?.user && mounted) {
+          const roleRes = await resolveSessionRole('GET');
+          if (roleRes.rejected) return;
           const profile = await fetchProfile(session.user.id, session.user);
           if (profile && mounted) {
             setCurrentUser(profile);
-            await fetchUserData(profile.id);
+            if (roleRes.role !== 'super_admin') {
+              await fetchUserData(profile.id);
+            }
           }
         }
       } catch {} finally {
@@ -159,13 +188,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (_event, session) => {
       if (session?.user) {
+        const roleRes = await resolveSessionRole('GET');
+        if (roleRes.rejected) return;
         const profile = await fetchProfile(session.user.id, session.user);
         if (mounted && profile) {
           setCurrentUser(profile);
-          await fetchUserData(profile.id);
+          if (roleRes.role !== 'super_admin') {
+            await fetchUserData(profile.id);
+          }
         }
       } else if (mounted) {
         setCurrentUser(null);
+        setUserRole(null);
       }
     });
 
@@ -173,7 +207,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       mounted = false;
       subscription.unsubscribe();
     };
-  }, [fetchProfile, fetchUserData]);
+  }, [fetchProfile, fetchUserData, resolveSessionRole]);
+
+  // Listen for administrator Force Logout / Suspension revocations in real time
+  useEffect(() => {
+    if (!currentUser?.id) return;
+    const unsub = chatService.subscribeToUserEvents(currentUser.id, (evt) => {
+      if (evt === 'session_revoked') {
+        supabase.auth
+          .signOut()
+          .catch(() => {})
+          .finally(() => {
+            setCurrentUser(null);
+            setUserRole(null);
+            if (typeof window !== 'undefined') {
+              window.location.href = '/login';
+            }
+          });
+      }
+    });
+    return () => unsub();
+  }, [currentUser?.id]);
 
   const checkUsernameAvailable = async (username: string): Promise<boolean> => {
     const clean = username.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
@@ -287,7 +341,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const loginWithPassword = async (
     phoneDigits: string,
     password: string
-  ): Promise<{ success: boolean; error?: string }> => {
+  ): Promise<{ success: boolean; redirectTo?: string; error?: string }> => {
     const cleanDigits = phoneDigits.replace(/\D/g, '');
     if (cleanDigits.length !== 10) {
       return { success: false, error: 'Please enter a valid 10-digit mobile number' };
@@ -301,9 +355,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
 
       if (loginRes.error) {
+        const msg = (loginRes.error.message || '').toLowerCase();
+        if (msg.includes('ban') || msg.includes('suspend')) {
+          return {
+            success: false,
+            error: 'Your account has been suspended. Please contact support.',
+          };
+        }
+        fetch('/api/auth/login-audit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phoneDigits: cleanDigits }),
+        }).catch(() => {});
         return {
           success: false,
           error: 'Invalid mobile number or password. Please check your credentials.',
+        };
+      }
+
+      const roleRes = await resolveSessionRole('POST');
+      if (roleRes.rejected) {
+        return {
+          success: false,
+          error:
+            roleRes.status === 403
+              ? 'Your account has been suspended. Please contact support.'
+              : 'Invalid session. Please log in again.',
         };
       }
 
@@ -311,11 +388,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const profile = await fetchProfile(loginRes.data.user.id, loginRes.data.user);
         if (profile) {
           setCurrentUser(profile);
-          await fetchUserData(profile.id);
+          if (roleRes.role !== 'super_admin') {
+            await fetchUserData(profile.id);
+          }
         }
       }
 
-      return { success: true };
+      return { success: true, redirectTo: roleRes.redirectTo };
     } catch {
       return { success: false, error: 'Invalid mobile number or password.' };
     }
@@ -453,6 +532,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await supabase.auth.signOut();
     } catch {} finally {
       setCurrentUser(null);
+      setUserRole(null);
     }
   };
 
@@ -463,6 +543,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await supabase.auth.signOut();
     } catch {} finally {
       setCurrentUser(null);
+      setUserRole(null);
     }
   };
 
@@ -470,6 +551,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider
       value={{
         currentUser,
+        userRole,
         isAuthenticated: !!currentUser,
         isLoading,
         settings,

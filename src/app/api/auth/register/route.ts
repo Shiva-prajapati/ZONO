@@ -55,11 +55,15 @@ export async function POST(request: Request) {
 
     const internalAuthEmail = `phone_${cleanDigits}@zono.internal`;
 
-    // Create user with Admin API (auto-confirms email, bypasses all provider restrictions)
+    // Create user with Admin API (auto-confirms email, enforces standard 'user' role)
     const { data: adminUser, error: adminError } = await supabaseAdmin.auth.admin.createUser({
       email: internalAuthEmail,
       password,
       email_confirm: true,
+      app_metadata: {
+        role: 'user',
+        suspended: false,
+      },
       user_metadata: {
         phone: normalizedPhone,
         username: cleanUsername,

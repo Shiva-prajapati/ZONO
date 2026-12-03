@@ -748,6 +748,7 @@ class ChatService {
         'profile_updated',
         'couple_updated',
         'call_signal',
+        'session_revoked',
       ]) {
         channel.on('broadcast', { event: evt }, (payload) => {
           emit(evt, payload.payload);

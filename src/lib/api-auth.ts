@@ -2,9 +2,22 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import type { User } from '@supabase/supabase-js';
 
+function getJwtIssuedAtMs(token: string): number | null {
+  try {
+    const parts = token.split('.');
+    if (parts.length < 2) return null;
+    const json = Buffer.from(parts[1], 'base64url').toString('utf8');
+    const payload = JSON.parse(json);
+    if (typeof payload?.iat === 'number') {
+      return payload.iat * 1000;
+    }
+  } catch {}
+  return null;
+}
+
 /**
  * Verifies the Supabase JWT passed via `Authorization: Bearer <access_token>`.
- * Rejects unauthenticated requests before touching privileged admin operations.
+ * Rejects unauthenticated, suspended, or force-logged-out sessions before any API executes.
  */
 export async function requireAuthenticatedUser(request: Request): Promise<
   | { user: User; errorResponse: null }
@@ -35,7 +48,38 @@ export async function requireAuthenticatedUser(request: Request): Promise<
       };
     }
 
-    return { user: data.user, errorResponse: null };
+    const user = data.user;
+    const appMeta = (user.app_metadata || {}) as Record<string, any>;
+
+    // Block suspended accounts on all API endpoints immediately
+    const bannedUntilMs = (user as any).banned_until
+      ? new Date((user as any).banned_until).getTime()
+      : 0;
+    if (appMeta.suspended === true || (!Number.isNaN(bannedUntilMs) && bannedUntilMs > Date.now())) {
+      return {
+        user: null,
+        errorResponse: NextResponse.json(
+          { error: 'Your account has been suspended. Please contact support.', code: 'ACCOUNT_SUSPENDED' },
+          { status: 403 }
+        ),
+      };
+    }
+
+    // Reject tokens issued prior to an administrator Force Logout action
+    if (typeof appMeta.force_logout_after === 'number') {
+      const iatMs = getJwtIssuedAtMs(token);
+      if (iatMs !== null && iatMs < appMeta.force_logout_after - 1000) {
+        return {
+          user: null,
+          errorResponse: NextResponse.json(
+            { error: 'Session was terminated by administrator. Please log in again.', code: 'FORCE_LOGOUT' },
+            { status: 401 }
+          ),
+        };
+      }
+    }
+
+    return { user, errorResponse: null };
   } catch {
     return {
       user: null,

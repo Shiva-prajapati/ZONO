@@ -28,6 +28,7 @@ export async function GET(
     const cached = profileCache.get(userId);
     if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
       const sanitized = sanitizeProfileForViewer(cached.profile, user.id);
+      if (!sanitized) return NextResponse.json({ error: 'Profile not found' }, { status: 404 });
       return NextResponse.json({ profile: sanitized });
     }
 
@@ -40,7 +41,9 @@ export async function GET(
 
       if (!error && profile) {
         profileCache.set(userId, { profile, timestamp: Date.now() });
-        return NextResponse.json({ profile: sanitizeProfileForViewer(profile, user.id) });
+        const sanitized = sanitizeProfileForViewer(profile, user.id);
+        if (!sanitized) return NextResponse.json({ error: 'Profile not found' }, { status: 404 });
+        return NextResponse.json({ profile: sanitized });
       }
     } catch {}
 
@@ -80,7 +83,11 @@ export async function GET(
 }
 
 function sanitizeProfileForViewer(profile: any, viewerId: string) {
-  if (!profile || profile.id === viewerId) return profile;
+  if (!profile) return profile;
+  if (profile.id !== viewerId && (profile.username === 'zono_super_admin' || profile.discoverable === false)) {
+    return null;
+  }
+  if (profile.id === viewerId) return profile;
   return {
     ...profile,
     phone: '', // Never leak another user's private phone number

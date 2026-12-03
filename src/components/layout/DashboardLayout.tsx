@@ -14,7 +14,7 @@ import { syncGrantedPushSubscription } from '@/lib/push-client';
 import { useViewportLock } from '@/lib/use-viewport-lock';
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { currentUser, settings, isLoading } = useAuth();
+  const { currentUser, userRole, settings, isLoading } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
   const isChatRoute = pathname.startsWith('/chat');
@@ -88,8 +88,10 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!isLoading && !currentUser) {
       router.replace('/login');
+    } else if (!isLoading && userRole === 'super_admin') {
+      router.replace('/control');
     }
-  }, [isLoading, currentUser, router]);
+  }, [isLoading, currentUser, userRole, router]);
 
   const mobileNavItems = [
     { label: 'Home', href: '/dashboard', icon: Home },
@@ -102,7 +104,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   // Hide mobile bottom navigation bar when inside an active chat conversation
   const isInActiveChat = pathname.startsWith('/chat/') && pathname !== '/chat';
 
-  if (isLoading || !currentUser) {
+  if (isLoading || !currentUser || userRole === 'super_admin') {
     return (
       <div className="flex items-center justify-center min-h-screen bg-zono-midnight text-zono-softWhite">
         <div className="flex flex-col items-center gap-4">
