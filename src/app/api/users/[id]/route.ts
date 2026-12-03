@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { requireAuthenticatedUser } from '@/lib/api-auth';
+import { isDbOnlineFresh } from '@/lib/presence-utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,7 +10,7 @@ interface CachedProfile {
   timestamp: number;
 }
 const profileCache = new Map<string, CachedProfile>();
-const CACHE_TTL_MS = 60 * 1000;
+const CACHE_TTL_MS = 5 * 1000;
 
 export async function GET(
   request: Request,
@@ -84,7 +85,7 @@ function sanitizeProfileForViewer(profile: any, viewerId: string) {
     ...profile,
     phone: '', // Never leak another user's private phone number
     recovery_email: null,
-    is_online: profile.show_online_status === false ? false : profile.is_online,
+    is_online: isDbOnlineFresh(profile.is_online, profile.last_seen_at, profile.show_online_status),
     last_seen_at: profile.show_last_seen === false ? undefined : profile.last_seen_at,
   };
 }

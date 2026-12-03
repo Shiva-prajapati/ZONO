@@ -29,15 +29,17 @@ import {
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Logo } from '@/components/ui/Logo';
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar';
+import { HighlightText } from '@/components/ui/HighlightText';
 import { ThemeSelector } from '@/components/ui/ThemeSelector';
 import { InstallBanner } from '@/components/pwa/InstallBanner';
 import { InstallAppButton } from '@/components/pwa/InstallAppButton';
 import { useAuth } from '@/lib/auth-context';
 import { usePresence } from '@/lib/presence-context';
-import { useConversations } from '@/lib/use-chat-queries';
+import { useConversations, useSearchAll } from '@/lib/use-chat-queries';
 import { useDismissibleMenu } from '@/lib/use-dismissible';
 import { chatService } from '@/lib/chat-service';
 import { formatMessagePreview, parseCallLogMessage } from '@/lib/call-config';
+import { normalizeSearchInput } from '@/lib/presence-utils';
 import { Profile } from '@/types/database';
 
 type FilterTab = 'all' | 'unread' | 'favourites';
@@ -63,14 +65,13 @@ function formatListTimestamp(iso?: string | null): string {
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { currentUser, settings, logout } = useAuth();
+  const { currentUser, settings, logout, blockedUserIds } = useAuth();
   const { isUserOnline } = usePresence();
   const { data: conversations = [] } = useConversations(currentUser?.id);
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<FilterTab>('all');
-  const [userResults, setUserResults] = useState<Profile[]>([]);
-  const [searchingUsers, setSearchingUsers] = useState(false);
   const [startingUserId, setStartingUserId] = useState<string | null>(null);
 
   const [showNotifPanel, setShowNotifPanel] = useState(false);
@@ -97,35 +98,28 @@ export default function DashboardPage() {
     triggerRef: moreTriggerRef,
   });
 
-  // Search registered users when typing in "Search or find someone"
+  // 160ms debounce for server user + message search (local chats update instantaneously)
   useEffect(() => {
-    const clean = searchQuery.trim();
-    if (!clean || !currentUser?.id) {
-      setUserResults([]);
-      setSearchingUsers(false);
-      return;
-    }
+    const timer = setTimeout(() => {
+      setDebouncedQuery(searchQuery);
+    }, 160);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      setSearchingUsers(true);
-      try {
-        const list = await chatService.searchUsers(clean, currentUser.id, controller.signal);
-        if (!controller.signal.aborted) {
-          setUserResults(list);
-        }
-      } catch {
-        if (!controller.signal.aborted) setUserResults([]);
-      } finally {
-        if (!controller.signal.aborted) setSearchingUsers(false);
-      }
-    }, 220);
+  const { term: qTerm, handleTerm: qHandle } = useMemo(
+    () => normalizeSearchInput(searchQuery),
+    [searchQuery]
+  );
 
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
-  }, [searchQuery, currentUser?.id]);
+  const { data: serverSearchData, isFetching: searchingUsers } = useSearchAll(
+    debouncedQuery,
+    currentUser?.id
+  );
+  const userResults: Profile[] = useMemo(() => {
+    const raw = serverSearchData?.users || [];
+    return raw.filter((u) => u.id !== currentUser?.id && !blockedUserIds.includes(u.id));
+  }, [serverSearchData?.users, currentUser?.id, blockedUserIds]);
+  const messageResults = serverSearchData?.messages || [];
 
   const sortedConversations = useMemo(() => {
     return [...conversations].sort((a, b) => {
@@ -145,8 +139,13 @@ export default function DashboardPage() {
     [sortedConversations]
   );
 
+  const convMap = useMemo(() => {
+    const m = new Map<string, (typeof conversations)[number]>();
+    sortedConversations.forEach((c) => m.set(c.id, c));
+    return m;
+  }, [sortedConversations]);
+
   const filteredConversations = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
     return sortedConversations.filter((conv) => {
       if (activeFilter === 'unread' && !(conv.unread_count && conv.unread_count > 0)) {
         return false;
@@ -154,21 +153,27 @@ export default function DashboardPage() {
       if (activeFilter === 'favourites' && !conv.is_favorite) {
         return false;
       }
-      if (!q) return true;
+      if (!qTerm && !qHandle) return true;
       const other = conv.other_user;
       const title = (conv.partner_nickname || other?.display_name || '').toLowerCase();
       const uname = (other?.username || '').toLowerCase();
       const msgText = formatMessagePreview(conv.last_message?.content).toLowerCase();
-      return title.includes(q) || uname.includes(q) || msgText.includes(q);
+      return (
+        title.includes(qTerm) ||
+        (qHandle ? uname.includes(qHandle) : uname.includes(qTerm)) ||
+        msgText.includes(qTerm)
+      );
     });
-  }, [sortedConversations, activeFilter, searchQuery]);
+  }, [sortedConversations, activeFilter, qTerm, qHandle]);
 
-  // Exclude people who already have a matching conversation visible above
+  // Exclude people who already appear in filtered chats above
   const extraUsers = useMemo(() => {
-    if (!searchQuery.trim()) return [];
-    const existingOtherIds = new Set(sortedConversations.map((c) => c.other_user?.id).filter(Boolean));
-    return userResults.filter((u) => !existingOtherIds.has(u.id));
-  }, [userResults, sortedConversations, searchQuery]);
+    if (!qTerm && !qHandle) return [];
+    const visibleChatOtherIds = new Set(
+      filteredConversations.map((c) => c.other_user?.id).filter(Boolean)
+    );
+    return userResults.filter((u) => !visibleChatOtherIds.has(u.id));
+  }, [userResults, filteredConversations, qTerm, qHandle]);
 
   const handleOpenUserChat = async (targetUser: Profile) => {
     if (!currentUser?.id || startingUserId) return;
@@ -437,8 +442,14 @@ export default function DashboardPage() {
           <InstallBanner />
         </div>
 
-        {/* Full-Width Flat Chat List (No outer card, no row borders/shadows) */}
+        {/* Full-Width Flat Chat List + People + Messages Search */}
         <div className="flex-1 flex flex-col">
+          {(qTerm || qHandle) && filteredConversations.length > 0 && (
+            <div className="px-4 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-zono-muted">
+              Chats
+            </div>
+          )}
+
           {filteredConversations.length > 0 ? (
             filteredConversations.map((conv) => {
               const other = conv.other_user;
@@ -447,7 +458,12 @@ export default function DashboardPage() {
               const isMine = lastMsg?.sender_id === currentUser?.id;
               const unread = conv.unread_count || 0;
               const time = formatListTimestamp(conv.last_message_at || lastMsg?.created_at);
-              const online = isUserOnline(other?.id, other?.show_online_status, other?.is_online);
+              const online = isUserOnline(
+                other?.id,
+                other?.show_online_status,
+                other?.is_online,
+                other?.last_seen_at
+              );
 
               const callLog = parseCallLogMessage(lastMsg?.content);
               const att = lastMsg?.attachments?.[0];
@@ -471,7 +487,9 @@ export default function DashboardPage() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-[15px] text-zono-ink truncate flex items-center gap-1.5 min-w-0">
-                        <span className="truncate">{name}</span>
+                        <span className="truncate">
+                          <HighlightText text={name} query={searchQuery} />
+                        </span>
                         {conv.is_favorite && (
                           <Star className="w-3 h-3 fill-amber-400 text-amber-400 shrink-0" />
                         )}
@@ -523,7 +541,7 @@ export default function DashboardPage() {
                             )}
                             <span className="truncate">
                               {cleanPreview && cleanPreview !== 'Message'
-                                ? cleanPreview
+                                ? <HighlightText text={cleanPreview} query={searchQuery} />
                                 : att.file_type === 'image'
                                 ? 'Photo'
                                 : att.file_type === 'video'
@@ -534,7 +552,13 @@ export default function DashboardPage() {
                             </span>
                           </span>
                         ) : (
-                          <span className="truncate">{cleanPreview || 'Tap to message'}</span>
+                          <span className="truncate">
+                            {cleanPreview ? (
+                              <HighlightText text={cleanPreview} query={searchQuery} />
+                            ) : (
+                              'Tap to message'
+                            )}
+                          </span>
                         )}
                       </div>
 
@@ -551,7 +575,7 @@ export default function DashboardPage() {
                 </Link>
               );
             })
-          ) : (
+          ) : !qTerm && !qHandle ? (
             <div className="py-16 px-6 text-center space-y-3">
               <MessageCircle className="w-10 h-10 text-zono-muted mx-auto opacity-55" />
               <div className="text-sm font-semibold text-zono-ink">
@@ -559,8 +583,6 @@ export default function DashboardPage() {
                   ? 'No unread messages'
                   : activeFilter === 'favourites'
                   ? 'No favourite chats yet'
-                  : searchQuery.trim()
-                  ? 'No matching conversations'
                   : 'No chats yet'}
               </div>
               <p className="text-xs text-zono-muted max-w-xs mx-auto">
@@ -578,16 +600,21 @@ export default function DashboardPage() {
                 </button>
               )}
             </div>
-          )}
+          ) : null}
 
-          {/* Registered Users Found via Search */}
-          {searchQuery.trim() && (searchingUsers || extraUsers.length > 0) && (
+          {/* People Section (Registered Users via Fast Ranked Search) */}
+          {(qTerm || qHandle) && (searchingUsers || extraUsers.length > 0) && (
             <div className="pt-2">
-              <div className="px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-zono-muted">
-                {searchingUsers ? 'Searching people...' : 'People on ZONO'}
+              <div className="px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-zono-muted">
+                {searchingUsers && extraUsers.length === 0 ? 'Searching people...' : 'People'}
               </div>
               {extraUsers.map((person) => {
-                const online = isUserOnline(person.id, person.show_online_status, person.is_online);
+                const online = isUserOnline(
+                  person.id,
+                  person.show_online_status,
+                  person.is_online,
+                  person.last_seen_at
+                );
                 return (
                   <button
                     key={person.id}
@@ -606,10 +633,10 @@ export default function DashboardPage() {
                     />
                     <div className="flex-1 min-w-0">
                       <div className="font-semibold text-[15px] text-zono-ink truncate">
-                        {person.display_name}
+                        <HighlightText text={person.display_name} query={searchQuery} />
                       </div>
                       <div className="text-xs text-zono-muted truncate">
-                        @{person.username}
+                        @<HighlightText text={person.username} query={searchQuery} />
                         {person.bio ? ` · ${person.bio}` : ''}
                       </div>
                     </div>
@@ -621,6 +648,57 @@ export default function DashboardPage() {
               })}
             </div>
           )}
+
+          {/* Messages Section (Authorized Conversation Message Hits) */}
+          {(qTerm || qHandle) && messageResults.length > 0 && (
+            <div className="pt-2">
+              <div className="px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-zono-muted">
+                Messages
+              </div>
+              {messageResults.map((msg) => {
+                const conv = convMap.get(msg.conversation_id);
+                const chatName =
+                  conv?.partner_nickname || conv?.other_user?.display_name || 'Private Chat';
+                return (
+                  <Link
+                    key={msg.id}
+                    href={`/chat/${msg.conversation_id}?focusMsg=${encodeURIComponent(msg.id)}`}
+                    className="w-full px-4 py-3 flex items-start gap-3.5 hover:bg-zono-card/55 active:bg-zono-card transition-colors"
+                  >
+                    <div className="w-11 h-11 rounded-full bg-[var(--zono-active-nav-bg)] text-[#075E54] dark:text-[#21C063] flex items-center justify-center shrink-0">
+                      <MessageCircle className="w-5 h-5" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-sm text-zono-ink truncate">{chatName}</span>
+                        <span className="text-[11px] text-zono-muted shrink-0">
+                          {formatListTimestamp(msg.created_at)}
+                        </span>
+                      </div>
+                      <p className="text-xs text-zono-muted line-clamp-1 mt-0.5">
+                        <HighlightText text={msg.content} query={searchQuery} />
+                      </p>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+
+          {/* No Results State During Search */}
+          {(qTerm || qHandle) &&
+            !searchingUsers &&
+            filteredConversations.length === 0 &&
+            extraUsers.length === 0 &&
+            messageResults.length === 0 && (
+              <div className="py-14 px-6 text-center space-y-2">
+                <Search className="w-9 h-9 text-zono-muted mx-auto opacity-50" />
+                <div className="text-sm font-semibold text-zono-ink">No results found</div>
+                <p className="text-xs text-zono-muted max-w-xs mx-auto">
+                  No chats, people, or messages matched &ldquo;{searchQuery.trim()}&rdquo;.
+                </p>
+              </div>
+            )}
         </div>
 
         {/* Premium Floating Green New Chat Button Above Bottom Nav */}

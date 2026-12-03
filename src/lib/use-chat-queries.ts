@@ -2,11 +2,11 @@
 
 import { useEffect, useCallback, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { chatService, ConnectionState } from '@/lib/chat-service';
+import { chatService, ConnectionState, SearchMessageHit } from '@/lib/chat-service';
 import { authFetch } from '@/lib/api-fetch';
 import { queryKeys } from '@/lib/query-provider';
 import { playIncomingMessageFeedback } from '@/lib/notification-sound';
-import { Conversation, Message, CoupleSpace, LoveNote, SpecialDate, Moment } from '@/types/database';
+import { Conversation, Message, Profile, CoupleSpace, LoveNote, SpecialDate, Moment } from '@/types/database';
 
 function mergeMessages(existing: Message[], incoming: Message[]): Message[] {
   const map = new Map<string, Message>();
@@ -86,27 +86,34 @@ export function useConversations(
             typeof window !== 'undefined' &&
             typeof document !== 'undefined' &&
             document.visibilityState === 'visible' &&
-            document.hasFocus() &&
+            (typeof document.hasFocus !== 'function' || document.hasFocus()) &&
             window.location.pathname === `/chat/${msg.conversation_id}`;
 
+          let foundInCache = false;
           queryClient.setQueryData<Conversation[]>(queryKeys.conversations(userId), (old) => {
             if (!old) return old;
-            return old.map((c) => {
-              if (c.id !== msg.conversation_id) return c;
-              const incUnread = msg.sender_id !== userId && !isViewingThisConv ? 1 : 0;
-              return {
-                ...c,
-                last_message: msg,
-                last_message_at: msg.created_at,
-                unread_count: (c.unread_count || 0) + incUnread,
-              };
-            });
+            const idx = old.findIndex((c) => c.id === msg.conversation_id);
+            if (idx === -1) return old;
+            foundInCache = true;
+            const target = old[idx];
+            const incUnread = msg.sender_id !== userId && !isViewingThisConv ? 1 : 0;
+            const updated: Conversation = {
+              ...target,
+              last_message: msg,
+              last_message_at: msg.created_at,
+              unread_count: (target.unread_count || 0) + incUnread,
+            };
+            const rest = [...old];
+            rest.splice(idx, 1);
+            return [updated, ...rest];
           });
 
           if (msg.sender_id !== userId) {
-            chatService.sendAck(msg.conversation_id, 'delivered', [msg.id]);
+            chatService.sendAck(msg.conversation_id, isViewingThisConv ? 'read' : 'delivered', [msg.id]);
           }
-          queryClient.invalidateQueries({ queryKey: queryKeys.conversations(userId) });
+          if (!foundInCache) {
+            queryClient.invalidateQueries({ queryKey: queryKeys.conversations(userId) });
+          }
         }
 
         if (shouldPlayAudio && msg.sender_id !== userId) {
@@ -144,9 +151,21 @@ export function useConversations(
               };
             }
           );
-          if (status === 'read') {
-            queryClient.invalidateQueries({ queryKey: queryKeys.conversations(userId) });
-          }
+
+          queryClient.setQueryData<Conversation[]>(queryKeys.conversations(userId), (old) => {
+            if (!old) return old;
+            return old.map((c) => {
+              if (c.id !== conversationId) return c;
+              const lastMatches = c.last_message && messageIds.includes(c.last_message.id);
+              return {
+                ...c,
+                ...(status === 'read' ? { unread_count: 0 } : {}),
+                ...(lastMatches && c.last_message
+                  ? { last_message: { ...c.last_message, status } }
+                  : {}),
+              };
+            });
+          });
         }
       }
     });
@@ -169,8 +188,8 @@ export function useMessages(
     queryKey: queryKeys.messages(conversationId || ''),
     queryFn: () => chatService.getMessages(conversationId!, { limit: 50 }),
     enabled: !!conversationId,
-    staleTime: 0,
-    refetchOnWindowFocus: true,
+    staleTime: 1000 * 15,
+    refetchOnWindowFocus: false,
     refetchOnReconnect: true,
   });
 
@@ -203,7 +222,12 @@ export function useMessages(
         })
       );
 
-      if (currentUserId && document.visibilityState === 'visible') {
+      const isForeground =
+        typeof document !== 'undefined' &&
+        document.visibilityState === 'visible' &&
+        (typeof document.hasFocus !== 'function' || document.hasFocus());
+
+      if (currentUserId && isForeground) {
         const hasUnread = result.messages.some(
           (m) => m.sender_id !== currentUserId && m.status !== 'read'
         );
@@ -212,7 +236,20 @@ export function useMessages(
         }
       }
       if (currentUserId) {
-        queryClient.invalidateQueries({ queryKey: queryKeys.conversations(currentUserId) });
+        const lastSyncedMsg = result.messages[result.messages.length - 1];
+        queryClient.setQueryData<Conversation[]>(queryKeys.conversations(currentUserId), (old) => {
+          if (!old) return old;
+          return old.map((c) =>
+            c.id === conversationId
+              ? {
+                  ...c,
+                  last_message: lastSyncedMsg || c.last_message,
+                  last_message_at: lastSyncedMsg?.created_at || c.last_message_at,
+                  ...(isForeground ? { unread_count: 0 } : {}),
+                }
+              : c
+          );
+        });
       }
     }
     return result.messages.length;
@@ -236,13 +273,19 @@ export function useMessages(
     return older.hasMore;
   }, [conversationId, queryClient]);
 
-  // Real read ACK whenever visible messages arrive
+  // Real read ACK only when receiver is actively viewing the conversation in foreground
   useEffect(() => {
     if (!conversationId || !currentUserId || !query.data?.messages) return;
+    const isForeground =
+      typeof document !== 'undefined' &&
+      document.visibilityState === 'visible' &&
+      (typeof document.hasFocus !== 'function' || document.hasFocus());
+    if (!isForeground) return;
+
     const hasUnreadIncoming = query.data.messages.some(
       (m) => m.sender_id !== currentUserId && m.status !== 'read'
     );
-    if (hasUnreadIncoming && document.visibilityState === 'visible') {
+    if (hasUnreadIncoming) {
       chatService.sendAck(conversationId, 'read');
     }
   }, [conversationId, currentUserId, query.data?.messages?.length]);
@@ -312,12 +355,15 @@ export function useSendMessage() {
       return saved;
     },
 
-    onMutate: async (params) => {
+    onMutate: (params) => {
       const queryKey = queryKeys.messages(params.conversationId);
-      await queryClient.cancelQueries({ queryKey });
-
       const clientId = params.clientId || `cli_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-      const prevData = queryClient.getQueryData<{ messages: Message[]; hasMore: boolean }>(queryKey);
+      const nowIso = new Date().toISOString();
+
+      const existingList = queryClient.getQueryData<{ messages: Message[]; hasMore: boolean }>(queryKey)?.messages || [];
+      const replyTarget = params.replyToId
+        ? existingList.find((m) => m.id === params.replyToId)
+        : undefined;
 
       const optimisticMsg: Message = {
         id: clientId,
@@ -333,23 +379,43 @@ export function useSendMessage() {
           file_type: att.type,
           file_size: att.size || 0,
           duration_seconds: att.duration_seconds || 0,
-          created_at: new Date().toISOString(),
+          created_at: nowIso,
         })),
         reply_to_id: params.replyToId || null,
+        reply_to: replyTarget
+          ? { id: replyTarget.id, content: replyTarget.content, sender_id: replyTarget.sender_id }
+          : null,
         status: 'sending',
         is_deleted: false,
         reactions: {},
         starred_by: [],
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
+        created_at: nowIso,
+        updated_at: nowIso,
       };
 
+      // Update active conversation & chat list caches synchronously (<10ms instant UI)
       queryClient.setQueryData<{ messages: Message[]; hasMore: boolean }>(queryKey, (old) => ({
         messages: mergeMessages(old?.messages || [], [optimisticMsg]),
         hasMore: old?.hasMore ?? false,
       }));
 
-      return { clientId, conversationId: params.conversationId, params, prevData };
+      queryClient.setQueryData<Conversation[]>(queryKeys.conversations(params.senderId), (old) => {
+        if (!old) return old;
+        const idx = old.findIndex((c) => c.id === params.conversationId);
+        if (idx === -1) return old;
+        const nextConv: Conversation = {
+          ...old[idx],
+          last_message: optimisticMsg,
+          last_message_at: nowIso,
+        };
+        const rest = [...old];
+        rest.splice(idx, 1);
+        return [nextConv, ...rest];
+      });
+
+      void queryClient.cancelQueries({ queryKey });
+
+      return { clientId, conversationId: params.conversationId, params };
     },
 
     onError: (_err, params, context) => {
@@ -375,20 +441,39 @@ export function useSendMessage() {
         hasMore: old?.hasMore ?? false,
       }));
 
-      chatService.broadcastNewMessage(params.conversationId, savedMsg);
-      queryClient.invalidateQueries({ queryKey: queryKeys.conversations(params.senderId) });
+      queryClient.setQueryData<Conversation[]>(queryKeys.conversations(params.senderId), (old) => {
+        if (!old) return old;
+        return old.map((c) =>
+          c.id === params.conversationId
+            ? { ...c, last_message: savedMsg, last_message_at: savedMsg.created_at }
+            : c
+        );
+      });
     },
   });
 }
 
-// 4. Instant People Search Hook
+// 4. Instant People + Authorized Message Search Hook
 export function useSearchUsers(query: string, currentUserId?: string) {
-  const clean = query.trim();
+  const clean = query.replace(/\s+/g, ' ').trim();
+  const handle = clean.replace(/^@+/, '').trim();
   return useQuery({
     queryKey: queryKeys.userSearch(clean, currentUserId),
     queryFn: ({ signal }) => chatService.searchUsers(clean, currentUserId || '', signal),
-    enabled: clean.length > 0 && !!currentUserId,
-    staleTime: 1000 * 30,
+    enabled: handle.length > 0 && !!currentUserId,
+    staleTime: 1000 * 15,
+    placeholderData: (prev) => prev,
+  });
+}
+
+export function useSearchAll(query: string, currentUserId?: string) {
+  const clean = query.replace(/\s+/g, ' ').trim();
+  const handle = clean.replace(/^@+/, '').trim();
+  return useQuery<{ users: Profile[]; messages: SearchMessageHit[] }>({
+    queryKey: ['searchAll', clean.toLowerCase(), currentUserId || ''],
+    queryFn: ({ signal }) => chatService.searchAll(clean, currentUserId || '', signal),
+    enabled: handle.length > 0 && !!currentUserId,
+    staleTime: 1000 * 10,
     placeholderData: (prev) => prev,
   });
 }

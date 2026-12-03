@@ -15,6 +15,19 @@ export interface PresenceEntry {
   onlineAt: string;
 }
 
+export interface SearchMessageHit {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  content: string;
+  created_at: string;
+}
+
+export interface PresenceMeta {
+  synced?: boolean;
+  offlineSelf?: boolean;
+}
+
 export interface RoomHandlers {
   onNewMessage?: (msg: Message) => void;
   onMessageUpdated?: (msg: Message) => void;
@@ -60,10 +73,47 @@ class ChatService {
     } catch {}
   }
 
-  // --- Search Real Users ---
+  // --- Search Real Users & Authorized Messages ---
+  public async searchAll(
+    query: string,
+    currentUserId: string,
+    signal?: AbortSignal
+  ): Promise<{ users: Profile[]; messages: SearchMessageHit[] }> {
+    const clean = query.replace(/\s+/g, ' ').trim();
+    const withoutAt = clean.replace(/^@+/, '').trim();
+    if (!withoutAt) return { users: [], messages: [] };
+
+    try {
+      const params = new URLSearchParams({
+        q: clean,
+        currentUserId: currentUserId || '',
+        includeMessages: '1',
+      });
+
+      const res = await authFetch(`/api/users/search?${params.toString()}`, {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' },
+        signal,
+      });
+
+      if (res.ok) {
+        const json = await res.json();
+        return {
+          users: Array.isArray(json.users) ? json.users : [],
+          messages: Array.isArray(json.messages) ? json.messages : [],
+        };
+      }
+      return { users: [], messages: [] };
+    } catch (err: any) {
+      if (err?.name === 'AbortError') throw err;
+      return { users: [], messages: [] };
+    }
+  }
+
   public async searchUsers(query: string, currentUserId: string, signal?: AbortSignal): Promise<Profile[]> {
-    const clean = query.trim();
-    if (!clean) return [];
+    const clean = query.replace(/\s+/g, ' ').trim();
+    const withoutAt = clean.replace(/^@+/, '').trim();
+    if (!withoutAt) return [];
 
     try {
       const params = new URLSearchParams({
@@ -82,18 +132,9 @@ class ChatService {
         if (Array.isArray(json.users)) return json.users;
       }
 
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('id, username, display_name, avatar_url, bio, is_online, show_online_status, last_seen_at')
-        .eq('discoverable', true)
-        .neq('id', currentUserId)
-        .or(`username.ilike.%${clean.toLowerCase()}%,display_name.ilike.%${clean.toLowerCase()}%`)
-        .limit(20);
-
-      if (error) return [];
-      return (data || []) as Profile[];
+      return [];
     } catch (err: any) {
-      if (err.name === 'AbortError') return [];
+      if (err?.name === 'AbortError') return [];
       return [];
     }
   }
@@ -127,20 +168,27 @@ class ChatService {
         const json = await res.json();
         if (Array.isArray(json.conversations)) {
           const convs = json.conversations;
-          const otherIds = Array.from(
-            new Set(convs.map((c: any) => (c.user1_id === userId ? c.user2_id : c.user1_id)))
-          );
-          const profiles = await Promise.all(otherIds.map((id) => this.getProfileById(id as string)));
+          const missingOtherIds = Array.from(
+            new Set(
+              convs
+                .filter((c: any) => !c.other_user)
+                .map((c: any) => (c.user1_id === userId ? c.user2_id : c.user1_id))
+            )
+          ).filter(Boolean) as string[];
+
           const profilesMap = new Map<string, Profile>();
-          profiles.forEach((p) => {
-            if (p) profilesMap.set(p.id, p);
-          });
+          if (missingOtherIds.length > 0) {
+            const profiles = await Promise.all(missingOtherIds.map((id) => this.getProfileById(id)));
+            profiles.forEach((p) => {
+              if (p) profilesMap.set(p.id, p);
+            });
+          }
 
           return convs.map((c: any) => {
             const otherId = c.user1_id === userId ? c.user2_id : c.user1_id;
             return {
               ...c,
-              other_user: profilesMap.get(otherId),
+              other_user: c.other_user || profilesMap.get(otherId),
             };
           });
         }
@@ -290,10 +338,10 @@ class ChatService {
     } catch {}
   }
 
-  // --- Global Multi-Device Realtime Presence ---
+  // --- Global Multi-Device Realtime Presence (Strict Foreground Visibility) ---
   public joinGlobalPresence(
     userId: string,
-    onPresenceChange: (onlineMap: Map<string, PresenceEntry[]>) => void
+    onPresenceChange: (onlineMap: Map<string, PresenceEntry[]>, meta?: PresenceMeta) => void
   ) {
     if (this.presenceChannel) {
       supabase.removeChannel(this.presenceChannel).catch(() => {});
@@ -307,13 +355,65 @@ class ChatService {
       config: { presence: { key: userId } },
     });
 
+    let subscribed = false;
+    let trackedActive = false;
+    let currentActivity: 'idle' | 'typing' | 'recording_audio' = 'idle';
+    let currentConvId: string | null = null;
+    let lastOfflineBeaconAt = 0;
+    let lastOnlinePingAt = 0;
+
+    const isForegroundVisible = (): boolean => {
+      if (typeof document === 'undefined') return false;
+      const visible = document.visibilityState === 'visible';
+      const netOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+      return visible && netOnline;
+    };
+
     const emitState = () => {
       const state = channel.presenceState<PresenceEntry>();
       const map = new Map<string, PresenceEntry[]>();
+      const nowMs = Date.now();
       Object.entries(state).forEach(([key, entries]) => {
-        map.set(key, entries || []);
+        const fresh = (entries || []).filter((entry) => {
+          if (!entry?.onlineAt) return true;
+          const age = nowMs - new Date(entry.onlineAt).getTime();
+          return Number.isNaN(age) || age < 90_000;
+        });
+        if (fresh.length > 0) {
+          map.set(key, fresh);
+        }
       });
-      onPresenceChange(map);
+      onPresenceChange(map, { synced: subscribed });
+    };
+
+    const goOffline = (useBeacon = true) => {
+      if (trackedActive) {
+        trackedActive = false;
+        channel.untrack().catch(() => {});
+      }
+      if (useBeacon && Date.now() - lastOfflineBeaconAt > 400) {
+        lastOfflineBeaconAt = Date.now();
+        this.sendBeaconOffline();
+      }
+    };
+
+    const goOnline = (forcePing = false) => {
+      if (!subscribed || !isForegroundVisible()) return;
+      this.syncRealtimeAuth();
+      trackedActive = true;
+      channel
+        .track({
+          userId,
+          deviceId: devId,
+          activity: currentActivity,
+          conversationId: currentConvId,
+          onlineAt: new Date().toISOString(),
+        })
+        .catch(() => {});
+      if (forcePing || Date.now() - lastOnlinePingAt > 15_000) {
+        lastOnlinePingAt = Date.now();
+        this.pingServerPresence(true);
+      }
     };
 
     channel
@@ -322,53 +422,98 @@ class ChatService {
       .on('presence', { event: 'leave' }, emitState)
       .subscribe(async (status) => {
         if (status === 'SUBSCRIBED') {
-          await channel.track({
-            userId,
-            deviceId: devId,
-            activity: 'idle',
-            conversationId: null,
-            onlineAt: new Date().toISOString(),
-          });
-          this.pingServerPresence(true);
+          subscribed = true;
+          if (isForegroundVisible()) {
+            goOnline(true);
+          } else {
+            goOffline(true);
+          }
+          emitState();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          subscribed = false;
+          trackedActive = false;
         }
       });
 
     this.presenceChannel = channel;
 
-    const handleVisibilityOrUnload = () => {
+    const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
-        this.sendBeaconOffline();
-      } else {
-        this.syncRealtimeAuth();
-        channel
-          .track({
-            userId,
-            deviceId: devId,
-            activity: 'idle',
-            conversationId: null,
-            onlineAt: new Date().toISOString(),
-          })
-          .catch(() => {});
-        this.pingServerPresence(true);
+        goOffline(true);
+      } else if (isForegroundVisible()) {
+        goOnline(true);
       }
     };
 
-    const handlePageHide = () => {
-      this.sendBeaconOffline();
-      channel.untrack().catch(() => {});
+    const handleFocus = () => {
+      if (isForegroundVisible()) {
+        goOnline(false);
+      }
     };
 
-    window.addEventListener('visibilitychange', handleVisibilityOrUnload);
+    const handleBlur = () => {
+      // Delay slightly to ignore transient focus changes while staying in same app/dialog
+      setTimeout(() => {
+        if (typeof document === 'undefined') return;
+        if (document.visibilityState === 'hidden' || !document.hasFocus()) {
+          goOffline(true);
+        }
+      }, 150);
+    };
+
+    const handlePageHide = () => {
+      goOffline(true);
+    };
+
+    const handlePageShow = () => {
+      if (isForegroundVisible()) {
+        goOnline(true);
+      }
+    };
+
+    const handleOnline = () => {
+      if (isForegroundVisible()) {
+        goOnline(true);
+      }
+    };
+
+    const handleOffline = () => {
+      trackedActive = false;
+      channel.untrack().catch(() => {});
+      onPresenceChange(new Map(), { offlineSelf: true });
+    };
+
+    // Heartbeat keeps server last_seen_at fresh every 22s while foregrounded
+    const heartbeatTimer = setInterval(() => {
+      if (subscribed && isForegroundVisible() && (typeof document.hasFocus !== 'function' || document.hasFocus())) {
+        goOnline(true);
+      }
+    }, 22_000);
+
+    window.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('pageshow', handlePageShow);
+    window.addEventListener('focus', handleFocus);
+    window.addEventListener('blur', handleBlur);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
 
     return () => {
-      window.removeEventListener('visibilitychange', handleVisibilityOrUnload);
+      clearInterval(heartbeatTimer);
+      window.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('pagehide', handlePageHide);
-      channel.untrack().catch(() => {});
+      window.removeEventListener('pageshow', handlePageShow);
+      window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('blur', handleBlur);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      goOffline(false);
       supabase.removeChannel(channel).catch(() => {});
       if (this.presenceChannel === channel) this.presenceChannel = null;
     };
   }
+
+  private lastActivityTrackAt = 0;
 
   public updatePresenceActivity(
     userId: string,
@@ -376,6 +521,15 @@ class ChatService {
     conversationId: string | null = null
   ) {
     if (!this.presenceChannel) return;
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+
+    const now = Date.now();
+    if (activity === 'typing' && now - this.lastActivityTrackAt < 1200) {
+      return;
+    }
+    this.lastActivityTrackAt = now;
+
     this.presenceChannel
       .track({
         userId,
@@ -400,11 +554,21 @@ class ChatService {
   private async sendBeaconOffline() {
     try {
       const token = await getAccessToken();
-      if (!token || typeof navigator === 'undefined' || !navigator.sendBeacon) return;
-      const blob = new Blob([JSON.stringify({ isOnline: false, token })], {
-        type: 'application/json',
-      });
-      navigator.sendBeacon('/api/presence', blob);
+      if (!token) return;
+      const payload = JSON.stringify({ isOnline: false, token });
+      const sent =
+        typeof navigator !== 'undefined' &&
+        typeof navigator.sendBeacon === 'function' &&
+        navigator.sendBeacon('/api/presence', new Blob([payload], { type: 'application/json' }));
+
+      if (!sent && typeof fetch === 'function') {
+        fetch('/api/presence', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+          keepalive: true,
+        }).catch(() => {});
+      }
     } catch {}
   }
 

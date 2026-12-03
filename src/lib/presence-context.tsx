@@ -1,13 +1,21 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import { chatService, PresenceEntry } from '@/lib/chat-service';
+import { isDbOnlineFresh } from '@/lib/presence-utils';
 
 interface PresenceContextType {
   onlineUsers: Map<string, PresenceEntry[]>;
-  isUserOnline: (userId?: string, showOnlineStatus?: boolean, fallbackOnline?: boolean) => boolean;
+  presenceSynced: boolean;
+  isUserOnline: (
+    userId?: string,
+    showOnlineStatus?: boolean,
+    fallbackOnline?: boolean,
+    fallbackLastSeenAt?: string | null
+  ) => boolean;
   getUserActivity: (userId?: string, conversationId?: string) => 'idle' | 'typing' | 'recording_audio';
+  getLastSeenOverride: (userId?: string) => string | undefined;
 }
 
 const PresenceContext = createContext<PresenceContextType | undefined>(undefined);
@@ -15,30 +23,73 @@ const PresenceContext = createContext<PresenceContextType | undefined>(undefined
 export function PresenceProvider({ children }: { children: React.ReactNode }) {
   const { currentUser } = useAuth();
   const [onlineUsers, setOnlineUsers] = useState<Map<string, PresenceEntry[]>>(new Map());
+  const [presenceSynced, setPresenceSynced] = useState(false);
+  const [lastSeenOverrides, setLastSeenOverrides] = useState<Map<string, string>>(new Map());
+  const prevOnlineIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (!currentUser?.id) {
       setOnlineUsers(new Map());
+      setPresenceSynced(false);
+      prevOnlineIdsRef.current = new Set();
       return;
     }
 
-    const leave = chatService.joinGlobalPresence(currentUser.id, (map) => {
-      setOnlineUsers(new Map(map));
+    const leave = chatService.joinGlobalPresence(currentUser.id, (map, meta) => {
+      const nextMap = new Map(map);
+      const nextOnlineIds = new Set<string>();
+      nextMap.forEach((entries, uid) => {
+        if (entries && entries.length > 0) nextOnlineIds.add(uid);
+      });
+
+      // Record immediate offline timestamp whenever any peer leaves foreground presence
+      const prevIds = prevOnlineIdsRef.current;
+      const justLeft: string[] = [];
+      prevIds.forEach((uid) => {
+        if (!nextOnlineIds.has(uid)) justLeft.push(uid);
+      });
+      if (justLeft.length > 0) {
+        const nowIso = new Date().toISOString();
+        setLastSeenOverrides((prev) => {
+          const copy = new Map(prev);
+          justLeft.forEach((uid) => copy.set(uid, nowIso));
+          return copy;
+        });
+      }
+      prevOnlineIdsRef.current = nextOnlineIds;
+
+      setOnlineUsers(nextMap);
+      if (meta?.synced) {
+        setPresenceSynced(true);
+      } else if (meta?.offlineSelf) {
+        setPresenceSynced(false);
+      }
     });
 
     return () => {
       leave();
+      setPresenceSynced(false);
     };
   }, [currentUser?.id]);
 
   const isUserOnline = useCallback(
-    (userId?: string, showOnlineStatus = true, fallbackOnline = false) => {
+    (
+      userId?: string,
+      showOnlineStatus = true,
+      fallbackOnline = false,
+      fallbackLastSeenAt?: string | null
+    ) => {
       if (!userId || showOnlineStatus === false) return false;
       const entries = onlineUsers.get(userId);
       if (entries && entries.length > 0) return true;
-      return Boolean(fallbackOnline);
+
+      // Once Realtime Presence is synchronized, trust live channel state exclusively
+      if (presenceSynced) return false;
+
+      // Before Realtime finishes connecting, honor DB status only if heartbeat is fresh (<45s)
+      return isDbOnlineFresh(fallbackOnline, fallbackLastSeenAt, showOnlineStatus);
     },
-    [onlineUsers]
+    [onlineUsers, presenceSynced]
   );
 
   const getUserActivity = useCallback(
@@ -55,8 +106,15 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
     [onlineUsers]
   );
 
+  const getLastSeenOverride = useCallback(
+    (userId?: string) => (userId ? lastSeenOverrides.get(userId) : undefined),
+    [lastSeenOverrides]
+  );
+
   return (
-    <PresenceContext.Provider value={{ onlineUsers, isUserOnline, getUserActivity }}>
+    <PresenceContext.Provider
+      value={{ onlineUsers, presenceSynced, isUserOnline, getUserActivity, getLastSeenOverride }}
+    >
       {children}
     </PresenceContext.Provider>
   );

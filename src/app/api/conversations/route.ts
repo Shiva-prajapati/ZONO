@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { requireAuthenticatedUser, verifyConversationParticipant } from '@/lib/api-auth';
+import { isDbOnlineFresh } from '@/lib/presence-utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -117,15 +118,44 @@ export async function GET(request: Request) {
     }
 
     const convIds = (convData || []).map((c: any) => c.id);
+    const otherIds = Array.from(
+      new Set(
+        (convData || []).map((c: any) => (c.user1_id === user.id ? c.user2_id : c.user1_id))
+      )
+    ).filter(Boolean) as string[];
+
     const memberMap = new Map<string, any>();
-    if (convIds.length > 0) {
-      const { data: members } = await supabaseAdmin
-        .from('conversation_members')
-        .select('conversation_id, is_muted, is_favorite, wallpaper, partner_nickname')
-        .eq('user_id', user.id)
-        .in('conversation_id', convIds);
-      (members || []).forEach((m: any) => memberMap.set(m.conversation_id, m));
-    }
+    const profileMap = new Map<string, any>();
+
+    await Promise.all([
+      convIds.length > 0
+        ? supabaseAdmin
+            .from('conversation_members')
+            .select('conversation_id, is_muted, is_favorite, wallpaper, partner_nickname')
+            .eq('user_id', user.id)
+            .in('conversation_id', convIds)
+            .then(({ data }) => {
+              (data || []).forEach((m: any) => memberMap.set(m.conversation_id, m));
+            })
+        : Promise.resolve(),
+      otherIds.length > 0
+        ? supabaseAdmin
+            .from('profiles')
+            .select(
+              'id, username, display_name, avatar_url, bio, is_online, show_online_status, show_last_seen, show_read_receipts, last_seen_at'
+            )
+            .in('id', otherIds)
+            .then(({ data }) => {
+              (data || []).forEach((p: any) => {
+                profileMap.set(p.id, {
+                  ...p,
+                  is_online: isDbOnlineFresh(p.is_online, p.last_seen_at, p.show_online_status),
+                  last_seen_at: p.show_last_seen === false ? undefined : p.last_seen_at,
+                });
+              });
+            })
+        : Promise.resolve(),
+    ]);
 
     const formatted = (convData || []).map((c: any) => {
       const convMsgs = (c.messages || [])
@@ -139,12 +169,14 @@ export async function GET(request: Request) {
       const lastMsg = convMsgs.length > 0 ? convMsgs[convMsgs.length - 1] : undefined;
       const unreadCount = convMsgs.filter((m: any) => m.sender_id !== user.id && m.status !== 'read').length;
       const mem = memberMap.get(c.id);
+      const otherId = c.user1_id === user.id ? c.user2_id : c.user1_id;
 
       return {
         ...c,
         messages: convMsgs.slice(-1),
         last_message: lastMsg,
         unread_count: unreadCount,
+        other_user: profileMap.get(otherId) || undefined,
         is_muted: mem?.is_muted ?? false,
         is_favorite: mem?.is_favorite ?? false,
         wallpaper: mem?.wallpaper || 'romantic-default',

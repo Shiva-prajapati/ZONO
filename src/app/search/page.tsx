@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useMemo, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -10,14 +10,17 @@ import {
   User,
   X,
   Loader2,
-  Sparkles,
+  MessageSquare,
 } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar';
+import { HighlightText } from '@/components/ui/HighlightText';
 import { useAuth } from '@/lib/auth-context';
 import { usePresence } from '@/lib/presence-context';
 import { chatService } from '@/lib/chat-service';
-import { useSearchUsers } from '@/lib/use-chat-queries';
+import { useConversations, useSearchAll } from '@/lib/use-chat-queries';
+import { formatMessagePreview } from '@/lib/call-config';
+import { normalizeSearchInput } from '@/lib/presence-utils';
 import { Profile } from '@/types/database';
 
 function SearchContent() {
@@ -25,40 +28,69 @@ function SearchContent() {
   const searchParams = useSearchParams();
   const initialQuery = searchParams.get('q') || '';
 
-  const { currentUser } = useAuth();
+  const { currentUser, blockedUserIds } = useAuth();
   const { isUserOnline } = usePresence();
+  const { data: conversations = [] } = useConversations(currentUser?.id);
+
   const [query, setQuery] = useState(initialQuery);
   const [debouncedQuery, setDebouncedQuery] = useState(initialQuery);
   const [chatStartingId, setChatStartingId] = useState<string | null>(null);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  // 180ms Debounce keystroke before triggering TanStack Query
+  // 160ms debounce for server search while local chats match instantaneously
   useEffect(() => {
     const timer = setTimeout(() => {
-      setDebouncedQuery(query.trim());
-    }, 180);
+      setDebouncedQuery(query);
+    }, 160);
     return () => clearTimeout(timer);
   }, [query]);
 
-  // TanStack Query for caching, cancellation, and background synchronization
-  const { data: searchResults, isLoading, isFetching } = useSearchUsers(
-    debouncedQuery,
-    currentUser?.id
-  );
+  const { term, handleTerm } = useMemo(() => normalizeSearchInput(query), [query]);
+  const debouncedNorm = useMemo(() => normalizeSearchInput(debouncedQuery), [debouncedQuery]);
 
-  const results: Profile[] = searchResults || [];
-  const isSearching = isFetching || (query.trim() !== debouncedQuery && query.trim().length > 0);
-  const hasSearched = debouncedQuery.length > 0;
+  // Synchronous local search across existing conversations
+  const matchingChats = useMemo(() => {
+    if (!term && !handleTerm) return [];
+    return conversations.filter((conv) => {
+      const other = conv.other_user;
+      if (other?.id && blockedUserIds.includes(other.id)) return false;
+      const dname = (conv.partner_nickname || other?.display_name || '').toLowerCase();
+      const uname = (other?.username || '').toLowerCase();
+      const lastText = formatMessagePreview(conv.last_message?.content).toLowerCase();
+      return (
+        dname.includes(term) ||
+        (handleTerm ? uname.includes(handleTerm) : uname.includes(term)) ||
+        lastText.includes(term)
+      );
+    });
+  }, [conversations, blockedUserIds, term, handleTerm]);
 
-  // Clear query button
+  const { data: serverData, isFetching } = useSearchAll(debouncedQuery, currentUser?.id);
+  const peopleResults: Profile[] = useMemo(() => {
+    const raw = serverData?.users || [];
+    return raw.filter((u) => u.id !== currentUser?.id && !blockedUserIds.includes(u.id));
+  }, [serverData?.users, currentUser?.id, blockedUserIds]);
+
+  const messageResults = serverData?.messages || [];
+
+  const convMap = useMemo(() => {
+    const m = new Map<string, (typeof conversations)[number]>();
+    conversations.forEach((c) => m.set(c.id, c));
+    return m;
+  }, [conversations]);
+
+  const isTypingDebounce = query.trim() !== debouncedQuery.trim() && Boolean(term || handleTerm);
+  const isSearching = (isFetching || isTypingDebounce) && peopleResults.length === 0 && messageResults.length === 0;
+  const hasQuery = Boolean(debouncedNorm.term || debouncedNorm.handleTerm);
+  const totalResults = matchingChats.length + peopleResults.length + messageResults.length;
+
   const handleClear = () => {
     setQuery('');
     setDebouncedQuery('');
     inputRef.current?.focus();
   };
 
-  // Send Message button handler
   const handleStartChat = async (targetUserId: string) => {
     if (!currentUser) {
       router.push('/login');
@@ -70,8 +102,7 @@ function SearchContent() {
     try {
       const conv = await chatService.getOrCreateConversation(currentUser.id, targetUserId);
       router.push(`/chat/${conv.id}`);
-    } catch (err) {
-      console.error('Error starting conversation:', err);
+    } catch {
       router.push(`/chat?with=${targetUserId}`);
     } finally {
       setChatStartingId(null);
@@ -79,151 +110,228 @@ function SearchContent() {
   };
 
   return (
-    <div className="max-w-2xl mx-auto space-y-5 px-1 sm:px-0">
-      {/* Page Header */}
+    <div className="max-w-2xl mx-auto space-y-4 px-1 sm:px-0">
       <div className="space-y-1">
-        <h1 className="text-xl sm:text-2xl font-bold text-zono-ink flex items-center gap-2">
-          <span>Search People</span>
-          <Sparkles className="w-4 h-4 text-zono-neonPink" />
-        </h1>
+        <h1 className="text-xl sm:text-2xl font-bold text-zono-ink">Search ZONO</h1>
         <p className="text-xs text-zono-muted">
-          Type any username or name to instantly find and connect with your special someone.
+          Find people by name or @username, existing chats, and private messages instantly.
         </p>
       </div>
 
-      {/* Instagram-Style Search Bar */}
-      <div className="relative flex items-center">
-        <Search className="absolute left-4 w-4 h-4 text-zono-muted pointer-events-none" />
+      {/* WhatsApp-Style Search Bar */}
+      <div className="relative flex items-center rounded-full bg-zono-card px-4 h-11 border border-zono-border focus-within:border-[#21C063] transition-colors">
+        <Search className="w-4 h-4 text-zono-muted shrink-0 mr-2.5" />
         <input
           ref={inputRef}
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by username or name (e.g. shiva, vansh)..."
-          className="w-full pl-11 pr-12 py-3 bg-zono-surface/90 text-zono-softWhite placeholder-zono-muted/70 text-sm rounded-2xl border border-zono-border/80 focus:outline-none focus:border-zono-neonPink focus:ring-1 focus:ring-zono-neonPink shadow-lg transition-all"
+          placeholder="Search @username, name, chats, or messages"
+          className="flex-1 min-w-0 bg-transparent text-sm text-zono-ink placeholder:text-zono-muted focus:outline-none"
           autoFocus
         />
-        <div className="absolute right-3.5 flex items-center gap-1.5">
-          {isSearching ? (
-            <Loader2 className="w-4 h-4 text-zono-neonPink animate-spin" />
+        <div className="flex items-center gap-1.5 ml-2 shrink-0">
+          {isFetching ? (
+            <Loader2 className="w-4 h-4 text-[#21C063] animate-spin" />
           ) : query ? (
             <button
               type="button"
               onClick={handleClear}
-              className="p-1 rounded-full bg-zono-card hover:bg-zono-cardHover text-zono-muted hover:text-zono-ink transition-colors"
+              className="p-1 rounded-full hover:bg-zono-cardHover text-zono-muted hover:text-zono-ink transition-colors"
+              aria-label="Clear search"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-4 h-4" />
             </button>
           ) : null}
         </div>
       </div>
 
-      {/* Privacy Notice Pill */}
-      <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-zono-surface/50 border border-zono-border/40 text-[11px] text-zono-muted">
-        <Shield className="w-3.5 h-3.5 text-zono-neonPink shrink-0" />
-        <span>
-          Only discoverable accounts appear in search. Mobile numbers are always strictly private.
-        </span>
+      {/* Privacy Notice */}
+      <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-zono-surface/70 border border-zono-border text-[11px] text-zono-muted">
+        <Shield className="w-3.5 h-3.5 text-[#075E54] dark:text-[#21C063] shrink-0" />
+        <span>Only discoverable accounts &amp; your authorized messages appear in search.</span>
       </div>
 
-      {/* Search Results / States */}
-      {isSearching && results.length === 0 ? (
-        // Skeleton Loading State
-        <div className="space-y-2.5">
+      {/* States & Categorized Results */}
+      {isSearching && matchingChats.length === 0 ? (
+        <div className="space-y-2">
           {[1, 2, 3].map((i) => (
             <div
               key={i}
-              className="flex items-center justify-between p-3.5 rounded-2xl bg-zono-surface/60 border border-zono-border/40 animate-pulse"
+              className="flex items-center justify-between p-3 rounded-2xl bg-zono-surface border border-zono-border animate-pulse"
             >
               <div className="flex items-center gap-3">
                 <div className="w-11 h-11 rounded-full bg-zono-card" />
                 <div className="space-y-1.5">
-                  <div className="w-28 h-3.5 rounded-md bg-zono-card" />
-                  <div className="w-20 h-2.5 rounded-md bg-zono-card/70" />
+                  <div className="w-28 h-3.5 rounded bg-zono-card" />
+                  <div className="w-20 h-2.5 rounded bg-zono-card" />
                 </div>
               </div>
-              <div className="w-20 h-8 rounded-xl bg-zono-card" />
+              <div className="w-20 h-8 rounded-full bg-zono-card" />
             </div>
           ))}
         </div>
-      ) : hasSearched && results.length === 0 ? (
-        // No Results Found State
-        <div className="text-center py-10 px-6 rounded-3xl bg-zono-surface/40 border border-zono-border/50 space-y-3">
+      ) : hasQuery && !isSearching && totalResults === 0 ? (
+        <div className="text-center py-12 px-6 rounded-3xl bg-zono-surface border border-zono-border space-y-2.5">
           <div className="w-12 h-12 mx-auto rounded-full bg-zono-card flex items-center justify-center text-zono-muted">
             <User className="w-6 h-6" />
           </div>
-          <h3 className="text-sm font-bold text-zono-ink">No user found</h3>
+          <h3 className="text-sm font-bold text-zono-ink">No results found</h3>
           <p className="text-xs text-zono-muted max-w-xs mx-auto">
-            We couldn't find anyone matching &ldquo;{debouncedQuery}&rdquo;. Check spelling or try a partial username.
+            Nothing matched &ldquo;{query.trim()}&rdquo;. Check the spelling or try a shorter keyword.
           </p>
         </div>
-      ) : results.length > 0 ? (
-        // Search Results List
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between px-1 text-[11px] text-zono-muted">
-            <span>{results.length} {results.length === 1 ? 'person' : 'people'} found</span>
-            <span className="text-zono-neonPink font-medium">Instant Results</span>
-          </div>
-
-          {results.map((user) => (
-            <div
-              key={user.id}
-              className="flex items-center justify-between p-3 sm:p-3.5 rounded-2xl bg-zono-surface/80 border border-zono-border/70 hover:border-zono-neonPink/50 transition-all shadow-sm group hover:bg-zono-surface"
-            >
-              <Link
-                href={`/profile/${user.id}`}
-                className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer"
-              >
-                {/* Avatar with gradient ring */}
-                <ProfileAvatar
-                  avatarUrl={user.avatar_url}
-                  name={user.display_name}
-                  size="md"
-                  isOnline={isUserOnline(user.id, user.show_online_status, user.is_online)}
-                  showOnlineBadge={true}
-                />
-
-                {/* User Info */}
-                <div className="min-w-0 flex-1">
-                  <div className="font-bold text-sm text-zono-ink group-hover:text-zono-neonPink transition-colors truncate">
-                    {user.display_name}
-                  </div>
-                  <div className="text-xs text-zono-neonPink font-medium truncate">
-                    @{user.username}
-                  </div>
-                  {user.bio ? (
-                    <div className="text-[11px] text-zono-muted truncate max-w-xs">{user.bio}</div>
-                  ) : null}
-                </div>
-              </Link>
-
-              {/* Action Buttons */}
-              <div className="flex items-center gap-2 shrink-0 ml-3">
-                <Link
-                  href={`/profile/${user.id}`}
-                  className="px-3 py-1.5 rounded-xl bg-zono-card hover:bg-zono-cardHover text-xs font-semibold text-zono-softWhite border border-zono-border/60 transition-colors flex items-center gap-1"
-                >
-                  <span>View</span>
-                </Link>
-
-                <button
-                  type="button"
-                  onClick={() => handleStartChat(user.id)}
-                  disabled={chatStartingId === user.id}
-                  className="neon-btn-primary px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-50"
-                >
-                  {chatStartingId === user.id ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <MessageCircle className="w-3.5 h-3.5" />
-                  )}
-                  <span>Message</span>
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
       ) : null}
+
+      {/* 1. CHATS */}
+      {matchingChats.length > 0 && (
+        <section className="space-y-1.5">
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-zono-muted px-1">
+            Chats ({matchingChats.length})
+          </h2>
+          <div className="divide-y divide-zono-border/40 rounded-2xl bg-zono-surface border border-zono-border overflow-hidden">
+            {matchingChats.map((conv) => {
+              const other = conv.other_user;
+              const name = conv.partner_nickname || other?.display_name || 'Private Chat';
+              const online = isUserOnline(other?.id, other?.show_online_status, other?.is_online, other?.last_seen_at);
+              return (
+                <Link
+                  key={conv.id}
+                  href={`/chat/${conv.id}`}
+                  className="flex items-center gap-3 px-3.5 py-2.5 hover:bg-zono-cardHover transition-colors"
+                >
+                  <ProfileAvatar
+                    avatarUrl={other?.avatar_url}
+                    name={name}
+                    size="md"
+                    isOnline={online}
+                    showOnlineBadge={true}
+                    borderGradient={false}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold text-sm text-zono-ink truncate">
+                      <HighlightText text={name} query={query} />
+                    </div>
+                    <div className="text-xs text-zono-muted truncate">
+                      @{other?.username ? <HighlightText text={other.username} query={query} /> : 'chat'}
+                    </div>
+                  </div>
+                  <span className="text-xs font-semibold text-[#075E54] dark:text-[#21C063] shrink-0">
+                    Open
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* 2. PEOPLE */}
+      {peopleResults.length > 0 && (
+        <section className="space-y-1.5">
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-zono-muted px-1">
+            People ({peopleResults.length})
+          </h2>
+          <div className="divide-y divide-zono-border/40 rounded-2xl bg-zono-surface border border-zono-border overflow-hidden">
+            {peopleResults.map((user) => {
+              const online = isUserOnline(user.id, user.show_online_status, user.is_online, user.last_seen_at);
+              return (
+                <div
+                  key={user.id}
+                  className="flex items-center justify-between px-3.5 py-2.5 hover:bg-zono-cardHover transition-colors gap-2"
+                >
+                  <Link
+                    href={`/profile/${user.id}`}
+                    className="flex items-center gap-3 min-w-0 flex-1"
+                  >
+                    <ProfileAvatar
+                      avatarUrl={user.avatar_url}
+                      name={user.display_name}
+                      size="md"
+                      isOnline={online}
+                      showOnlineBadge={true}
+                      borderGradient={false}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold text-sm text-zono-ink truncate">
+                        <HighlightText text={user.display_name} query={query} />
+                      </div>
+                      <div className="text-xs text-[#075E54] dark:text-[#21C063] truncate">
+                        @<HighlightText text={user.username} query={query} />
+                      </div>
+                      {user.bio ? (
+                        <div className="text-[11px] text-zono-muted truncate max-w-xs">{user.bio}</div>
+                      ) : null}
+                    </div>
+                  </Link>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Link
+                      href={`/profile/${user.id}`}
+                      className="px-3 py-1.5 rounded-full bg-zono-card hover:bg-zono-cardHover text-xs font-semibold text-zono-ink border border-zono-border transition-colors"
+                    >
+                      View
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => handleStartChat(user.id)}
+                      disabled={chatStartingId === user.id}
+                      className="neon-btn-primary px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1 disabled:opacity-50"
+                    >
+                      {chatStartingId === user.id ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <MessageCircle className="w-3.5 h-3.5" />
+                      )}
+                      <span>Message</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* 3. MESSAGES */}
+      {messageResults.length > 0 && (
+        <section className="space-y-1.5">
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-zono-muted px-1">
+            Messages ({messageResults.length})
+          </h2>
+          <div className="divide-y divide-zono-border/40 rounded-2xl bg-zono-surface border border-zono-border overflow-hidden">
+            {messageResults.map((msg) => {
+              const conv = convMap.get(msg.conversation_id);
+              const chatName =
+                conv?.partner_nickname || conv?.other_user?.display_name || 'Private Chat';
+              const dateLabel = new Date(msg.created_at).toLocaleDateString([], {
+                month: 'short',
+                day: 'numeric',
+              });
+              return (
+                <Link
+                  key={msg.id}
+                  href={`/chat/${msg.conversation_id}?focusMsg=${encodeURIComponent(msg.id)}`}
+                  className="flex items-start gap-3 px-3.5 py-2.5 hover:bg-zono-cardHover transition-colors"
+                >
+                  <div className="w-9 h-9 rounded-full bg-[var(--zono-active-nav-bg)] text-[#075E54] dark:text-[#21C063] flex items-center justify-center shrink-0 mt-0.5">
+                    <MessageSquare className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-zono-ink truncate">{chatName}</span>
+                      <span className="text-[10px] text-zono-muted shrink-0">{dateLabel}</span>
+                    </div>
+                    <p className="text-xs text-zono-muted line-clamp-2 mt-0.5">
+                      <HighlightText text={msg.content} query={query} />
+                    </p>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
@@ -234,7 +342,7 @@ export default function SearchPage() {
       <Suspense
         fallback={
           <div className="py-20 flex justify-center items-center">
-            <div className="w-8 h-8 rounded-full border-2 border-zono-neonPink border-t-transparent animate-spin" />
+            <div className="w-8 h-8 rounded-full border-2 border-[#21C063] border-t-transparent animate-spin" />
           </div>
         }
       >

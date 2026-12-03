@@ -117,9 +117,10 @@ export function ChatView({ conversationId }: ChatViewProps) {
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
   const withUserId = searchParams ? searchParams.get('with') : null;
+  const focusMsgId = searchParams ? searchParams.get('focusMsg') : null;
   const { currentUser, blockedUserIds, blockUser, unblockUser, settings } = useAuth();
   const { resolvedTheme } = useTheme();
-  const { isUserOnline, getUserActivity } = usePresence();
+  const { isUserOnline, getUserActivity, getLastSeenOverride } = usePresence();
   const { setHasPendingMessages } = usePWA();
   const { startCall, callStatus } = useCall();
 
@@ -168,6 +169,8 @@ export function ChatView({ conversationId }: ChatViewProps) {
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const lastTypingBroadcastRef = useRef<number>(0);
+  const scrolledFocusRef = useRef<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -405,11 +408,11 @@ export function ChatView({ conversationId }: ChatViewProps) {
         );
 
         if (newMsg.sender_id !== currentUser.id) {
-          if (document.visibilityState === 'visible') {
-            chatService.sendAck(convId, 'read', [newMsg.id]);
-          } else {
-            chatService.sendAck(convId, 'delivered', [newMsg.id]);
-          }
+          const isForeground =
+            typeof document !== 'undefined' &&
+            document.visibilityState === 'visible' &&
+            (typeof document.hasFocus !== 'function' || document.hasFocus());
+          chatService.sendAck(convId, isForeground ? 'read' : 'delivered', [newMsg.id]);
           if (!isNearBottomRef.current) {
             setNewMsgWhileUpCount((c) => c + 1);
           }
@@ -461,9 +464,23 @@ export function ChatView({ conversationId }: ChatViewProps) {
       },
     });
 
-    chatService.sendAck(convId, 'read');
+    const markForegroundRead = () => {
+      if (
+        typeof document !== 'undefined' &&
+        document.visibilityState === 'visible' &&
+        (typeof document.hasFocus !== 'function' || document.hasFocus())
+      ) {
+        chatService.sendAck(convId, 'read');
+      }
+    };
+
+    markForegroundRead();
+    window.addEventListener('focus', markForegroundRead);
+    document.addEventListener('visibilitychange', markForegroundRead);
 
     return () => {
+      window.removeEventListener('focus', markForegroundRead);
+      document.removeEventListener('visibilitychange', markForegroundRead);
       unsubscribe();
       setPartnerActivity('idle');
     };
@@ -569,10 +586,15 @@ export function ChatView({ conversationId }: ChatViewProps) {
     }
 
     if (!activeConv || !currentUser || editingMsg) return;
-    chatService.sendRoomActivity(activeConv.id, currentUser.id, 'typing');
+    const now = Date.now();
+    if (now - lastTypingBroadcastRef.current >= 1400) {
+      lastTypingBroadcastRef.current = now;
+      chatService.sendRoomActivity(activeConv.id, currentUser.id, 'typing');
+    }
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     typingTimeoutRef.current = setTimeout(() => {
       if (activeConv && currentUser) {
+        lastTypingBroadcastRef.current = 0;
         chatService.sendRoomActivity(activeConv.id, currentUser.id, 'idle');
       }
     }, 2000);
@@ -638,6 +660,23 @@ export function ChatView({ conversationId }: ChatViewProps) {
     const currentMedia = stagedMedia;
     if (!content && !currentMedia) return;
 
+    // Clear input & UI state immediately so outgoing message renders within <50ms
+    setInputMessage('');
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(`zono_draft_${activeConv.id}`);
+    }
+    const replyId = replyingTo?.id;
+    setReplyingTo(null);
+    setShowEmojiPicker(false);
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+      typingTimeoutRef.current = null;
+    }
+    if (lastTypingBroadcastRef.current > 0) {
+      lastTypingBroadcastRef.current = 0;
+      chatService.sendRoomActivity(activeConv.id, currentUser.id, 'idle');
+    }
+
     let attachments: any[] | undefined;
     if (currentMedia) {
       const url = await uploadStagedFile(currentMedia);
@@ -654,15 +693,6 @@ export function ChatView({ conversationId }: ChatViewProps) {
       setStagedMedia(null);
     }
 
-    setInputMessage('');
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem(`zono_draft_${activeConv.id}`);
-    }
-    const replyId = replyingTo?.id;
-    setReplyingTo(null);
-    setShowEmojiPicker(false);
-    chatService.sendRoomActivity(activeConv.id, currentUser.id, 'idle');
-
     const clientId = `cli_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const defaultCaption =
       attachments?.[0]?.type === 'image'
@@ -675,28 +705,34 @@ export function ChatView({ conversationId }: ChatViewProps) {
         ? `📎 ${attachments[0].name}`
         : '';
 
-    try {
-      await sendMessageMutation.mutateAsync({
+    const finalContent = content || defaultCaption;
+
+    // Trigger optimistic mutation non-blocking so keyboard stays responsive for rapid messaging
+    sendMessageMutation.mutate(
+      {
         conversationId: activeConv.id,
         senderId: currentUser.id,
-        content: content || defaultCaption,
+        content: finalContent,
         attachments,
         replyToId: replyId,
         clientId,
-      });
-    } catch {
-      retryQueueRef.current.set(clientId, {
-        id: clientId,
-        client_id: clientId,
-        conversation_id: activeConv.id,
-        sender_id: currentUser.id,
-        content: content || defaultCaption,
-        reply_to_id: replyId || null,
-        status: 'failed',
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      });
-    }
+      },
+      {
+        onError: () => {
+          retryQueueRef.current.set(clientId, {
+            id: clientId,
+            client_id: clientId,
+            conversation_id: activeConv.id,
+            sender_id: currentUser.id,
+            content: finalContent,
+            reply_to_id: replyId || null,
+            status: 'failed',
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          });
+        },
+      }
+    );
   };
 
   const handleVoiceRecorded = async (file: File, durationSeconds: number) => {
@@ -707,23 +743,21 @@ export function ChatView({ conversationId }: ChatViewProps) {
       return;
     }
     const clientId = `cli_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    await sendMessageMutation
-      .mutateAsync({
-        conversationId: activeConv.id,
-        senderId: currentUser.id,
-        content: `🎤 Voice message (${Math.floor(durationSeconds / 60)}:${durationSeconds % 60 < 10 ? '0' : ''}${durationSeconds % 60})`,
-        attachments: [
-          {
-            url: res.url,
-            name: file.name,
-            type: 'audio',
-            size: file.size,
-            duration_seconds: durationSeconds,
-          },
-        ],
-        clientId,
-      })
-      .catch(() => {});
+    sendMessageMutation.mutate({
+      conversationId: activeConv.id,
+      senderId: currentUser.id,
+      content: `🎤 Voice message (${Math.floor(durationSeconds / 60)}:${durationSeconds % 60 < 10 ? '0' : ''}${durationSeconds % 60})`,
+      attachments: [
+        {
+          url: res.url,
+          name: file.name,
+          type: 'audio',
+          size: file.size,
+          duration_seconds: durationSeconds,
+        },
+      ],
+      clientId,
+    });
   };
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -745,34 +779,31 @@ export function ChatView({ conversationId }: ChatViewProps) {
     const previewUrl = type === 'image' || type === 'video' ? URL.createObjectURL(file) : '';
     setStagedMedia({ file, previewUrl, type, progress: 0, uploading: false });
     if (fileInputRef.current) fileInputRef.current.value = '';
+    if (cameraInputRef.current) cameraInputRef.current.value = '';
     textareaRef.current?.focus();
   };
 
   const handleRetryMessage = async (msg: Message) => {
     if (!activeConv || !currentUser) return;
     retryQueueRef.current.delete(msg.id);
-    await sendMessageMutation
-      .mutateAsync({
-        conversationId: msg.conversation_id,
-        senderId: currentUser.id,
-        content: msg.content,
-        replyToId: msg.reply_to_id || undefined,
-        clientId: msg.client_id || msg.id,
-      })
-      .catch(() => {});
+    sendMessageMutation.mutate({
+      conversationId: msg.conversation_id,
+      senderId: currentUser.id,
+      content: msg.content,
+      replyToId: msg.reply_to_id || undefined,
+      clientId: msg.client_id || msg.id,
+    });
   };
 
   const handleSendGesture = async (gesture: 'heart' | 'hug') => {
     if (!activeConv || !currentUser) return;
     triggerFloatingAnimation(gesture);
     chatService.sendVirtualGesture(activeConv.id, currentUser.id, gesture);
-    await sendMessageMutation
-      .mutateAsync({
-        conversationId: activeConv.id,
-        senderId: currentUser.id,
-        content: gesture === 'heart' ? '❤️ Sent a virtual heart' : '🤗 Sent a warm virtual hug',
-      })
-      .catch(() => {});
+    sendMessageMutation.mutate({
+      conversationId: activeConv.id,
+      senderId: currentUser.id,
+      content: gesture === 'heart' ? '❤️ Sent a virtual heart' : '🤗 Sent a warm virtual hug',
+    });
   };
 
   const partner = activeConv?.other_user;
@@ -780,10 +811,12 @@ export function ChatView({ conversationId }: ChatViewProps) {
     activeConv?.partner_nickname || partner?.display_name || 'ZONO Partner';
   const isPartnerBlocked = partner ? blockedUserIds.includes(partner.id) : false;
 
+  const partnerLastSeen = getLastSeenOverride(partner?.id) || partner?.last_seen_at;
   const partnerPresenceOnline = isUserOnline(
     partner?.id,
     partner?.show_online_status,
-    partner?.is_online
+    partner?.is_online,
+    partnerLastSeen
   );
   const globalPartnerActivity = getUserActivity(partner?.id, activeConv?.id);
   const effectiveActivity =
@@ -794,13 +827,25 @@ export function ChatView({ conversationId }: ChatViewProps) {
     [messages]
   );
 
+  // Jump to focused message when navigated from global Search
+  useEffect(() => {
+    if (!focusMsgId || messages.length === 0 || scrolledFocusRef.current === focusMsgId) return;
+    const targetEl = document.getElementById(`msg-${focusMsgId}`);
+    if (targetEl) {
+      scrolledFocusRef.current = focusMsgId;
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      targetEl.classList.add('ring-2', 'ring-[#21C063]');
+      setTimeout(() => targetEl.classList.remove('ring-2', 'ring-[#21C063]'), 2200);
+    }
+  }, [focusMsgId, messages.length]);
+
   const filteredConversations = conversations.filter((c) => {
-    const name = c.partner_nickname || c.other_user?.display_name || '';
-    const user = c.other_user?.username || '';
-    return (
-      name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      user.toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    const clean = searchTerm.replace(/\s+/g, ' ').trim().toLowerCase();
+    const handle = clean.replace(/^@+/, '').trim();
+    if (!handle) return true;
+    const name = (c.partner_nickname || c.other_user?.display_name || '').toLowerCase();
+    const user = (c.other_user?.username || '').toLowerCase();
+    return name.includes(handle) || user.includes(handle);
   });
 
   const displayedMessages = useMemo(() => {
@@ -1125,7 +1170,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                     minute: '2-digit',
                   })
                 : '';
-              const online = isUserOnline(other?.id, other?.show_online_status, other?.is_online);
+              const online = isUserOnline(other?.id, other?.show_online_status, other?.is_online, other?.last_seen_at);
 
               return (
                 <div
@@ -1469,7 +1514,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                       ) : partner?.show_last_seen === false ? (
                         <span className="text-zono-muted">offline</span>
                       ) : (
-                        <span className="text-zono-muted truncate">{formatLastSeen(partner?.last_seen_at)}</span>
+                        <span className="text-zono-muted truncate">{formatLastSeen(partnerLastSeen)}</span>
                       )}
                     </div>
                   </div>
