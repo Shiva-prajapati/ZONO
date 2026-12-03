@@ -74,8 +74,8 @@ export function AudioPlayer({ src, durationSeconds = 0, isMine = false }: AudioP
         onClick={togglePlay}
         className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95 ${
           isMine
-            ? 'bg-[#073D2E]/15 hover:bg-[#073D2E]/25 text-[#073D2E] dark:bg-white/20 dark:hover:bg-white/30 dark:text-white'
-            : 'bg-[#DCF3E3] dark:bg-[#0B4D3B] hover:opacity-90 text-[#073D2E] dark:text-[#00D563]'
+            ? 'bg-[#075E54]/15 hover:bg-[#075E54]/25 text-[#075E54] dark:bg-white/20 dark:hover:bg-white/30 dark:text-white'
+            : 'bg-[#DCEFE1] dark:bg-[#103D30] hover:opacity-90 text-[#075E54] dark:text-[#21C063]'
         }`}
         aria-label={playing ? 'Pause voice message' : 'Play voice message'}
       >
@@ -97,7 +97,7 @@ export function AudioPlayer({ src, durationSeconds = 0, isMine = false }: AudioP
         >
           <div
             className={`h-full rounded-full transition-all ${
-              isMine ? 'bg-[#073D2E] dark:bg-[#00D563]' : 'bg-[#00D563]'
+              isMine ? 'bg-[#075E54] dark:bg-[#21C063]' : 'bg-[#21C063]'
             }`}
             style={{ width: `${progress}%` }}
           />

@@ -93,18 +93,47 @@ const PASTEL_DOTS = svgToDataUrl(`
   <circle cx="45" cy="45" r="1.5" fill="rgba(139,92,246,0.16)"/>
 </svg>`);
 
+const ZONO_DOODLE_LIGHT = svgToDataUrl(`
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180" fill="none" stroke="rgba(24,36,32,0.065)" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M28 36c-3-3.8-9-2.8-10.3 1.8-1.1 3.8 1.9 7.5 10.3 13.4 8.4-5.9 11.4-9.6 10.3-13.4-1.3-4.6-7.3-5.6-10.3-1.8z"/>
+  <path d="M98 22h24a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6h-13l-7 6v-6h-4a6 6 0 0 1-6-6V28a6 6 0 0 1 6-6z"/>
+  <path d="M154 78a10 10 0 1 0 10 13 8 8 0 1 1-10-13z"/>
+  <path d="M68 88l2 4.4 4.8.7-3.5 3.4.8 4.8-4.1-2.2-4.1 2.2.8-4.8-3.5-3.4 4.8-.7z"/>
+  <path d="M24 128c-2.2-2.8-6.8-2.1-7.8 1.3-.8 2.8 1.4 5.6 7.8 10 6.4-4.4 8.6-7.2 7.8-10-1-3.4-5.6-4.1-7.8-1.3z"/>
+  <rect x="86" y="132" width="22" height="15" rx="3.5"/>
+  <path d="M86 135l11 7 11-7"/>
+  <circle cx="144" cy="144" r="6"/>
+  <path d="M141 144l2 2 4-4"/>
+  <circle cx="52" cy="56" r="2"/>
+  <circle cx="122" cy="86" r="1.8"/>
+</svg>`);
+
+const ZONO_DOODLE_DARK = svgToDataUrl(`
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180" fill="none" stroke="rgba(233,237,239,0.055)" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M28 36c-3-3.8-9-2.8-10.3 1.8-1.1 3.8 1.9 7.5 10.3 13.4 8.4-5.9 11.4-9.6 10.3-13.4-1.3-4.6-7.3-5.6-10.3-1.8z"/>
+  <path d="M98 22h24a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6h-13l-7 6v-6h-4a6 6 0 0 1-6-6V28a6 6 0 0 1 6-6z"/>
+  <path d="M154 78a10 10 0 1 0 10 13 8 8 0 1 1-10-13z"/>
+  <path d="M68 88l2 4.4 4.8.7-3.5 3.4.8 4.8-4.1-2.2-4.1 2.2.8-4.8-3.5-3.4 4.8-.7z"/>
+  <path d="M24 128c-2.2-2.8-6.8-2.1-7.8 1.3-.8 2.8 1.4 5.6 7.8 10 6.4-4.4 8.6-7.2 7.8-10-1-3.4-5.6-4.1-7.8-1.3z"/>
+  <rect x="86" y="132" width="22" height="15" rx="3.5"/>
+  <path d="M86 135l11 7 11-7"/>
+  <circle cx="144" cy="144" r="6"/>
+  <path d="M141 144l2 2 4-4"/>
+  <circle cx="52" cy="56" r="2"/>
+  <circle cx="122" cy="86" r="1.8"/>
+</svg>`);
+
 export const WALLPAPER_PRESETS: WallpaperPreset[] = [
   {
     id: 'romantic-default',
-    name: 'Classic Minimal Chat',
-    subtitle: 'Signature crisp ZONO theme canvas',
+    name: 'Classic ZONO Doodle',
+    subtitle: 'Subtle hearts, chat bubbles & stars',
     tone: 'adaptive',
-    previewSwatch: 'linear-gradient(135deg, #EFF4EF 0%, #DCF3E3 100%)',
+    previewSwatch: 'linear-gradient(135deg, #EFEAE2 0%, #D9F2DF 100%)',
     getStyle: (isDark) => ({
-      backgroundColor: isDark ? '#062B22' : '#EFF4EF',
-      backgroundImage: isDark
-        ? 'radial-gradient(circle at 18% 15%, rgba(0, 213, 99, 0.10) 0%, transparent 45%), radial-gradient(circle at 82% 85%, rgba(7, 61, 46, 0.25) 0%, transparent 45%)'
-        : 'radial-gradient(circle at 18% 15%, rgba(0, 213, 99, 0.08) 0%, transparent 45%), radial-gradient(circle at 82% 85%, rgba(7, 61, 46, 0.06) 0%, transparent 45%)',
+      backgroundColor: isDark ? '#0B141A' : '#EFEAE2',
+      backgroundImage: isDark ? ZONO_DOODLE_DARK : ZONO_DOODLE_LIGHT,
+      backgroundSize: '180px 180px',
     }),
   },
   {

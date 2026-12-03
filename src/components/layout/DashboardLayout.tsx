@@ -17,6 +17,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const isChatRoute = pathname.startsWith('/chat');
+  const isDashboardRoute = pathname === '/dashboard';
   const isWallpaperPage = pathname.startsWith('/chat/wallpapers');
   const isWallpaperPreview = pathname.startsWith('/chat/wallpapers/preview');
   const isChatViewportLocked = (isChatRoute && !isWallpaperPage) || isWallpaperPreview;
@@ -129,7 +130,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           isWallpaperPage ? 'min-h-[100dvh]' : 'h-full min-h-0 overflow-hidden'
         }`}
       >
-        {!isChatRoute && <Header />}
+        {!isChatRoute && !isDashboardRoute && <Header />}
 
         <main
           className={`flex-1 min-w-0 min-h-0 ${
@@ -137,6 +138,8 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               ? 'p-0 m-0 w-full h-full overflow-hidden overscroll-none'
               : isWallpaperPage
               ? 'p-0 m-0 w-full overflow-y-auto overflow-x-hidden'
+              : isDashboardRoute
+              ? 'p-0 m-0 w-full overflow-y-auto overflow-x-hidden overscroll-y-contain pb-24 lg:pb-8'
               : 'p-3 sm:p-5 md:p-6 lg:p-8 max-w-7xl mx-auto w-full overflow-y-auto overflow-x-hidden overscroll-y-contain pb-24 lg:pb-8'
           }`}
         >
@@ -145,7 +148,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       </div>
 
       {!isInActiveChat && (
-        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-zono-surface/95 backdrop-blur-xl border-t border-zono-border px-2 py-1.5 flex items-center justify-around shadow-2xl safe-bottom">
+        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[var(--zono-header-bg)] border-t border-zono-border px-1 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] flex items-center justify-around">
           {mobileNavItems.map((item) => {
             const Icon = item.icon;
             const isActive =
@@ -156,24 +159,29 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                 key={item.href}
                 href={item.href}
                 prefetch={true}
-                className={`flex flex-col items-center justify-center py-1.5 px-3 rounded-2xl transition-all duration-200 ${
-                  isActive
-                    ? 'text-zono-neonPink font-bold scale-105'
-                    : 'text-zono-muted hover:text-zono-ink font-medium'
-                }`}
+                className="flex flex-col items-center justify-center gap-0.5 py-0.5 min-w-[56px] transition-colors"
               >
-                <div className="relative">
-                  <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.5]' : 'stroke-[1.75]'}`} />
+                <div
+                  className={`relative px-4 py-1 rounded-full flex items-center justify-center transition-colors ${
+                    isActive
+                      ? 'bg-[var(--zono-active-nav-bg)] text-[#075E54] dark:text-[#21C063]'
+                      : 'text-zono-muted hover:text-zono-ink'
+                  }`}
+                >
+                  <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.3]' : 'stroke-[1.85]'}`} />
                   {item.badge && item.badge > 0 ? (
-                    <span className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-[#00D563] text-[#062B22] text-[9px] font-bold">
-                      {item.badge > 9 ? '9+' : item.badge}
+                    <span className="absolute -top-0.5 right-1.5 min-w-[17px] h-[17px] px-1 flex items-center justify-center rounded-full bg-[#21C063] text-[#0B141A] text-[9px] font-bold">
+                      {item.badge > 99 ? '99+' : item.badge}
                     </span>
                   ) : null}
-                  {isActive && (
-                    <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-[#00D563]" />
-                  )}
                 </div>
-                <span className="text-[10px] mt-1">{item.label}</span>
+                <span
+                  className={`text-[11px] leading-tight ${
+                    isActive ? 'font-bold text-zono-ink' : 'font-medium text-zono-muted'
+                  }`}
+                >
+                  {item.label}
+                </span>
               </Link>
             );
           })}

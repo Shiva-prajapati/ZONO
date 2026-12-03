@@ -57,26 +57,24 @@ export function Sidebar() {
               key={item.href}
               href={item.href}
               prefetch={true}
-              className={`flex items-center justify-between px-4 py-3 rounded-2xl font-medium text-sm transition-all duration-200 group ${
+              className={`flex items-center justify-between px-4 py-3 rounded-2xl font-medium text-sm transition-colors group ${
                 isActive
-                  ? 'neon-btn-primary font-bold shadow-sm'
+                  ? 'bg-[var(--zono-active-nav-bg)] text-[#075E54] dark:text-[#21C063] font-bold'
                   : 'text-zono-muted hover:text-zono-ink hover:bg-zono-cardHover'
               }`}
             >
               <div className="flex items-center gap-3.5">
                 <Icon
                   className={`w-5 h-5 transition-colors ${
-                    isActive ? 'text-[#062B22]' : 'text-zono-muted group-hover:text-zono-neonPink'
+                    isActive
+                      ? 'text-[#075E54] dark:text-[#21C063]'
+                      : 'text-zono-muted group-hover:text-zono-neonPink'
                   }`}
                 />
                 <span>{item.label}</span>
               </div>
               {item.badge && item.badge > 0 ? (
-                <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                    isActive ? 'bg-[#062B22] text-[#00D563]' : 'bg-[#00D563] text-[#062B22]'
-                  }`}
-                >
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#21C063] text-[#0B141A]">
                   {item.badge > 99 ? '99+' : item.badge}
                 </span>
               ) : null}
@@ -119,7 +117,7 @@ export function Sidebar() {
         )}
 
         <div className="p-3 rounded-2xl bg-zono-surfaceLight/70 border border-zono-border flex items-center gap-3">
-          <div className="flex items-center justify-center w-8 h-8 rounded-xl bg-[#00D563]/20 text-[#073D2E] dark:text-[#00D563]">
+          <div className="flex items-center justify-center w-8 h-8 rounded-xl bg-[#21C063]/20 text-[#075E54] dark:text-[#21C063]">
             <Crown className="w-4 h-4" />
           </div>
           <div>

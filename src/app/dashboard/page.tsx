@@ -1,270 +1,637 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
+  Bell,
+  BellOff,
+  Camera,
+  Check,
+  CheckCheck,
+  Clock,
+  FileText,
   Heart,
-  ArrowRight,
+  LogOut,
   MessageCircle,
+  MessageSquarePlus,
+  Mic,
+  MoreVertical,
+  Palette,
+  Phone,
   Search,
+  Settings,
+  Star,
   User,
-  Calendar,
-  Sparkles,
+  Video,
+  X,
 } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { Logo } from '@/components/ui/Logo';
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar';
+import { ThemeSelector } from '@/components/ui/ThemeSelector';
 import { InstallBanner } from '@/components/pwa/InstallBanner';
+import { InstallAppButton } from '@/components/pwa/InstallAppButton';
 import { useAuth } from '@/lib/auth-context';
 import { usePresence } from '@/lib/presence-context';
-import { useConversations, useCoupleSpace } from '@/lib/use-chat-queries';
-import { formatMessagePreview } from '@/lib/call-config';
+import { useConversations } from '@/lib/use-chat-queries';
+import { useDismissibleMenu } from '@/lib/use-dismissible';
+import { chatService } from '@/lib/chat-service';
+import { formatMessagePreview, parseCallLogMessage } from '@/lib/call-config';
+import { Profile } from '@/types/database';
 
-function calcDaysBetween(dateStr?: string | null): number | null {
-  if (!dateStr) return null;
-  const start = new Date(dateStr);
-  if (Number.isNaN(start.getTime())) return null;
-  const diff = Date.now() - start.getTime();
-  return Math.max(1, Math.floor(diff / (1000 * 60 * 60 * 24)) + 1);
+type FilterTab = 'all' | 'unread' | 'favourites';
+
+function formatListTimestamp(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfTarget = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diffDays = Math.round((startOfToday - startOfTarget) / 86_400_000);
+
+  if (diffDays === 0) {
+    return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  }
+  if (diffDays === 1) {
+    return 'Yesterday';
+  }
+  return d.toLocaleDateString([], { day: '2-digit', month: '2-digit', year: '2-digit' });
 }
 
 export default function DashboardPage() {
-  const { currentUser } = useAuth();
+  const router = useRouter();
+  const { currentUser, settings, logout } = useAuth();
   const { isUserOnline } = usePresence();
   const { data: conversations = [] } = useConversations(currentUser?.id);
-  const { data: coupleData } = useCoupleSpace(currentUser?.id);
 
-  const couple = coupleData?.couple;
-  const daysTogether = useMemo(() => calcDaysBetween(couple?.anniversary_date), [couple?.anniversary_date]);
-  const partnerName = useMemo(() => {
-    if (!couple || !currentUser) return null;
-    const nick =
-      couple.user1_id === currentUser.id ? couple.nickname_for_user2 : couple.nickname_for_user1;
-    return nick || couple.partner?.display_name || null;
-  }, [couple, currentUser]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeFilter, setActiveFilter] = useState<FilterTab>('all');
+  const [userResults, setUserResults] = useState<Profile[]>([]);
+  const [searchingUsers, setSearchingUsers] = useState(false);
+  const [startingUserId, setStartingUserId] = useState<string | null>(null);
+
+  const [showNotifPanel, setShowNotifPanel] = useState(false);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
+
+  const notifRef = useRef<HTMLDivElement | null>(null);
+  const notifTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
+  const moreTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  useDismissibleMenu({
+    menuId: 'home-notif-menu',
+    isOpen: showNotifPanel,
+    onClose: () => setShowNotifPanel(false),
+    containerRef: notifRef,
+    triggerRef: notifTriggerRef,
+  });
+
+  useDismissibleMenu({
+    menuId: 'home-more-menu',
+    isOpen: showMoreMenu,
+    onClose: () => setShowMoreMenu(false),
+    containerRef: moreMenuRef,
+    triggerRef: moreTriggerRef,
+  });
+
+  // Search registered users when typing in "Search or find someone"
+  useEffect(() => {
+    const clean = searchQuery.trim();
+    if (!clean || !currentUser?.id) {
+      setUserResults([]);
+      setSearchingUsers(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setSearchingUsers(true);
+      try {
+        const list = await chatService.searchUsers(clean, currentUser.id, controller.signal);
+        if (!controller.signal.aborted) {
+          setUserResults(list);
+        }
+      } catch {
+        if (!controller.signal.aborted) setUserResults([]);
+      } finally {
+        if (!controller.signal.aborted) setSearchingUsers(false);
+      }
+    }, 220);
+
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [searchQuery, currentUser?.id]);
+
+  const sortedConversations = useMemo(() => {
+    return [...conversations].sort((a, b) => {
+      const ta = new Date(a.last_message_at || a.updated_at || a.created_at).getTime();
+      const tb = new Date(b.last_message_at || b.updated_at || b.created_at).getTime();
+      return tb - ta;
+    });
+  }, [conversations]);
+
+  const unreadConvs = useMemo(
+    () => sortedConversations.filter((c) => (c.unread_count || 0) > 0),
+    [sortedConversations]
+  );
+
+  const totalUnread = useMemo(
+    () => sortedConversations.reduce((sum, c) => sum + (c.unread_count || 0), 0),
+    [sortedConversations]
+  );
+
+  const filteredConversations = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return sortedConversations.filter((conv) => {
+      if (activeFilter === 'unread' && !(conv.unread_count && conv.unread_count > 0)) {
+        return false;
+      }
+      if (activeFilter === 'favourites' && !conv.is_favorite) {
+        return false;
+      }
+      if (!q) return true;
+      const other = conv.other_user;
+      const title = (conv.partner_nickname || other?.display_name || '').toLowerCase();
+      const uname = (other?.username || '').toLowerCase();
+      const msgText = formatMessagePreview(conv.last_message?.content).toLowerCase();
+      return title.includes(q) || uname.includes(q) || msgText.includes(q);
+    });
+  }, [sortedConversations, activeFilter, searchQuery]);
+
+  // Exclude people who already have a matching conversation visible above
+  const extraUsers = useMemo(() => {
+    if (!searchQuery.trim()) return [];
+    const existingOtherIds = new Set(sortedConversations.map((c) => c.other_user?.id).filter(Boolean));
+    return userResults.filter((u) => !existingOtherIds.has(u.id));
+  }, [userResults, sortedConversations, searchQuery]);
+
+  const handleOpenUserChat = async (targetUser: Profile) => {
+    if (!currentUser?.id || startingUserId) return;
+    setStartingUserId(targetUser.id);
+    try {
+      const conv = await chatService.getOrCreateConversation(currentUser.id, targetUser.id);
+      router.push(`/chat/${conv.id}`);
+    } catch {
+      router.push(`/search?q=${encodeURIComponent(targetUser.username || '')}`);
+    } finally {
+      setStartingUserId(null);
+    }
+  };
 
   return (
     <DashboardLayout>
-      <div className="space-y-5">
-        {/* Compact Dismissible PWA Install Banner */}
-        <InstallBanner />
+      <div className="min-h-full w-full max-w-4xl mx-auto bg-zono-midnight text-zono-ink flex flex-col">
+        {/* Compact WhatsApp-Style Header */}
+        <header className="sticky top-0 z-20 bg-[var(--zono-header-bg)] px-4 h-14 flex items-center justify-between gap-2 safe-top">
+          <div className="flex items-center gap-2 min-w-0">
+            <Logo size="sm" href="/dashboard" />
+          </div>
 
-        {/* Welcome Back Banner */}
-        <div className="relative rounded-3xl p-6 sm:p-8 bg-[#073D2E] text-white border border-[#062B22] overflow-hidden shadow-sm">
-          <div className="relative z-10 max-w-xl space-y-2">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-white flex flex-wrap items-center gap-2">
-              <span>Welcome Back, {currentUser?.display_name || 'Friend'}!</span>
-            </h1>
-            <p className="text-sm sm:text-base text-[#DCF3E3] font-medium">
-              {couple?.welcome_note || 'Simple, private messaging for two.'}
-            </p>
-            {daysTogether && partnerName && (
-              <Link
-                href="/couple"
-                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/20 text-xs font-bold text-white hover:bg-white/15 transition-colors"
+          <div className="flex items-center gap-1 shrink-0">
+            {/* Notification Bell Dropdown */}
+            <div className="relative">
+              <button
+                ref={notifTriggerRef}
+                data-dismiss-trigger="home-notif-menu"
+                type="button"
+                onClick={() => {
+                  setShowMoreMenu(false);
+                  setShowNotifPanel((p) => !p);
+                }}
+                className="relative p-2.5 rounded-full text-zono-ink hover:bg-zono-cardHover transition-colors"
+                aria-label="Notifications"
+                title="Notifications"
               >
-                <Heart className="w-3.5 h-3.5 text-[#00D563] fill-current" />
-                <span>
-                  {daysTogether} {daysTogether === 1 ? 'Day' : 'Days'} with {partnerName}
-                </span>
-              </Link>
+                <Bell className="w-5 h-5 stroke-[1.9]" />
+                {totalUnread > 0 && (
+                  <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-[#21C063] text-[#0B141A] text-[9px] font-bold">
+                    {totalUnread > 9 ? '9+' : totalUnread}
+                  </span>
+                )}
+              </button>
+
+              {showNotifPanel && (
+                <div
+                  ref={notifRef}
+                  className="fixed inset-x-3 top-14 sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-1 sm:w-80 p-3 rounded-2xl bg-zono-surface border border-zono-border shadow-xl text-xs z-50 space-y-2.5"
+                >
+                  <div className="font-bold text-zono-ink flex items-center justify-between px-1">
+                    <span>Notifications ({totalUnread})</span>
+                    <Link
+                      href="/settings/notifications"
+                      onClick={() => setShowNotifPanel(false)}
+                      className="text-[11px] font-semibold text-[#075E54] dark:text-[#21C063] hover:underline"
+                    >
+                      Settings
+                    </Link>
+                  </div>
+
+                  {unreadConvs.length > 0 ? (
+                    <div className="space-y-1 max-h-64 overflow-y-auto">
+                      {unreadConvs.map((conv) => (
+                        <Link
+                          key={conv.id}
+                          href={`/chat/${conv.id}`}
+                          onClick={() => setShowNotifPanel(false)}
+                          className="flex items-center justify-between gap-2.5 p-2 rounded-xl hover:bg-zono-cardHover transition-colors"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <ProfileAvatar
+                              avatarUrl={conv.other_user?.avatar_url}
+                              name={conv.other_user?.display_name}
+                              size="sm"
+                              borderGradient={false}
+                            />
+                            <div className="min-w-0">
+                              <div className="font-semibold text-zono-ink truncate">
+                                {conv.partner_nickname || conv.other_user?.display_name || 'Private Chat'}
+                              </div>
+                              <div className="text-[11px] text-zono-muted truncate">
+                                {settings.preview_notifications
+                                  ? formatMessagePreview(conv.last_message?.content) || 'New message'
+                                  : 'New private message'}
+                              </div>
+                            </div>
+                          </div>
+                          <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[#21C063] text-[#0B141A] text-[10px] font-bold flex items-center justify-center shrink-0">
+                            {conv.unread_count}
+                          </span>
+                        </Link>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="p-3 rounded-xl bg-zono-card/60 text-center text-zono-muted">
+                      All caught up — no unread messages.
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Three-Dot Overflow Menu */}
+            <div className="relative">
+              <button
+                ref={moreTriggerRef}
+                data-dismiss-trigger="home-more-menu"
+                type="button"
+                onClick={() => {
+                  setShowNotifPanel(false);
+                  setShowMoreMenu((p) => !p);
+                }}
+                className="p-2.5 rounded-full text-zono-ink hover:bg-zono-cardHover transition-colors"
+                aria-label="More options"
+                title="Menu"
+              >
+                <MoreVertical className="w-5 h-5 stroke-[2]" />
+              </button>
+
+              {showMoreMenu && (
+                <div
+                  ref={moreMenuRef}
+                  className="absolute right-0 mt-1 w-60 max-w-[calc(100vw-2rem)] rounded-2xl bg-zono-surface border border-zono-border shadow-xl p-2 z-50 text-xs space-y-1.5"
+                >
+                  <div className="px-2 py-1.5 border-b border-zono-border">
+                    <div className="font-bold text-zono-ink truncate">{currentUser?.display_name}</div>
+                    <div className="text-[11px] text-zono-muted truncate">@{currentUser?.username}</div>
+                  </div>
+
+                  <div className="px-1 space-y-1">
+                    <div className="text-[11px] font-medium text-zono-muted flex items-center gap-1.5 px-1">
+                      <Palette className="w-3.5 h-3.5 text-[#075E54] dark:text-[#21C063]" />
+                      <span>Theme</span>
+                    </div>
+                    <ThemeSelector compact={true} />
+                  </div>
+
+                  <div className="pt-1 border-t border-zono-border space-y-0.5">
+                    <Link
+                      href="/couple"
+                      onClick={() => setShowMoreMenu(false)}
+                      className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover"
+                    >
+                      <Heart className="w-4 h-4 text-[#075E54] dark:text-[#21C063]" />
+                      <span>Couple Space</span>
+                    </Link>
+                    <Link
+                      href="/search"
+                      onClick={() => setShowMoreMenu(false)}
+                      className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover"
+                    >
+                      <Search className="w-4 h-4 text-zono-muted" />
+                      <span>Find People</span>
+                    </Link>
+                    <Link
+                      href="/profile"
+                      onClick={() => setShowMoreMenu(false)}
+                      className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover"
+                    >
+                      <User className="w-4 h-4 text-zono-muted" />
+                      <span>Profile</span>
+                    </Link>
+                    <Link
+                      href="/settings"
+                      onClick={() => setShowMoreMenu(false)}
+                      className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover"
+                    >
+                      <Settings className="w-4 h-4 text-zono-muted" />
+                      <span>Settings</span>
+                    </Link>
+                    <InstallAppButton
+                      variant="menu"
+                      label="Download ZONO App"
+                      onClickComplete={() => setShowMoreMenu(false)}
+                    />
+                  </div>
+
+                  <div className="pt-1 border-t border-zono-border">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setShowMoreMenu(false);
+                        await logout();
+                        router.push('/login');
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl font-semibold text-red-500 hover:bg-red-500/10"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      <span>Log out</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </header>
+
+        {/* Rounded Full-Width Search Pill */}
+        <div className="px-3.5 pt-1 pb-2.5 bg-[var(--zono-header-bg)]">
+          <div className="relative flex items-center rounded-full bg-zono-card px-3.5 h-10">
+            <Search className="w-4 h-4 text-zono-muted shrink-0 mr-2.5" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search or find someone"
+              className="flex-1 min-w-0 bg-transparent text-sm text-zono-ink placeholder:text-zono-muted focus:outline-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="p-1 text-zono-muted hover:text-zono-ink shrink-0"
+                aria-label="Clear search"
+              >
+                <X className="w-4 h-4" />
+              </button>
             )}
           </div>
         </div>
 
-        {/* Main Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Left Column (5 cols) */}
-          <div className="lg:col-span-5 space-y-6">
-            {/* Recent Chats */}
-            <div className="rounded-3xl p-5 bg-zono-surface border border-zono-border backdrop-blur-xl shadow-lg">
-              <div className="flex items-center justify-between mb-4 px-1">
-                <h2 className="text-base font-bold text-zono-ink flex items-center gap-2">
-                  <span>Recent Chats</span>
-                  {conversations.length > 0 && (
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-zono-surfaceLight border border-zono-border text-zono-muted">
-                      {conversations.length}
-                    </span>
-                  )}
-                </h2>
+        {/* WhatsApp Filter Pills: All | Unread | Favourites */}
+        <div className="px-3.5 pb-2.5 bg-[var(--zono-header-bg)] flex items-center gap-2 overflow-x-auto">
+          <button
+            type="button"
+            onClick={() => setActiveFilter('all')}
+            className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition-colors ${
+              activeFilter === 'all'
+                ? 'bg-[var(--zono-active-nav-bg)] text-[#075E54] dark:text-[#21C063] font-semibold'
+                : 'border border-zono-border text-zono-muted hover:text-zono-ink font-medium'
+            }`}
+          >
+            All
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveFilter('unread')}
+            className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition-colors flex items-center gap-1 ${
+              activeFilter === 'unread'
+                ? 'bg-[var(--zono-active-nav-bg)] text-[#075E54] dark:text-[#21C063] font-semibold'
+                : 'border border-zono-border text-zono-muted hover:text-zono-ink font-medium'
+            }`}
+          >
+            <span>Unread</span>
+            {totalUnread > 0 && <span className="font-bold">{totalUnread}</span>}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveFilter('favourites')}
+            className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition-colors ${
+              activeFilter === 'favourites'
+                ? 'bg-[var(--zono-active-nav-bg)] text-[#075E54] dark:text-[#21C063] font-semibold'
+                : 'border border-zono-border text-zono-muted hover:text-zono-ink font-medium'
+            }`}
+          >
+            Favourites
+          </button>
+        </div>
+
+        {/* Subtle Dismissible PWA Install Banner if installable */}
+        <div className="px-3.5">
+          <InstallBanner />
+        </div>
+
+        {/* Full-Width Flat Chat List (No outer card, no row borders/shadows) */}
+        <div className="flex-1 flex flex-col">
+          {filteredConversations.length > 0 ? (
+            filteredConversations.map((conv) => {
+              const other = conv.other_user;
+              const name = conv.partner_nickname || other?.display_name || 'Private Chat';
+              const lastMsg = conv.last_message;
+              const isMine = lastMsg?.sender_id === currentUser?.id;
+              const unread = conv.unread_count || 0;
+              const time = formatListTimestamp(conv.last_message_at || lastMsg?.created_at);
+              const online = isUserOnline(other?.id, other?.show_online_status, other?.is_online);
+
+              const callLog = parseCallLogMessage(lastMsg?.content);
+              const att = lastMsg?.attachments?.[0];
+              const cleanPreview = formatMessagePreview(lastMsg?.content);
+
+              return (
                 <Link
-                  href="/chat"
-                  className="text-xs font-semibold text-zono-neonPink hover:underline flex items-center gap-1"
+                  key={conv.id}
+                  href={`/chat/${conv.id}`}
+                  className="w-full px-4 py-3 flex items-center gap-3.5 hover:bg-zono-card/55 active:bg-zono-card transition-colors"
                 >
-                  <span>View All</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
+                  <ProfileAvatar
+                    avatarUrl={other?.avatar_url}
+                    name={name}
+                    size="lg"
+                    isOnline={online}
+                    showOnlineBadge={true}
+                    borderGradient={false}
+                  />
 
-              <div className="space-y-2">
-                {conversations.length > 0 ? (
-                  conversations.map((conv) => {
-                    const other = conv.other_user;
-                    const name = conv.partner_nickname || other?.display_name || 'Private Chat';
-                    const lastText = formatMessagePreview(conv.last_message?.content) || 'Started a conversation';
-                    const time = conv.last_message_at
-                      ? new Date(conv.last_message_at).toLocaleTimeString([], {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })
-                      : '';
-                    const online = isUserOnline(other?.id, other?.show_online_status, other?.is_online);
-
-                    return (
-                      <Link
-                        key={conv.id}
-                        href={`/chat/${conv.id}`}
-                        className="flex items-center justify-between p-3 rounded-2xl bg-zono-card hover:bg-zono-cardHover border border-zono-border hover:border-zono-neonPink/40 transition-all group"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <ProfileAvatar
-                            avatarUrl={other?.avatar_url}
-                            name={name}
-                            size="md"
-                            isOnline={online}
-                            showOnlineBadge={true}
-                          />
-                          <div className="min-w-0">
-                            <div className="font-semibold text-sm text-zono-ink group-hover:text-zono-neonPink transition-colors truncate">
-                              {name}
-                            </div>
-                            <div className="text-xs text-zono-muted truncate">{lastText}</div>
-                          </div>
-                        </div>
-
-                        <div className="flex flex-col items-end gap-1 shrink-0 ml-2">
-                          <span className="text-[11px] text-zono-muted">{time}</span>
-                          {conv.unread_count && conv.unread_count > 0 ? (
-                            <span className="w-5 h-5 flex items-center justify-center text-[10px] font-bold text-[#062B22] bg-[#00D563] rounded-full shadow-sm">
-                              {conv.unread_count}
-                            </span>
-                          ) : null}
-                        </div>
-                      </Link>
-                    );
-                  })
-                ) : (
-                  <div className="text-center py-8 p-4 rounded-2xl bg-zono-surfaceLight/60 border border-zono-border space-y-2">
-                    <MessageCircle className="w-8 h-8 text-zono-muted mx-auto opacity-60" />
-                    <p className="text-xs font-semibold text-zono-ink">No active conversations</p>
-                    <p className="text-[11px] text-zono-muted">
-                      Search for your partner by username to start chatting.
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Find Someone Special */}
-            <div className="rounded-3xl p-6 bg-zono-surface border border-zono-border shadow-sm flex flex-col items-center text-center">
-              <div className="w-12 h-12 rounded-2xl bg-[#DCF3E3] dark:bg-[#0B4D3B] flex items-center justify-center text-[#073D2E] dark:text-[#00D563] mb-3">
-                <Heart className="w-6 h-6" />
-              </div>
-              <h3 className="text-base font-bold text-zono-ink mb-1">Find Someone Special</h3>
-              <p className="text-xs text-zono-muted mb-4 max-w-xs">
-                Search registered users by username and start your private space together
-              </p>
-              <Link
-                href="/search"
-                className="neon-btn-primary px-6 py-2.5 rounded-full text-xs font-bold flex items-center gap-1.5 shadow-sm"
-              >
-                <span>Search People</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-          </div>
-
-          {/* Right Column (7 cols): Couple Space Widget & My Profile */}
-          <div className="lg:col-span-7 space-y-6">
-            {/* Couple Space Card */}
-            <div className="rounded-3xl p-6 bg-zono-surface border border-zono-border shadow-sm space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-bold text-zono-ink flex items-center gap-2">
-                  <Heart className="w-4 h-4 text-[#00D563] fill-current" />
-                  <span>{couple?.couple_title || 'Our Couple Space'}</span>
-                </h2>
-                <Link
-                  href="/couple"
-                  className="px-3.5 py-1.5 rounded-full text-xs font-bold neon-btn-primary shadow-sm"
-                >
-                  Open Space
-                </Link>
-              </div>
-
-              {couple?.partner ? (
-                <div className="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-2xl bg-zono-midnight border border-zono-border">
-                  <div className="flex items-center -space-x-3">
-                    <ProfileAvatar avatarUrl={currentUser?.avatar_url} name={currentUser?.display_name} size="lg" />
-                    <div className="w-7 h-7 rounded-full neon-btn-primary flex items-center justify-center z-10 ring-2 ring-zono-surface">
-                      <Heart className="w-3.5 h-3.5 text-[#062B22] fill-current" />
-                    </div>
-                    <ProfileAvatar avatarUrl={couple.partner.avatar_url} name={partnerName || couple.partner.display_name} size="lg" />
-                  </div>
-                  <div className="flex-1 text-center sm:text-left">
-                    <div className="text-sm font-bold text-zono-ink">
-                      {currentUser?.display_name} &amp; {partnerName || couple.partner.display_name}
-                    </div>
-                    <div className="text-xs text-zono-muted mt-0.5 flex flex-wrap items-center justify-center sm:justify-start gap-3">
-                      <span className="flex items-center gap-1">
-                        <Calendar className="w-3.5 h-3.5 text-zono-neonPink" />
-                        {daysTogether ? `${daysTogether} days together` : 'Set your anniversary date'}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[15px] text-zono-ink truncate flex items-center gap-1.5 min-w-0">
+                        <span className="truncate">{name}</span>
+                        {conv.is_favorite && (
+                          <Star className="w-3 h-3 fill-amber-400 text-amber-400 shrink-0" />
+                        )}
                       </span>
-                      <span>• {coupleData?.notes?.length || 0} love notes</span>
-                      <span>• {coupleData?.moments?.length || 0} moments</span>
+                      <span
+                        className={`text-xs shrink-0 ${
+                          unread > 0 ? 'text-[#21C063] font-semibold' : 'text-zono-muted'
+                        }`}
+                      >
+                        {time}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 mt-0.5">
+                      <div className="flex items-center gap-1 min-w-0 flex-1 text-[13.5px] text-zono-muted">
+                        {isMine && lastMsg && !callLog && (
+                          <span className="shrink-0 flex items-center">
+                            {lastMsg.status === 'sending' ? (
+                              <Clock className="w-3.5 h-3.5 text-zono-muted" />
+                            ) : lastMsg.status === 'read' ? (
+                              <CheckCheck className="w-4 h-4 text-[color:var(--zono-read-blue)]" />
+                            ) : lastMsg.status === 'delivered' ? (
+                              <CheckCheck className="w-4 h-4 text-zono-muted" />
+                            ) : (
+                              <Check className="w-3.5 h-3.5 text-zono-muted" />
+                            )}
+                          </span>
+                        )}
+
+                        {callLog ? (
+                          <span className="flex items-center gap-1.5 truncate">
+                            {callLog.callType === 'video' ? (
+                              <Video className="w-3.5 h-3.5 shrink-0" />
+                            ) : (
+                              <Phone className="w-3.5 h-3.5 shrink-0" />
+                            )}
+                            <span className="truncate">{cleanPreview}</span>
+                          </span>
+                        ) : att ? (
+                          <span className="flex items-center gap-1 truncate">
+                            {att.file_type === 'image' ? (
+                              <Camera className="w-3.5 h-3.5 shrink-0" />
+                            ) : att.file_type === 'video' ? (
+                              <Video className="w-3.5 h-3.5 shrink-0" />
+                            ) : att.file_type === 'audio' ? (
+                              <Mic className="w-3.5 h-3.5 shrink-0" />
+                            ) : (
+                              <FileText className="w-3.5 h-3.5 shrink-0" />
+                            )}
+                            <span className="truncate">
+                              {cleanPreview && cleanPreview !== 'Message'
+                                ? cleanPreview
+                                : att.file_type === 'image'
+                                ? 'Photo'
+                                : att.file_type === 'video'
+                                ? 'Video'
+                                : att.file_type === 'audio'
+                                ? 'Voice message'
+                                : att.file_name || 'Document'}
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="truncate">{cleanPreview || 'Tap to message'}</span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {conv.is_muted && <BellOff className="w-3.5 h-3.5 text-zono-muted" />}
+                        {unread > 0 && (
+                          <span className="min-w-[20px] h-5 px-1.5 flex items-center justify-center rounded-full bg-[#21C063] text-[#0B141A] text-[11px] font-bold">
+                            {unread}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ) : (
-                <p className="text-xs text-zono-muted">
-                  Connect with your partner in chat, then unlock your shared couple timeline, love notes, anniversary countdown, and private photo gallery.
-                </p>
+                </Link>
+              );
+            })
+          ) : (
+            <div className="py-16 px-6 text-center space-y-3">
+              <MessageCircle className="w-10 h-10 text-zono-muted mx-auto opacity-55" />
+              <div className="text-sm font-semibold text-zono-ink">
+                {activeFilter === 'unread'
+                  ? 'No unread messages'
+                  : activeFilter === 'favourites'
+                  ? 'No favourite chats yet'
+                  : searchQuery.trim()
+                  ? 'No matching conversations'
+                  : 'No chats yet'}
+              </div>
+              <p className="text-xs text-zono-muted max-w-xs mx-auto">
+                {activeFilter === 'favourites'
+                  ? 'Mark any conversation as a favourite from its chat menu.'
+                  : 'Use the search bar above or tap New Chat below to start messaging.'}
+              </p>
+              {activeFilter !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setActiveFilter('all')}
+                  className="px-4 py-1.5 rounded-full bg-[var(--zono-active-nav-bg)] text-[#075E54] dark:text-[#21C063] text-xs font-semibold"
+                >
+                  Show all chats
+                </button>
               )}
             </div>
+          )}
 
-            {/* My Profile Card */}
-            <div className="rounded-3xl p-6 bg-zono-surface border border-zono-border backdrop-blur-xl shadow-lg">
-              <div className="flex items-center justify-between mb-4 px-1">
-                <h2 className="text-base font-bold text-zono-ink flex items-center gap-2">
-                  <span>My Profile</span>
-                  <User className="w-4 h-4 text-zono-neonPink" />
-                </h2>
-                <Link
-                  href="/profile/edit"
-                  className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#073D2E] text-white hover:opacity-90 transition-opacity"
-                >
-                  Edit Profile
-                </Link>
+          {/* Registered Users Found via Search */}
+          {searchQuery.trim() && (searchingUsers || extraUsers.length > 0) && (
+            <div className="pt-2">
+              <div className="px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-zono-muted">
+                {searchingUsers ? 'Searching people...' : 'People on ZONO'}
               </div>
-
-              <div className="flex items-center gap-4 p-2">
-                <ProfileAvatar
-                  avatarUrl={currentUser?.avatar_url}
-                  name={currentUser?.display_name || 'My Profile'}
-                  size="xl"
-                  isOnline={true}
-                  showOnlineBadge={true}
-                  className="shadow-md shrink-0"
-                />
-
-                <div className="space-y-0.5 min-w-0 flex-1">
-                  <div className="text-base font-bold text-zono-ink truncate">
-                    {currentUser?.display_name || 'My Profile'}
-                  </div>
-                  <div className="text-xs font-semibold text-zono-neonPink truncate">
-                    @{currentUser?.username}
-                  </div>
-                  <div className="text-[11px] text-zono-muted">
-                    Gender: <span className="text-zono-ink font-medium">{currentUser?.gender || 'Prefer not to say'}</span>
-                  </div>
-                  {currentUser?.bio ? (
-                    <p className="text-xs text-zono-muted italic pt-1 truncate">
-                      &ldquo;{currentUser.bio}&rdquo;
-                    </p>
-                  ) : null}
-                </div>
-              </div>
+              {extraUsers.map((person) => {
+                const online = isUserOnline(person.id, person.show_online_status, person.is_online);
+                return (
+                  <button
+                    key={person.id}
+                    type="button"
+                    disabled={startingUserId === person.id}
+                    onClick={() => handleOpenUserChat(person)}
+                    className="w-full text-left px-4 py-3 flex items-center gap-3.5 hover:bg-zono-card/55 active:bg-zono-card transition-colors disabled:opacity-60"
+                  >
+                    <ProfileAvatar
+                      avatarUrl={person.avatar_url}
+                      name={person.display_name}
+                      size="lg"
+                      isOnline={online}
+                      showOnlineBadge={true}
+                      borderGradient={false}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="font-semibold text-[15px] text-zono-ink truncate">
+                        {person.display_name}
+                      </div>
+                      <div className="text-xs text-zono-muted truncate">
+                        @{person.username}
+                        {person.bio ? ` · ${person.bio}` : ''}
+                      </div>
+                    </div>
+                    <span className="text-xs font-semibold text-[#075E54] dark:text-[#21C063] shrink-0">
+                      {startingUserId === person.id ? 'Opening...' : 'Message'}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-          </div>
+          )}
         </div>
+
+        {/* Premium Floating Green New Chat Button Above Bottom Nav */}
+        <Link
+          href="/search"
+          aria-label="New chat"
+          title="Start new chat"
+          className="fixed bottom-[calc(4.9rem+env(safe-area-inset-bottom))] lg:bottom-6 right-4 z-20 w-14 h-14 rounded-2xl bg-[#21C063] hover:bg-[#1DAA57] text-[#0B141A] shadow-lg flex items-center justify-center transition-transform active:scale-95"
+        >
+          <MessageSquarePlus className="w-6 h-6 stroke-[2.2]" />
+        </Link>
       </div>
     </DashboardLayout>
   );

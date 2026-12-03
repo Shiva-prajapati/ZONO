@@ -186,7 +186,12 @@ class ChatService {
 
   public async updateConversationPrefs(
     conversationId: string,
-    prefs: { is_muted?: boolean; wallpaper?: ChatWallpaperId; partner_nickname?: string | null }
+    prefs: {
+      is_muted?: boolean;
+      is_favorite?: boolean;
+      wallpaper?: ChatWallpaperId;
+      partner_nickname?: string | null;
+    }
   ) {
     const res = await authFetch('/api/conversations', {
       method: 'PATCH',

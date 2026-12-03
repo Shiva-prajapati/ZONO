@@ -22,8 +22,8 @@ export function ThemeSelector({ compact = false }: ThemeSelectorProps) {
   };
 
   const options: { id: ThemePreference; label: string; sub: string; icon: any }[] = [
-    { id: 'light', label: 'Light Mode', sub: 'Clean Off-White', icon: Sun },
-    { id: 'dark', label: 'Dark Mode', sub: 'Deep Forest Green', icon: Moon },
+    { id: 'light', label: 'Light Mode', sub: 'Soft Cream & Green', icon: Sun },
+    { id: 'dark', label: 'Dark Mode', sub: 'Deep Forest Night', icon: Moon },
     { id: 'system', label: 'System Default', sub: 'Match Device', icon: Monitor },
   ];
 
@@ -65,7 +65,7 @@ export function ThemeSelector({ compact = false }: ThemeSelectorProps) {
             onClick={() => handleSelect(opt.id)}
             className={`p-3.5 rounded-2xl border text-left transition-all flex items-center gap-3 ${
               active
-                ? 'border-[#00D563] bg-zono-surfaceLight shadow-sm'
+                ? 'border-[#21C063] bg-zono-surfaceLight shadow-sm'
                 : 'border-zono-border bg-zono-card hover:bg-zono-cardHover'
             }`}
           >
@@ -73,7 +73,7 @@ export function ThemeSelector({ compact = false }: ThemeSelectorProps) {
               className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                 active
                   ? 'neon-btn-primary'
-                  : 'bg-zono-surfaceLight text-[#073D2E] dark:text-[#00D563]'
+                  : 'bg-zono-surfaceLight text-[#075E54] dark:text-[#21C063]'
               }`}
             >
               <Icon className="w-5 h-5" />

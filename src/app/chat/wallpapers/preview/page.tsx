@@ -135,12 +135,12 @@ function WallpaperPreviewContent() {
       className="w-full flex flex-col overflow-hidden overscroll-none relative"
     >
       {/* Sample Chat Header */}
-      <header className="h-16 px-3 sm:px-5 bg-[#073D2E] text-white border-b border-[#062B22] flex items-center justify-between gap-2 shrink-0 z-20 safe-top">
+      <header className="h-14 sm:h-16 px-3 sm:px-5 bg-[var(--zono-header-bg)] text-zono-ink border-b border-zono-border flex items-center justify-between gap-2 shrink-0 z-20 safe-top">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={handleCancel}
-            className="p-1.5 rounded-full text-white/85 hover:text-white hover:bg-white/10 shrink-0"
+            className="p-1.5 rounded-full text-zono-muted hover:text-zono-ink hover:bg-zono-cardHover shrink-0"
             aria-label="Back to wallpapers"
           >
             <ArrowLeft className="w-5 h-5" />
@@ -151,18 +151,19 @@ function WallpaperPreviewContent() {
             size="md"
             isOnline={true}
             showOnlineBadge={true}
+            borderGradient={false}
           />
           <div className="min-w-0">
-            <h2 className="text-sm sm:text-base font-bold text-white truncate leading-tight">
+            <h2 className="text-sm sm:text-base font-bold text-zono-ink truncate leading-tight">
               {partnerName}
             </h2>
-            <p className="text-[11px] text-[#00D563] font-semibold truncate">
+            <p className="text-[11px] text-[#075E54] dark:text-[#21C063] font-semibold truncate">
               Preview · {isCustomPending ? 'Custom Photo' : preset.name}
             </p>
           </div>
         </div>
 
-        <span className="px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold text-white/90 shrink-0">
+        <span className="px-2.5 py-1 rounded-full bg-zono-card border border-zono-border text-[10px] font-bold text-zono-muted shrink-0">
           Live Preview
         </span>
       </header>

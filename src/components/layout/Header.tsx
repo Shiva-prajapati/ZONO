@@ -82,7 +82,7 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-20 w-full max-w-full bg-zono-surface/85 backdrop-blur-md border-b border-zono-border/70 px-2.5 sm:px-4 lg:px-8 py-2.5 sm:py-3 safe-top">
+    <header className="sticky top-0 z-20 w-full max-w-full bg-[var(--zono-header-bg)] border-b border-zono-border px-2.5 sm:px-4 lg:px-8 py-2.5 sm:py-3 safe-top">
       <div className="flex items-center justify-between gap-2 sm:gap-3 min-w-0">
         {/* Mobile Logo & Drawer Button */}
         <div className="flex items-center gap-2.5 lg:hidden">
@@ -132,7 +132,7 @@ export function Header() {
             >
               <Bell className="w-4 h-4" />
               {totalUnread > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 flex items-center justify-center rounded-full bg-[#00D563] text-[#062B22] text-[10px] font-bold shadow">
+                <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 flex items-center justify-center rounded-full bg-[#21C063] text-[#0B141A] text-[10px] font-bold shadow">
                   {totalUnread > 9 ? '9+' : totalUnread}
                 </span>
               )}
@@ -180,7 +180,7 @@ export function Header() {
                             </div>
                           </div>
                         </div>
-                        <span className="px-2 py-0.5 rounded-full bg-[#00D563] text-[#062B22] text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-[#21C063] text-[#0B141A] text-[10px] font-bold">
                           {conv.unread_count}
                         </span>
                       </Link>
@@ -327,7 +327,7 @@ export function Header() {
               <span>My Chats</span>
             </span>
             {totalUnread > 0 && (
-              <span className="px-2 py-0.5 text-[10px] font-bold bg-[#00D563] text-[#062B22] rounded-full">
+              <span className="px-2 py-0.5 text-[10px] font-bold bg-[#21C063] text-[#0B141A] rounded-full">
                 {totalUnread}
               </span>
             )}

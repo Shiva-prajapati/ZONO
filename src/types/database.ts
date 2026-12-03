@@ -70,6 +70,7 @@ export interface Conversation {
   wallpaper?: ChatWallpaperId;
   partner_nickname?: string | null;
   is_muted?: boolean;
+  is_favorite?: boolean;
 }
 
 export interface ConversationMember {

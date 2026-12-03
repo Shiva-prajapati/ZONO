@@ -87,7 +87,7 @@ export async function GET(request: Request) {
       }
       const { data: member } = await supabaseAdmin
         .from('conversation_members')
-        .select('is_muted, wallpaper, partner_nickname')
+        .select('is_muted, is_favorite, wallpaper, partner_nickname')
         .eq('conversation_id', convId)
         .eq('user_id', user.id)
         .maybeSingle();
@@ -96,6 +96,7 @@ export async function GET(request: Request) {
         conversation: {
           ...conversation,
           is_muted: member?.is_muted ?? false,
+          is_favorite: member?.is_favorite ?? false,
           wallpaper: member?.wallpaper || 'romantic-default',
           partner_nickname: member?.partner_nickname || null,
         },
@@ -106,7 +107,7 @@ export async function GET(request: Request) {
       .from('conversations')
       .select(`
         *,
-        messages:messages(id, content, sender_id, created_at, status, is_deleted, deleted_for_user_ids)
+        messages:messages(id, content, sender_id, created_at, status, is_deleted, deleted_for_user_ids, attachments:message_attachments(file_type, file_name))
       `)
       .or(`user1_id.eq.${user.id},user2_id.eq.${user.id}`)
       .order('last_message_at', { ascending: false });
@@ -120,7 +121,7 @@ export async function GET(request: Request) {
     if (convIds.length > 0) {
       const { data: members } = await supabaseAdmin
         .from('conversation_members')
-        .select('conversation_id, is_muted, wallpaper, partner_nickname')
+        .select('conversation_id, is_muted, is_favorite, wallpaper, partner_nickname')
         .eq('user_id', user.id)
         .in('conversation_id', convIds);
       (members || []).forEach((m: any) => memberMap.set(m.conversation_id, m));
@@ -145,6 +146,7 @@ export async function GET(request: Request) {
         last_message: lastMsg,
         unread_count: unreadCount,
         is_muted: mem?.is_muted ?? false,
+        is_favorite: mem?.is_favorite ?? false,
         wallpaper: mem?.wallpaper || 'romantic-default',
         partner_nickname: mem?.partner_nickname || null,
       };
@@ -161,7 +163,7 @@ export async function PATCH(request: Request) {
   if (errorResponse) return errorResponse;
 
   try {
-    const { conversationId, is_muted, wallpaper, partner_nickname } = await request.json();
+    const { conversationId, is_muted, is_favorite, wallpaper, partner_nickname } = await request.json();
     if (!conversationId) {
       return NextResponse.json({ error: 'conversationId required' }, { status: 400 });
     }
@@ -176,6 +178,7 @@ export async function PATCH(request: Request) {
       user_id: user.id,
     };
     if (typeof is_muted === 'boolean') updates.is_muted = is_muted;
+    if (typeof is_favorite === 'boolean') updates.is_favorite = is_favorite;
     if (typeof wallpaper === 'string') updates.wallpaper = wallpaper;
     if (partner_nickname !== undefined) updates.partner_nickname = partner_nickname;
 
