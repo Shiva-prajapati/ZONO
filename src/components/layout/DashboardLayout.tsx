@@ -2,6 +2,7 @@
 
 import React, { useEffect } from 'react';
 import Link from 'next/link';
+import '@/styles/chat.css';
 import { usePathname, useRouter } from 'next/navigation';
 import { Home, Search, MessageCircle, Heart, User } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';

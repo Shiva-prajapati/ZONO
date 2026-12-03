@@ -1,0 +1,38 @@
+/* ============================================================================
+   ZONO PRIVATE ADMIN PORTAL THEME TOKENS (Strictly scoped to .admin-scope)
+   ============================================================================ */
+.admin-scope.admin-dark {
+  --adm-bg: #071A14;
+  --adm-card: #0D2920;
+  --adm-sidebar: #091F18;
+  --adm-header: #071A14;
+  --adm-accent: #21C063;
+  --adm-accent-hover: #1DAA57;
+  --adm-accent-deep: #073D2E;
+  --adm-nav-active: #073D2E;
+  --adm-text: #F7F4ED;
+  --adm-muted: #94A3A0;
+  --adm-input: #142F26;
+  --adm-border: #203B32;
+  --adm-danger: #DC3545;
+  --adm-row-hover: rgba(33, 192, 99, 0.05);
+  color-scheme: dark;
+}
+
+.admin-scope.admin-light {
+  --adm-bg: #F7F4ED;
+  --adm-card: #FFFCF7;
+  --adm-sidebar: #EFEAE2;
+  --adm-header: #FAF7F0;
+  --adm-accent: #21C063;
+  --adm-accent-hover: #1DAA57;
+  --adm-accent-deep: #075E54;
+  --adm-nav-active: #DCEFE1;
+  --adm-text: #182420;
+  --adm-muted: #66736D;
+  --adm-input: #EDEAE3;
+  --adm-border: #E3E0D8;
+  --adm-danger: #DC3545;
+  --adm-row-hover: rgba(7, 94, 84, 0.04);
+  color-scheme: light;
+}

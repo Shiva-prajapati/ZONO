@@ -1,12 +1,24 @@
 'use client';
 
-import React from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { RefreshCw, Sparkles } from 'lucide-react';
 import { usePWA } from '@/lib/pwa-context';
-import { InstallGuideModal } from '@/components/pwa/InstallAppButton';
+
+const LazyInstallGuideModal = lazy(() =>
+  import('@/components/pwa/InstallAppButton').then((m) => ({ default: m.InstallGuideModal }))
+);
 
 export function UpdateBanner() {
-  const { updateAvailable, applyUpdateNow } = usePWA();
+  const { updateAvailable, showInstallGuide, applyUpdateNow } = usePWA();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted || (!updateAvailable && !showInstallGuide)) {
+    return null;
+  }
 
   return (
     <>
@@ -32,7 +44,11 @@ export function UpdateBanner() {
           </button>
         </div>
       )}
-      <InstallGuideModal />
+      {showInstallGuide && (
+        <Suspense fallback={null}>
+          <LazyInstallGuideModal />
+        </Suspense>
+      )}
     </>
   );
 }

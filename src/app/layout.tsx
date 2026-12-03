@@ -1,12 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
-import { AuthProvider } from '@/lib/auth-context';
-import { ReactQueryProvider } from '@/lib/query-provider';
 import { ThemeProvider } from '@/lib/theme-context';
 import { PWAProvider } from '@/lib/pwa-context';
-import { PresenceProvider } from '@/lib/presence-context';
-import { CallProvider } from '@/lib/call-context';
-import { CallOverlay } from '@/components/call/CallOverlay';
 import { UpdateBanner } from '@/components/pwa/UpdateBanner';
 
 const rawSiteUrl =
@@ -96,21 +91,12 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="antialiased min-h-screen bg-zono-midnight text-zono-softWhite">
-        <ReactQueryProvider>
-          <ThemeProvider>
-            <PWAProvider>
-              <AuthProvider>
-                <PresenceProvider>
-                  <CallProvider>
-                    {children}
-                    <CallOverlay />
-                    <UpdateBanner />
-                  </CallProvider>
-                </PresenceProvider>
-              </AuthProvider>
-            </PWAProvider>
-          </ThemeProvider>
-        </ReactQueryProvider>
+        <ThemeProvider>
+          <PWAProvider>
+            {children}
+            <UpdateBanner />
+          </PWAProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

@@ -34,17 +34,6 @@
   --zono-btn-gradient-hover: #1DAA57;
   --zono-shadow-pink: 0 2px 8px rgba(7, 94, 84, 0.08);
   --zono-shadow-violet: 0 2px 8px rgba(24, 36, 32, 0.06);
-  --zono-shadow-card: 0 1px 3px rgba(24, 36, 32, 0.06);
-
-  --zono-bubble-sent: #D9F2DF;
-  --zono-bubble-sent-border: rgba(7, 94, 84, 0.08);
-  --zono-bubble-sent-text: #182420;
-  --zono-bubble-sent-muted: #586862;
-  --zono-bubble-received-bg: #FFFCF7;
-  --zono-bubble-received-border: rgba(24, 36, 32, 0.06);
-  --zono-glass-bg: rgba(250, 247, 240, 0.94);
-  --zono-glass-hover: rgba(230, 226, 218, 0.98);
-  --zono-glass-border: #E3E0D8;
 }
 
 html.theme-dark {
@@ -76,17 +65,6 @@ html.theme-dark {
   --zono-btn-gradient-hover: #1DAA57;
   --zono-shadow-pink: 0 2px 10px rgba(0, 0, 0, 0.25);
   --zono-shadow-violet: 0 2px 10px rgba(0, 0, 0, 0.25);
-  --zono-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.24);
-
-  --zono-bubble-sent: #005C4B;
-  --zono-bubble-sent-border: rgba(255, 255, 255, 0.04);
-  --zono-bubble-sent-text: #E9EDEF;
-  --zono-bubble-sent-muted: rgba(233, 237, 239, 0.68);
-  --zono-bubble-received-bg: #202C33;
-  --zono-bubble-received-border: rgba(255, 255, 255, 0.04);
-  --zono-glass-bg: rgba(11, 20, 26, 0.94);
-  --zono-glass-hover: rgba(32, 44, 51, 0.96);
-  --zono-glass-border: #263238;
 }
 
 *,
@@ -114,67 +92,18 @@ body {
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-/* Strictly lock chat viewport to visual viewport so overscroll & keyboards never shift the shell */
-html.zono-chat-locked,
-html.zono-chat-locked body {
-  height: var(--zono-app-height, 100dvh);
-  min-height: var(--zono-app-height, 100dvh);
-  max-height: var(--zono-app-height, 100dvh);
-  overflow: hidden !important;
-  overscroll-behavior: none !important;
-  overscroll-behavior-y: none !important;
-}
-
 input,
 textarea {
   -webkit-user-select: text;
   user-select: text;
 }
 
-.no-native-callout {
-  -webkit-touch-callout: none;
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-/* Mobile Safe Areas */
 .safe-bottom {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
+
 .safe-top {
   padding-top: max(0px, env(safe-area-inset-top));
-}
-
-/* Clean surfaces & minimal elevation */
-.glass-panel {
-  background: var(--zono-glass-bg);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--zono-glass-border);
-}
-
-.glass-panel-hover {
-  transition: background-color 0.2s ease, border-color 0.2s ease;
-}
-.glass-panel-hover:hover {
-  background: var(--zono-glass-hover);
-  border-color: var(--zono-border-glow);
-}
-
-.glow-card {
-  box-shadow: var(--zono-shadow-card);
-}
-
-.glow-card-pink {
-  box-shadow: var(--zono-shadow-card);
-}
-
-.gradient-text {
-  color: rgb(var(--zono-ink));
-}
-
-.gradient-text-pink {
-  color: rgb(var(--zono-ink));
 }
 
 .neon-btn-primary {
@@ -189,22 +118,6 @@ textarea {
 
 .neon-btn-primary:active {
   transform: scale(0.98);
-}
-
-.bubble-sent {
-  background: var(--zono-bubble-sent);
-  border: 1px solid var(--zono-bubble-sent-border);
-  color: var(--zono-bubble-sent-text);
-}
-
-.bubble-sent-muted {
-  color: var(--zono-bubble-sent-muted);
-}
-
-.bubble-received {
-  background: var(--zono-bubble-received-bg);
-  border: 1px solid var(--zono-bubble-received-border);
-  color: rgb(var(--zono-softWhite));
 }
 
 /* Custom scrollbars */
@@ -223,58 +136,8 @@ textarea {
   background: rgba(0, 213, 99, 0.55);
 }
 
-.heart-glow {
-  transition: transform 0.2s ease;
-}
-
-
 img,
 video,
 canvas {
   max-width: 100%;
-}
-
-.wrap-anywhere {
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-
-
-/* ============================================================================
-   ZONO PRIVATE ADMIN PORTAL THEME TOKENS (Strictly scoped to .admin-scope)
-   ============================================================================ */
-.admin-scope.admin-dark {
-  --adm-bg: #071A14;
-  --adm-card: #0D2920;
-  --adm-sidebar: #091F18;
-  --adm-header: #071A14;
-  --adm-accent: #21C063;
-  --adm-accent-hover: #1DAA57;
-  --adm-accent-deep: #073D2E;
-  --adm-nav-active: #073D2E;
-  --adm-text: #F7F4ED;
-  --adm-muted: #94A3A0;
-  --adm-input: #142F26;
-  --adm-border: #203B32;
-  --adm-danger: #DC3545;
-  --adm-row-hover: rgba(33, 192, 99, 0.05);
-  color-scheme: dark;
-}
-
-.admin-scope.admin-light {
-  --adm-bg: #F7F4ED;
-  --adm-card: #FFFCF7;
-  --adm-sidebar: #EFEAE2;
-  --adm-header: #FAF7F0;
-  --adm-accent: #21C063;
-  --adm-accent-hover: #1DAA57;
-  --adm-accent-deep: #075E54;
-  --adm-nav-active: #DCEFE1;
-  --adm-text: #182420;
-  --adm-muted: #66736D;
-  --adm-input: #EDEAE3;
-  --adm-border: #E3E0D8;
-  --adm-danger: #DC3545;
-  --adm-row-hover: rgba(7, 94, 84, 0.04);
-  color-scheme: light;
 }

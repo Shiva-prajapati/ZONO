@@ -1,5 +1,3 @@
-'use client';
-
 import React from 'react';
 import Link from 'next/link';
 
@@ -11,6 +9,13 @@ interface LogoProps {
   href?: string;
 }
 
+const ICON_CONFIG = {
+  sm: { px: 28, className: 'w-7 h-7', sizes: '28px', text: 'text-xl tracking-wide' },
+  md: { px: 32, className: 'w-8 h-8', sizes: '32px', text: 'text-2xl tracking-wide' },
+  lg: { px: 44, className: 'w-11 h-11', sizes: '44px', text: 'text-3xl tracking-wide' },
+  xl: { px: 56, className: 'w-14 h-14', sizes: '56px', text: 'text-4xl tracking-wide' },
+} as const;
+
 export function Logo({
   size = 'md',
   showText = true,
@@ -18,31 +23,32 @@ export function Logo({
   textClassName = '',
   href = '/',
 }: LogoProps) {
-  const iconSizes = {
-    sm: 'w-7 h-7',
-    md: 'w-8 h-8',
-    lg: 'w-11 h-11',
-    xl: 'w-14 h-14',
-  };
-
-  const textSizes = {
-    sm: 'text-xl tracking-wide',
-    md: 'text-2xl tracking-wide',
-    lg: 'text-3xl tracking-wide',
-    xl: 'text-4xl tracking-wide',
-  };
+  const cfg = ICON_CONFIG[size];
+  const fallbackSrc = cfg.px <= 32 ? '/images/zono-logo-64.png' : '/images/zono-logo-128.png';
 
   const content = (
     <div className={`flex items-center gap-2 select-none ${className}`}>
-      <img
-        src="/images/zono-logo.png"
-        alt="ZONO"
-        draggable={false}
-        className={`object-contain shrink-0 select-none ${iconSizes[size]}`}
-      />
+      <picture className="shrink-0 flex items-center">
+        <source
+          type="image/webp"
+          srcSet="/images/zono-logo-32.webp 32w, /images/zono-logo-56.webp 56w, /images/zono-logo-64.webp 64w, /images/zono-logo-112.webp 112w, /images/zono-logo-128.webp 128w"
+          sizes={cfg.sizes}
+        />
+        <img
+          src={fallbackSrc}
+          srcSet="/images/zono-logo-32.png 32w, /images/zono-logo-56.png 56w, /images/zono-logo-64.png 64w, /images/zono-logo-112.png 112w, /images/zono-logo-128.png 128w"
+          sizes={cfg.sizes}
+          width={cfg.px}
+          height={cfg.px}
+          alt="ZONO"
+          draggable={false}
+          decoding="async"
+          className={`object-contain shrink-0 select-none ${cfg.className}`}
+        />
+      </picture>
 
       {showText && (
-        <span className={`font-black text-zono-ink ${textSizes[size]} ${textClassName}`}>
+        <span className={`font-black text-zono-ink ${cfg.text} ${textClassName}`}>
           ZONO
         </span>
       )}

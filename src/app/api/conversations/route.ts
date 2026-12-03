@@ -106,10 +106,7 @@ export async function GET(request: Request) {
 
     const { data: convData, error } = await supabaseAdmin
       .from('conversations')
-      .select(`
-        *,
-        messages:messages(id, content, sender_id, created_at, status, is_deleted, deleted_for_user_ids, attachments:message_attachments(file_type, file_name))
-      `)
+      .select('*')
       .or(`user1_id.eq.${user.id},user2_id.eq.${user.id}`)
       .order('last_message_at', { ascending: false });
 
@@ -126,6 +123,8 @@ export async function GET(request: Request) {
 
     const memberMap = new Map<string, any>();
     const profileMap = new Map<string, any>();
+    const unreadMap = new Map<string, number>();
+    const lastMsgMap = new Map<string, any>();
 
     await Promise.all([
       convIds.length > 0
@@ -155,25 +154,55 @@ export async function GET(request: Request) {
               });
             })
         : Promise.resolve(),
+      convIds.length > 0
+        ? supabaseAdmin
+            .from('messages')
+            .select('conversation_id, deleted_for_user_ids')
+            .in('conversation_id', convIds)
+            .neq('sender_id', user.id)
+            .neq('status', 'read')
+            .eq('is_deleted', false)
+            .then(({ data }) => {
+              (data || []).forEach((m: any) => {
+                if (!Array.isArray(m.deleted_for_user_ids) || !m.deleted_for_user_ids.includes(user.id)) {
+                  unreadMap.set(m.conversation_id, (unreadMap.get(m.conversation_id) || 0) + 1);
+                }
+              });
+            })
+        : Promise.resolve(),
+      convIds.length > 0
+        ? Promise.all(
+            convIds.map((cid: string) =>
+              supabaseAdmin
+                .from('messages')
+                .select(
+                  'id, conversation_id, content, sender_id, created_at, status, is_deleted, deleted_for_user_ids, attachments:message_attachments(file_type, file_name)'
+                )
+                .eq('conversation_id', cid)
+                .eq('is_deleted', false)
+                .order('created_at', { ascending: false })
+                .limit(10)
+                .then(({ data }) => {
+                  const visible = (data || []).find(
+                    (m: any) =>
+                      !Array.isArray(m.deleted_for_user_ids) || !m.deleted_for_user_ids.includes(user.id)
+                  );
+                  if (visible) lastMsgMap.set(cid, visible);
+                })
+            )
+          )
+        : Promise.resolve(),
     ]);
 
     const formatted = (convData || []).map((c: any) => {
-      const convMsgs = (c.messages || [])
-        .filter(
-          (m: any) =>
-            !m.is_deleted &&
-            (!Array.isArray(m.deleted_for_user_ids) || !m.deleted_for_user_ids.includes(user.id))
-        )
-        .sort((a: any, b: any) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-
-      const lastMsg = convMsgs.length > 0 ? convMsgs[convMsgs.length - 1] : undefined;
-      const unreadCount = convMsgs.filter((m: any) => m.sender_id !== user.id && m.status !== 'read').length;
+      const lastMsg = lastMsgMap.get(c.id);
+      const unreadCount = unreadMap.get(c.id) || 0;
       const mem = memberMap.get(c.id);
       const otherId = c.user1_id === user.id ? c.user2_id : c.user1_id;
 
       return {
         ...c,
-        messages: convMsgs.slice(-1),
+        messages: lastMsg ? [lastMsg] : [],
         last_message: lastMsg,
         unread_count: unreadCount,
         other_user: profileMap.get(otherId) || undefined,

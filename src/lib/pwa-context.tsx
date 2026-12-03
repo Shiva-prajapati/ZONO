@@ -109,12 +109,28 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
     };
 
     let updateInterval: ReturnType<typeof setInterval> | null = null;
+    let initTimer: ReturnType<typeof setTimeout> | null = null;
+    let disposed = false;
 
-    // 5. Register Service Worker & watch for version updates automatically
-    if ('serviceWorker' in navigator) {
+    const onWake = () => {
+      if (document.visibilityState === 'visible') {
+        silentCheckForUpdate();
+      }
+    };
+
+    const onControllerChange = () => {
+      if (!shouldReloadOnChangeRef.current || !isSafeToAutoApply()) return;
+      shouldReloadOnChangeRef.current = false;
+      window.location.reload();
+    };
+
+    // 5. Defer Service Worker registration until after initial paint & load so LCP bandwidth stays uncontested
+    const startServiceWorker = () => {
+      if (disposed || !('serviceWorker' in navigator)) return;
       navigator.serviceWorker
         .register('/sw.js', { scope: '/' })
         .then((reg) => {
+          if (disposed) return;
           registrationRef.current = reg;
           lastUpdateCheckRef.current = Date.now();
           reg.update().catch(() => {});
@@ -137,40 +153,41 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
           console.warn('Service worker registration notice:', err);
         });
 
-      let refreshing = false;
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        // Never interrupt active chats or unsent drafts when SW upgrades silently in the background
-        if (refreshing || !shouldReloadOnChangeRef.current || !isSafeToAutoApply()) return;
-        refreshing = true;
-        window.location.reload();
-      });
-
-      const onWake = () => {
-        if (document.visibilityState === 'visible') {
-          silentCheckForUpdate();
-        }
-      };
-
+      navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
       window.addEventListener('focus', silentCheckForUpdate);
       window.addEventListener('online', silentCheckForUpdate);
       document.addEventListener('visibilitychange', onWake);
       updateInterval = setInterval(silentCheckForUpdate, 4 * 60 * 1000);
+    };
 
-      return () => {
-        mq.removeEventListener?.('change', checkStandalone);
-        window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-        window.removeEventListener('appinstalled', handleAppInstalled);
-        window.removeEventListener('focus', silentCheckForUpdate);
-        window.removeEventListener('online', silentCheckForUpdate);
-        document.removeEventListener('visibilitychange', onWake);
-        if (updateInterval) clearInterval(updateInterval);
-      };
+    const scheduleSW = () => {
+      if (typeof (window as any).requestIdleCallback === 'function') {
+        (window as any).requestIdleCallback(startServiceWorker, { timeout: 2000 });
+      } else {
+        initTimer = setTimeout(startServiceWorker, 800);
+      }
+    };
+
+    if (document.readyState === 'complete') {
+      scheduleSW();
+    } else {
+      window.addEventListener('load', scheduleSW, { once: true });
     }
 
     return () => {
+      disposed = true;
+      window.removeEventListener('load', scheduleSW);
+      if (initTimer) clearTimeout(initTimer);
       mq.removeEventListener?.('change', checkStandalone);
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       window.removeEventListener('appinstalled', handleAppInstalled);
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+      }
+      window.removeEventListener('focus', silentCheckForUpdate);
+      window.removeEventListener('online', silentCheckForUpdate);
+      document.removeEventListener('visibilitychange', onWake);
+      if (updateInterval) clearInterval(updateInterval);
     };
   }, []);
 

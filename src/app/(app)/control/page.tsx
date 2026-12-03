@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import './admin.css';
 import {
   Home,
   Users,
@@ -748,8 +749,10 @@ function ControlPortalInner() {
           <div className="h-16 px-4 flex items-center justify-between border-b" style={{ borderColor: 'var(--adm-border)' }}>
             <div className="flex items-center gap-2.5 select-none">
               <img
-                src="/images/zono-logo.png"
+                src="/images/zono-logo-64.webp"
                 alt="ZONO"
+                width={32}
+                height={32}
                 className="w-8 h-8 rounded-lg object-contain shrink-0"
               />
               <span className="text-xl font-black tracking-wide">ZONO</span>

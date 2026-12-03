@@ -1,4 +1,4 @@
-const SW_VERSION = 'zono-v3.2.0';
+const SW_VERSION = 'zono-v3.3.0';
 const STATIC_CACHE = `zono-static-${SW_VERSION}`;
 const PRECACHE_URLS = [
   '/offline.html',
@@ -9,7 +9,8 @@ const PRECACHE_URLS = [
   '/icon-maskable-512.png',
   '/apple-touch-icon.png',
   '/badge-96.png',
-  '/images/zono-logo.png',
+  '/images/zono-logo-64.webp',
+  '/images/zono-logo-128.webp',
   '/sounds/zono-tone.wav',
   '/sounds/zono-ringtone.wav',
 ];

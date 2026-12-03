@@ -1,0 +1,45 @@
+/* Chat bubble & locked-viewport rules loaded only within DashboardLayout routes */
+:root {
+  --zono-bubble-sent: #D9F2DF;
+  --zono-bubble-sent-border: rgba(7, 94, 84, 0.08);
+  --zono-bubble-sent-text: #182420;
+  --zono-bubble-sent-muted: #586862;
+  --zono-bubble-received-bg: #FFFCF7;
+  --zono-bubble-received-border: rgba(24, 36, 32, 0.06);
+}
+
+html.theme-dark {
+  --zono-bubble-sent: #005C4B;
+  --zono-bubble-sent-border: rgba(255, 255, 255, 0.04);
+  --zono-bubble-sent-text: #E9EDEF;
+  --zono-bubble-sent-muted: rgba(233, 237, 239, 0.68);
+  --zono-bubble-received-bg: #202C33;
+  --zono-bubble-received-border: rgba(255, 255, 255, 0.04);
+}
+
+/* Strictly lock chat viewport to visual viewport so overscroll & keyboards never shift the shell */
+html.zono-chat-locked,
+html.zono-chat-locked body {
+  height: var(--zono-app-height, 100dvh);
+  min-height: var(--zono-app-height, 100dvh);
+  max-height: var(--zono-app-height, 100dvh);
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  overscroll-behavior-y: none !important;
+}
+
+.bubble-sent {
+  background: var(--zono-bubble-sent);
+  border: 1px solid var(--zono-bubble-sent-border);
+  color: var(--zono-bubble-sent-text);
+}
+
+.bubble-sent-muted {
+  color: var(--zono-bubble-sent-muted);
+}
+
+.bubble-received {
+  background: var(--zono-bubble-received-bg);
+  border: 1px solid var(--zono-bubble-received-border);
+  color: rgb(var(--zono-softWhite));
+}

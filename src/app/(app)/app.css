@@ -1,0 +1,54 @@
+/* Auth & inner-app surface utilities loaded inside (app) routes */
+:root {
+  --zono-glass-bg: rgba(250, 247, 240, 0.94);
+  --zono-glass-hover: rgba(230, 226, 218, 0.98);
+  --zono-glass-border: #E3E0D8;
+  --zono-shadow-card: 0 1px 3px rgba(24, 36, 32, 0.06);
+}
+
+html.theme-dark {
+  --zono-glass-bg: rgba(11, 20, 26, 0.94);
+  --zono-glass-hover: rgba(32, 44, 51, 0.96);
+  --zono-glass-border: #263238;
+  --zono-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.24);
+}
+
+.glass-panel {
+  background: var(--zono-glass-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--zono-glass-border);
+}
+
+.glass-panel-hover {
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+.glass-panel-hover:hover {
+  background: var(--zono-glass-hover);
+  border-color: var(--zono-border-glow);
+}
+
+.glow-card,
+.glow-card-pink {
+  box-shadow: var(--zono-shadow-card);
+}
+
+.gradient-text,
+.gradient-text-pink {
+  color: rgb(var(--zono-ink));
+}
+
+.heart-glow {
+  transition: transform 0.2s ease;
+}
+
+.no-native-callout {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.wrap-anywhere {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
