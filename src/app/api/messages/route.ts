@@ -173,9 +173,7 @@ export async function POST(request: Request) {
 
     try {
       const senderProfile = senderRes.data;
-      const senderName =
-        senderProfile?.display_name?.trim() ||
-        (senderProfile?.username ? `@${senderProfile.username}` : 'ZONO');
+      const senderName = senderProfile?.display_name?.trim() || 'ZONO';
 
       const pushResult = await sendPushNotificationToUser(recipientId, {
         title: senderName,

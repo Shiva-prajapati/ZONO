@@ -58,7 +58,7 @@ export default function SettingsPage() {
     },
     {
       title: 'Edit Profile Information',
-      description: 'Change display name, username, gender, bio, and profile picture',
+      description: 'Change full name, gender, bio, and profile picture',
       href: '/profile/edit',
       icon: User,
       color: 'text-zono-royalViolet bg-zono-royalViolet/10',

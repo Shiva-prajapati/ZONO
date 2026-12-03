@@ -114,7 +114,7 @@ function SearchContent() {
       <div className="space-y-1">
         <h1 className="text-xl sm:text-2xl font-bold text-zono-ink">Search ZONO</h1>
         <p className="text-xs text-zono-muted">
-          Find people by name or @username, existing chats, and private messages instantly.
+          Find people by name, existing chats, and private messages instantly.
         </p>
       </div>
 
@@ -126,7 +126,7 @@ function SearchContent() {
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search @username, name, chats, or messages"
+          placeholder="Search name, chats, or messages"
           className="flex-1 min-w-0 bg-transparent text-sm text-zono-ink placeholder:text-zono-muted focus:outline-none"
           autoFocus
         />
@@ -213,7 +213,7 @@ function SearchContent() {
                       <HighlightText text={name} query={query} />
                     </div>
                     <div className="text-xs text-zono-muted truncate">
-                      @{other?.username ? <HighlightText text={other.username} query={query} /> : 'chat'}
+                      Private Chat
                     </div>
                   </div>
                   <span className="text-xs font-semibold text-[#075E54] dark:text-[#21C063] shrink-0">
@@ -255,9 +255,6 @@ function SearchContent() {
                     <div className="min-w-0 flex-1">
                       <div className="font-semibold text-sm text-zono-ink truncate">
                         <HighlightText text={user.display_name} query={query} />
-                      </div>
-                      <div className="text-xs text-[#075E54] dark:text-[#21C063] truncate">
-                        @<HighlightText text={user.username} query={query} />
                       </div>
                       {user.bio ? (
                         <div className="text-[11px] text-zono-muted truncate max-w-xs">{user.bio}</div>

@@ -108,10 +108,7 @@ export function DeletedAccountsView({
             >
               <div className="min-w-0">
                 <p className="text-sm font-bold truncate">
-                  {rec.display_name || rec.username}{' '}
-                  <span className="font-normal text-xs" style={{ color: 'var(--adm-muted)' }}>
-                    (@{rec.username})
-                  </span>
+                  {rec.display_name || 'ZONO User'}
                 </p>
                 <p className="text-xs mt-0.5" style={{ color: 'var(--adm-muted)' }}>
                   {formatPhoneDisplay(rec.phone || '')} · ID: {rec.original_user_id.slice(0, 8)}…

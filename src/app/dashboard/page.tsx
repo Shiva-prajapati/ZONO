@@ -182,7 +182,7 @@ export default function DashboardPage() {
       const conv = await chatService.getOrCreateConversation(currentUser.id, targetUser.id);
       router.push(`/chat/${conv.id}`);
     } catch {
-      router.push(`/search?q=${encodeURIComponent(targetUser.username || '')}`);
+      router.push(`/search?q=${encodeURIComponent(targetUser.display_name || '')}`);
     } finally {
       setStartingUserId(null);
     }
@@ -302,7 +302,7 @@ export default function DashboardPage() {
                 >
                   <div className="px-2 py-1.5 border-b border-zono-border">
                     <div className="font-bold text-zono-ink truncate">{currentUser?.display_name}</div>
-                    <div className="text-[11px] text-zono-muted truncate">@{currentUser?.username}</div>
+                    <div className="text-[11px] text-zono-muted truncate">{currentUser?.phone}</div>
                   </div>
 
                   <div className="px-1 space-y-1">
@@ -635,10 +635,9 @@ export default function DashboardPage() {
                       <div className="font-semibold text-[15px] text-zono-ink truncate">
                         <HighlightText text={person.display_name} query={searchQuery} />
                       </div>
-                      <div className="text-xs text-zono-muted truncate">
-                        @<HighlightText text={person.username} query={searchQuery} />
-                        {person.bio ? ` · ${person.bio}` : ''}
-                      </div>
+                      {person.bio ? (
+                        <div className="text-xs text-zono-muted truncate">{person.bio}</div>
+                      ) : null}
                     </div>
                     <span className="text-xs font-semibold text-[#075E54] dark:text-[#21C063] shrink-0">
                       {startingUserId === person.id ? 'Opening...' : 'Message'}

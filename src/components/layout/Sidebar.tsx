@@ -109,8 +109,8 @@ export function Sidebar() {
             />
             <div className="min-w-0 flex-1">
               <div className="text-xs font-bold text-zono-ink truncate">{currentUser.display_name}</div>
-              <div className="text-[11px] text-zono-neonPink font-medium truncate">
-                @{currentUser.username}
+              <div className="text-[11px] text-zono-muted font-medium truncate">
+                View Profile
               </div>
             </div>
           </Link>

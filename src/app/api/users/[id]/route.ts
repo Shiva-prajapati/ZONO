@@ -113,11 +113,9 @@ export async function PATCH(
     const rawUpdates = await request.json();
     const allowedFields = [
       'display_name',
-      'username',
       'gender',
       'avatar_url',
       'bio',
-      'recovery_email',
       'discoverable',
       'show_online_status',
       'show_last_seen',

@@ -44,7 +44,7 @@ const INFO_CONTENT: Record<
     title: 'Help & Getting Started',
     points: [
       'Tap Open ZONO to sign in or create your account using your mobile number.',
-      'Use Search People inside the app to find your partner by their @username and start a private chat.',
+      'Use Search People inside the app to find your partner by their name and start a private chat.',
       'Tap Download App to install ZONO directly onto your Android, iPhone (via Safari Share → Add to Home Screen), or desktop.',
     ],
   },

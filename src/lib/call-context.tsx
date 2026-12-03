@@ -609,7 +609,7 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
         direction: 'outgoing',
         callerId: currentUser.id,
         partnerId: partner.id,
-        partnerName: partnerDisplayName || partner.display_name || `@${partner.username}`,
+        partnerName: partnerDisplayName || partner.display_name || 'Partner',
         partnerAvatar: partner.avatar_url || null,
       };
 

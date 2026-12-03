@@ -12,9 +12,19 @@ import { useConversations } from '@/lib/use-chat-queries';
 import { bindAudioUnlockOnce } from '@/lib/notification-sound';
 import { syncGrantedPushSubscription } from '@/lib/push-client';
 import { useViewportLock } from '@/lib/use-viewport-lock';
+import { VerifyEmailSecurityPrompt } from '@/components/auth/VerifyEmailSecurityPrompt';
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { currentUser, userRole, settings, isLoading } = useAuth();
+  const {
+    currentUser,
+    userRole,
+    emailVerified,
+    emailPromptDismissed,
+    markEmailVerified,
+    dismissEmailPrompt,
+    settings,
+    isLoading,
+  } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
   const isChatRoute = pathname.startsWith('/chat');
@@ -191,6 +201,23 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           })}
         </nav>
       )}
+
+      {/* Security prompt for existing users without a verified recovery email */}
+      <VerifyEmailSecurityPrompt
+        open={
+          !isLoading &&
+          !!currentUser &&
+          userRole === 'user' &&
+          !emailVerified &&
+          !emailPromptDismissed
+        }
+        onDismiss={() => {
+          dismissEmailPrompt().catch(() => {});
+        }}
+        onVerified={(verifiedEmail) => {
+          markEmailVerified(verifiedEmail);
+        }}
+      />
     </div>
   );
 }

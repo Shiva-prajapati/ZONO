@@ -102,7 +102,6 @@ export default function ProfilePreviewPage() {
                   <span>{profile.display_name}</span>
                   <Heart className="w-5 h-5 text-zono-neonPink fill-current" />
                 </h2>
-                <p className="text-sm font-semibold text-zono-neonPink">@{profile.username}</p>
                 {isUserOnline(profile.id, profile.show_online_status, profile.is_online, profile.last_seen_at) ? (
                   <p className="text-xs text-[#075E54] dark:text-[#21C063] font-medium">🟢 Online now</p>
                 ) : (getLastSeenOverride(profile.id) || profile.last_seen_at) && profile.show_last_seen !== false ? (

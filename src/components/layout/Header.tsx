@@ -107,7 +107,7 @@ export function Header() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search partner by username..."
+              placeholder="Search partner by name..."
               className="w-full pl-10 pr-4 py-2 text-sm bg-zono-card text-zono-softWhite placeholder-zono-muted/70 rounded-full border border-zono-border focus:outline-none focus:border-zono-neonPink focus:ring-1 focus:ring-zono-neonPink transition-all"
             />
           </div>
@@ -226,8 +226,8 @@ export function Header() {
                   <div className="text-xs font-bold text-zono-ink truncate">
                     {currentUser?.display_name}
                   </div>
-                  <div className="text-[11px] text-zono-neonPink truncate">
-                    @{currentUser?.username}
+                  <div className="text-[11px] text-zono-muted truncate">
+                    {currentUser?.phone}
                   </div>
                 </div>
 
@@ -305,7 +305,7 @@ export function Header() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by username..."
+                placeholder="Search people..."
                 className="w-full pl-10 pr-4 py-2 text-sm bg-zono-card text-zono-softWhite rounded-xl border border-zono-border focus:outline-none focus:border-zono-neonPink"
               />
             </div>

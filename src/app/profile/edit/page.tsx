@@ -6,7 +6,6 @@ import {
   Camera,
   ArrowLeft,
   User,
-  AtSign,
   FileText,
   Save,
   CheckCircle,
@@ -21,7 +20,6 @@ export default function EditProfilePage() {
   const { currentUser, updateProfile } = useAuth();
 
   const [displayName, setDisplayName] = useState(currentUser?.display_name || '');
-  const [username, setUsername] = useState(currentUser?.username || '');
   const [gender, setGender] = useState<Gender>((currentUser?.gender as Gender) || 'Prefer not to say');
   const [bio, setBio] = useState(currentUser?.bio || '');
   const [avatarUrl, setAvatarUrl] = useState(currentUser?.avatar_url || '');
@@ -49,19 +47,13 @@ export default function EditProfilePage() {
     setSuccess(false);
 
     if (!displayName.trim()) {
-      setError('Display name is required');
-      return;
-    }
-
-    if (!username.trim() || username.length < 3) {
-      setError('Username must be at least 3 characters');
+      setError('Full name is required');
       return;
     }
 
     setLoading(true);
     const res = await updateProfile({
       display_name: displayName.trim(),
-      username: username.trim().toLowerCase().replace(/[^a-z0-9_]/g, ''),
       gender,
       bio: bio.trim(),
       avatar_url: avatarUrl || null,
@@ -147,7 +139,7 @@ export default function EditProfilePage() {
 
             <div>
               <label className="block text-xs font-medium text-zono-muted mb-1 ml-1">
-                Display Name
+                Full Name
               </label>
               <div className="relative flex items-center">
                 <User className="absolute left-3.5 w-4 h-4 text-zono-muted" />
@@ -155,24 +147,6 @@ export default function EditProfilePage() {
                   type="text"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 bg-zono-card text-zono-softWhite text-sm rounded-2xl border border-zono-border/80 focus:outline-none focus:border-zono-neonPink"
-                  required
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-zono-muted mb-1 ml-1">
-                Unique Username
-              </label>
-              <div className="relative flex items-center">
-                <AtSign className="absolute left-3.5 w-4 h-4 text-zono-muted" />
-                <input
-                  type="text"
-                  value={username}
-                  onChange={(e) =>
-                    setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))
-                  }
                   className="w-full pl-10 pr-4 py-2.5 bg-zono-card text-zono-softWhite text-sm rounded-2xl border border-zono-border/80 focus:outline-none focus:border-zono-neonPink"
                   required
                 />

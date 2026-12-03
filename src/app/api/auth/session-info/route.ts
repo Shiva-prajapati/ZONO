@@ -24,11 +24,21 @@ export async function GET(request: Request) {
     );
   }
 
+  const appMeta = (user.app_metadata || {}) as Record<string, any>;
+  const userMeta = (user.user_metadata || {}) as Record<string, any>;
+  const verifiedEmail =
+    appMeta.email_verified === true && appMeta.verified_email
+      ? String(appMeta.verified_email)
+      : null;
+
   return NextResponse.json({
     role: isAdmin ? 'super_admin' : 'user',
     redirectTo: isAdmin ? '/control' : '/dashboard',
-    mustChangePassword: isAdmin ? Boolean(user.app_metadata?.must_change_password) : false,
+    mustChangePassword: isAdmin ? Boolean(appMeta.must_change_password) : false,
     isSuspended: false,
+    email: verifiedEmail || userMeta.recovery_email || null,
+    emailVerified: Boolean(verifiedEmail),
+    emailPromptDismissed: Boolean(appMeta.pending_email_prompt_dismissed),
   });
 }
 
@@ -50,10 +60,20 @@ export async function POST(request: Request) {
     });
   }
 
+  const appMeta = (user.app_metadata || {}) as Record<string, any>;
+  const userMeta = (user.user_metadata || {}) as Record<string, any>;
+  const verifiedEmail =
+    appMeta.email_verified === true && appMeta.verified_email
+      ? String(appMeta.verified_email)
+      : null;
+
   return NextResponse.json({
     role: isAdmin ? 'super_admin' : 'user',
     redirectTo: isAdmin ? '/control' : '/dashboard',
-    mustChangePassword: isAdmin ? Boolean(user.app_metadata?.must_change_password) : false,
+    mustChangePassword: isAdmin ? Boolean(appMeta.must_change_password) : false,
     isSuspended: false,
+    email: verifiedEmail || userMeta.recovery_email || null,
+    emailVerified: Boolean(verifiedEmail),
+    emailPromptDismissed: Boolean(appMeta.pending_email_prompt_dismissed),
   });
 }

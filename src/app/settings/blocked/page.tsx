@@ -79,7 +79,7 @@ export default function BlockedUsersPage() {
                   <ProfileAvatar avatarUrl={user.avatar_url} name={user.display_name} size="md" />
                   <div>
                     <div className="font-bold text-sm text-zono-ink">{user.display_name}</div>
-                    <div className="text-xs text-zono-neonPink">@{user.username}</div>
+                    <div className="text-xs text-zono-muted">Blocked Contact</div>
                   </div>
                 </div>
 

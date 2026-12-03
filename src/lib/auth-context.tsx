@@ -11,7 +11,6 @@ import { chatService } from '@/lib/chat-service';
 interface RegisterData {
   fullName: string;
   phoneDigits: string;
-  username: string;
   password: string;
   gender?: Gender | string;
   avatarFile?: File | null;
@@ -22,6 +21,9 @@ interface RegisterData {
 interface AuthContextType {
   currentUser: Profile | null;
   userRole: 'user' | 'super_admin' | null;
+  userEmail: string | null;
+  emailVerified: boolean;
+  emailPromptDismissed: boolean;
   isAuthenticated: boolean;
   isLoading: boolean;
   settings: UserSettings;
@@ -31,10 +33,11 @@ interface AuthContextType {
     phoneDigits: string,
     password: string
   ) => Promise<{ success: boolean; redirectTo?: string; error?: string }>;
-  checkUsernameAvailable: (username: string) => Promise<boolean>;
   checkPhoneAvailable: (phoneDigits: string) => Promise<boolean>;
   updateProfile: (profileData: Partial<Profile>) => Promise<{ success: boolean; error?: string }>;
   updateSettings: (newSettings: Partial<UserSettings>) => Promise<void>;
+  markEmailVerified: (email: string) => void;
+  dismissEmailPrompt: () => Promise<void>;
   blockUser: (userId: string) => Promise<void>;
   unblockUser: (userId: string) => Promise<void>;
   reportUser: (userId: string, reason: string, details?: string) => Promise<void>;
@@ -67,6 +70,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { syncThemeFromServer } = useTheme();
   const [currentUser, setCurrentUser] = useState<Profile | null>(null);
   const [userRole, setUserRole] = useState<'user' | 'super_admin' | null>(null);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [emailVerified, setEmailVerified] = useState<boolean>(false);
+  const [emailPromptDismissed, setEmailPromptDismissed] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState(true);
   const [settings, setSettings] = useState<UserSettings>(defaultSettings);
   const [blockedUserIds, setBlockedUserIds] = useState<string[]>([]);
@@ -78,16 +84,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await supabase.auth.signOut().catch(() => {});
         setCurrentUser(null);
         setUserRole(null);
+        setUserEmail(null);
+        setEmailVerified(false);
+        setEmailPromptDismissed(false);
         return { role: null as 'user' | 'super_admin' | null, redirectTo: '/login', rejected: true, status: res.status };
       }
       if (res.ok) {
         const info = await res.json();
         const role = info.role === 'super_admin' ? 'super_admin' : 'user';
         setUserRole(role);
+        setUserEmail(info.email || null);
+        setEmailVerified(Boolean(info.emailVerified));
+        setEmailPromptDismissed(Boolean(info.emailPromptDismissed));
         return { role, redirectTo: info.redirectTo || '/dashboard', rejected: false };
       }
     } catch {}
     return { role: 'user' as const, redirectTo: '/dashboard', rejected: false };
+  }, []);
+
+  const markEmailVerified = useCallback((email: string) => {
+    setUserEmail(email);
+    setEmailVerified(true);
+    setEmailPromptDismissed(false);
+    setCurrentUser((prev) => (prev ? { ...prev, recovery_email: email } : prev));
+  }, []);
+
+  const dismissEmailPrompt = useCallback(async () => {
+    setEmailPromptDismissed(true);
+    await authFetch('/api/account/email', { method: 'POST' }).catch(() => {});
   }, []);
 
   const fetchProfile = useCallback(async (userId: string, authUser?: any): Promise<Profile | null> => {
@@ -229,22 +253,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => unsub();
   }, [currentUser?.id]);
 
-  const checkUsernameAvailable = async (username: string): Promise<boolean> => {
-    const clean = username.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
-    if (!clean || clean.length < 3) return false;
-    try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('id')
-        .eq('username', clean)
-        .maybeSingle();
-      if (error) return true;
-      return !data;
-    } catch {
-      return true;
-    }
-  };
-
   const checkPhoneAvailable = async (phoneDigits: string): Promise<boolean> => {
     const clean = phoneDigits.replace(/\D/g, '');
     if (clean.length !== 10) return false;
@@ -262,80 +270,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const registerWithPassword = async (data: RegisterData): Promise<{ success: boolean; error?: string }> => {
-    const cleanDigits = data.phoneDigits.replace(/\D/g, '');
-    if (cleanDigits.length !== 10) {
-      return { success: false, error: 'Mobile number must be exactly 10 digits' };
-    }
-    const cleanUsername = data.username.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
-    if (!cleanUsername || cleanUsername.length < 3) {
-      return {
-        success: false,
-        error: 'Username must be at least 3 characters and contain only letters, numbers, or underscores',
-      };
-    }
-    if (!data.password || data.password.length < 8) {
-      return { success: false, error: 'Password must be at least 8 characters long' };
-    }
-
-    const internalAuthEmail = `phone_${cleanDigits}@zono.internal`;
-
-    try {
-      const apiRes = await fetch('/api/auth/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fullName: data.fullName,
-          phoneDigits: cleanDigits,
-          username: cleanUsername,
-          password: data.password,
-          gender: data.gender,
-          avatarUrl: data.avatarUrl || null,
-          recoveryEmail: data.recoveryEmail,
-        }),
-      });
-
-      const resJson = await apiRes.json();
-      if (!apiRes.ok || resJson.error) {
-        return { success: false, error: resJson.error || 'Registration failed' };
-      }
-
-      const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
-        email: internalAuthEmail,
-        password: data.password,
-      });
-
-      if (signInError) {
-        return { success: false, error: 'Registration succeeded, please login.' };
-      }
-
-      // Default theme after fresh registration is Romantic Light Mode
-      syncThemeFromServer('light');
-
-      const userId = signInData.user?.id;
-      if (userId) {
-        // Upload avatar securely after session exists so avatar lives in Storage rather than base64 metadata
-        if (data.avatarFile) {
-          const uploadRes = await uploadMediaFile(data.avatarFile, 'avatars');
-          if (uploadRes.url) {
-            await authFetch(`/api/users/${userId}`, {
-              method: 'PATCH',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ avatar_url: uploadRes.url }),
-            });
-          }
-        }
-        const profile = await fetchProfile(userId);
-        if (profile) {
-          setCurrentUser(profile);
-          await fetchUserData(profile.id);
-        }
-      }
-
-      return { success: true };
-    } catch (err: any) {
-      return { success: false, error: err.message || 'Registration failed' };
-    }
+  const registerWithPassword = async (): Promise<{ success: boolean; error?: string }> => {
+    return { success: false, error: 'Email OTP verification is required to register.' };
   };
 
   const loginWithPassword = async (
@@ -432,17 +368,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const updateProfile = async (profileData: Partial<Profile>): Promise<{ success: boolean; error?: string }> => {
     if (!currentUser) return { success: false, error: 'Not authenticated' };
 
-    if (profileData.username && profileData.username.toLowerCase() !== currentUser.username.toLowerCase()) {
-      const cleanUsername = profileData.username.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
-      const isAvail = await checkUsernameAvailable(cleanUsername);
-      if (!isAvail) return { success: false, error: 'This username is already taken' };
-      profileData.username = cleanUsername;
-    }
+    const safePayload = { ...profileData };
+    delete (safePayload as any).username;
 
     try {
       const updatedProfile: Profile = {
         ...currentUser,
-        ...profileData,
+        ...safePayload,
         updated_at: new Date().toISOString(),
       };
       setCurrentUser(updatedProfile);
@@ -450,7 +382,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const res = await authFetch(`/api/users/${currentUser.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(profileData),
+        body: JSON.stringify(safePayload),
       });
 
       if (!res.ok) {
@@ -552,16 +484,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         currentUser,
         userRole,
+        userEmail,
+        emailVerified,
+        emailPromptDismissed,
         isAuthenticated: !!currentUser,
         isLoading,
         settings,
         blockedUserIds,
         registerWithPassword,
         loginWithPassword,
-        checkUsernameAvailable,
         checkPhoneAvailable,
         updateProfile,
         updateSettings,
+        markEmailVerified,
+        dismissEmailPrompt,
         blockUser,
         unblockUser,
         reportUser,

@@ -43,7 +43,7 @@ export default function PrivacySettingsPage() {
     {
       key: 'discoverable',
       title: 'Search Discoverability',
-      desc: 'Allow people to find you by typing your username or name in search.',
+      desc: 'Allow people to find you by typing your name in search.',
       checked: discoverable,
     },
     {

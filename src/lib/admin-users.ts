@@ -8,6 +8,9 @@ export interface AdminUserAccountRecord {
   username: string;
   display_name: string;
   phone: string;
+  email: string | null;
+  email_verified: boolean;
+  email_verified_at: string | null;
   avatar_url: string | null;
   bio: string;
   gender: string;
@@ -32,6 +35,8 @@ export interface AdminDashboardStats {
   newThisMonth: number;
   suspendedUsers: number;
   deletedUsers: number;
+  verifiedEmailUsers: number;
+  unverifiedEmailUsers: number;
   computedAt: string;
 }
 
@@ -62,12 +67,22 @@ function mapMergedAccount(authUser: any, profile: any | undefined): AdminUserAcc
     ? false
     : isDbOnlineFresh(profile?.is_online, profile?.last_seen_at, true);
 
+  const emailVerified = Boolean(appMeta.email_verified === true && appMeta.verified_email);
+  const resolvedEmail =
+    (emailVerified ? String(appMeta.verified_email) : null) ||
+    profile?.recovery_email ||
+    userMeta.recovery_email ||
+    null;
+
   return {
     id: authUser.id,
-    username: profile?.username || userMeta.username || `user_${String(authUser.id).slice(0, 8)}`,
+    username: profile?.username || userMeta.username || `u_${String(authUser.id).slice(0, 8)}`,
     display_name:
-      profile?.display_name || userMeta.display_name || profile?.username || userMeta.username || 'ZONO User',
+      profile?.display_name || userMeta.display_name || 'ZONO User',
     phone: profile?.phone || userMeta.phone || '',
+    email: resolvedEmail,
+    email_verified: emailVerified,
+    email_verified_at: emailVerified ? appMeta.email_verified_at || null : null,
     avatar_url: profile?.avatar_url ?? userMeta.avatar_url ?? null,
     bio: profile?.bio || userMeta.bio || '',
     gender: profile?.gender || userMeta.gender || 'Prefer not to say',
@@ -93,7 +108,7 @@ export async function listManagedUserAccounts(): Promise<AdminUserAccountRecord[
     supabaseAdmin
       .from('profiles')
       .select(
-        'id, phone, username, display_name, gender, avatar_url, bio, is_online, last_seen_at, discoverable, created_at, updated_at'
+        'id, phone, username, display_name, gender, avatar_url, bio, recovery_email, is_online, last_seen_at, discoverable, created_at, updated_at'
       )
       .limit(5000),
   ]);
@@ -119,7 +134,7 @@ export async function getManagedUserById(userId: string): Promise<{
     supabaseAdmin
       .from('profiles')
       .select(
-        'id, phone, username, display_name, gender, avatar_url, bio, is_online, last_seen_at, discoverable, created_at, updated_at'
+        'id, phone, username, display_name, gender, avatar_url, bio, recovery_email, is_online, last_seen_at, discoverable, created_at, updated_at'
       )
       .eq('id', userId)
       .maybeSingle(),
@@ -157,12 +172,16 @@ export async function computeAdminDashboardStats(
   let newToday = 0;
   let newThisWeek = 0;
   let newThisMonth = 0;
+  let verifiedEmailUsers = 0;
 
   for (const acc of accounts) {
     if (acc.status === 'suspended') {
       suspendedUsers += 1;
     } else if (acc.is_online) {
       onlineUsers += 1;
+    }
+    if (acc.email_verified) {
+      verifiedEmailUsers += 1;
     }
 
     const createdMs = new Date(acc.created_at).getTime();
@@ -185,6 +204,8 @@ export async function computeAdminDashboardStats(
     newThisMonth,
     suspendedUsers,
     deletedUsers: deletedInfo.totalCount,
+    verifiedEmailUsers,
+    unverifiedEmailUsers: Math.max(0, totalUsers - verifiedEmailUsers),
     computedAt: now.toISOString(),
   };
 }
@@ -198,7 +219,6 @@ export function rankAndFilterManagedAccounts(
   }
 ): AdminUserAccountRecord[] {
   const rawQuery = (options.query || '').trim().toLowerCase();
-  const handleQuery = rawQuery.startsWith('@') ? rawQuery.slice(1) : rawQuery;
   const digitsQuery = rawQuery.replace(/[^0-9]/g, '');
 
   const filter = options.filter || 'all';
@@ -209,6 +229,8 @@ export function rankAndFilterManagedAccounts(
     if (filter === 'online' && (!acc.is_online || acc.status === 'suspended')) return false;
     if (filter === 'offline' && (acc.is_online || acc.status === 'suspended')) return false;
     if (filter === 'suspended' && acc.status !== 'suspended') return false;
+    if (filter === 'verified_email' && !acc.email_verified) return false;
+    if (filter === 'unverified_email' && acc.email_verified) return false;
     if (filter === 'recent') {
       const createdMs = new Date(acc.created_at).getTime();
       if (Number.isNaN(createdMs) || createdMs < weekAgoMs) return false;
@@ -217,14 +239,14 @@ export function rankAndFilterManagedAccounts(
     if (!rawQuery) return true;
 
     const name = acc.display_name.toLowerCase();
-    const uname = acc.username.toLowerCase();
+    const emailLower = (acc.email || '').toLowerCase();
     const phoneDigits = acc.phone.replace(/[^0-9]/g, '');
     const phoneLower = acc.phone.toLowerCase();
     const idLower = acc.id.toLowerCase();
 
     if (
       name.includes(rawQuery) ||
-      uname.includes(handleQuery || rawQuery) ||
+      emailLower.includes(rawQuery) ||
       phoneLower.includes(rawQuery) ||
       idLower.includes(rawQuery)
     ) {
@@ -241,18 +263,18 @@ export function rankAndFilterManagedAccounts(
   const scoreAccount = (acc: AdminUserAccountRecord): number => {
     if (!rawQuery) return 0;
     const name = acc.display_name.toLowerCase();
-    const uname = acc.username.toLowerCase();
+    const emailLower = (acc.email || '').toLowerCase();
     const phoneDigits = acc.phone.replace(/[^0-9]/g, '');
     if (
       name === rawQuery ||
-      uname === handleQuery ||
+      emailLower === rawQuery ||
       (digitsQuery.length >= 6 && phoneDigits.endsWith(digitsQuery))
     ) {
       return 0;
     }
     if (
       name.startsWith(rawQuery) ||
-      uname.startsWith(handleQuery) ||
+      emailLower.startsWith(rawQuery) ||
       (digitsQuery.length >= 2 && phoneDigits.startsWith(digitsQuery))
     ) {
       return 1;

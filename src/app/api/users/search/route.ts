@@ -14,15 +14,12 @@ interface SearchCacheItem {
 const searchCache = new Map<string, SearchCacheItem>();
 const SEARCH_CACHE_TTL = 5 * 1000;
 
-function rankUserMatch(user: { username?: string; display_name?: string }, term: string, handleTerm: string): number {
-  const uname = (user.username || '').toLowerCase();
+function rankUserMatch(user: { username?: string; display_name?: string }, term: string): number {
   const dname = (user.display_name || '').toLowerCase();
-  if (uname === handleTerm || uname === term) return 0;
-  if (dname === term) return 1;
-  if (handleTerm && uname.startsWith(handleTerm)) return 2;
-  if (dname.startsWith(term) || dname.split(/\s+/).some((w) => w.startsWith(term))) return 3;
-  if (handleTerm && uname.includes(handleTerm)) return 4;
-  return 5;
+  if (dname === term) return 0;
+  if (dname.startsWith(term)) return 1;
+  if (dname.split(/\s+/).some((w) => w.startsWith(term))) return 2;
+  return 3;
 }
 
 export async function GET(request: Request) {
@@ -100,18 +97,14 @@ export async function GET(request: Request) {
         }
       } catch {}
 
-      // 2. Direct query fallback (handles @-stripped usernames + display names)
-      const orClauses = handleLike && handleLike !== sanitizedLike
-        ? `username.ilike.%${handleLike}%,display_name.ilike.%${sanitizedLike}%`
-        : `username.ilike.%${sanitizedLike}%,display_name.ilike.%${sanitizedLike}%`;
-
+      // 2. Direct Full Name query fallback (allows multiple users sharing identical names)
       const { data: profileData, error: profileError } = await supabaseAdmin
         .from('profiles')
         .select('id, username, display_name, avatar_url, bio, is_online, show_online_status, show_last_seen, last_seen_at')
         .eq('discoverable', true)
         .neq('id', currentUserId)
-        .or(orClauses)
-        .limit(30);
+        .ilike('display_name', `%${sanitizedLike}%`)
+        .limit(35);
 
       if (profileError || !Array.isArray(profileData)) return [];
       return profileData.map((u: any) => ({
@@ -148,7 +141,7 @@ export async function GET(request: Request) {
 
     const [rawUsers, rawMsgs] = await Promise.all([userSearchPromise, msgSearchPromise]);
 
-    // Deduplicate, exclude self & blocked users, and apply exact -> prefix -> partial priority ranking
+    // Deduplicate, exclude self & blocked users, and rank strictly by Full Name match
     const seenIds = new Set<string>();
     resolvedUsers = rawUsers
       .filter((u: any) => {
@@ -157,9 +150,9 @@ export async function GET(request: Request) {
         return true;
       })
       .sort((a: any, b: any) => {
-        const scoreDiff = rankUserMatch(a, term, handleTerm) - rankUserMatch(b, term, handleTerm);
+        const scoreDiff = rankUserMatch(a, term) - rankUserMatch(b, term);
         if (scoreDiff !== 0) return scoreDiff;
-        return (a.username || '').localeCompare(b.username || '');
+        return (a.display_name || '').localeCompare(b.display_name || '');
       })
       .slice(0, 20);
 

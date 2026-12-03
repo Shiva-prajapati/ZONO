@@ -55,9 +55,6 @@ export default function MyProfilePage() {
                   <h2 className="text-xl font-bold text-zono-ink">
                     {currentUser?.display_name || 'My Name'}
                   </h2>
-                  <p className="text-xs font-bold text-zono-neonPink">
-                    @{currentUser?.username}
-                  </p>
                 </div>
                 <div className="flex items-center gap-1 text-xs text-emerald-500 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20 w-fit mx-auto sm:mx-0">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />

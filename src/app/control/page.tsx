@@ -30,6 +30,8 @@ import {
   UserPlus,
   Sparkles,
   ShieldCheck,
+  MailCheck,
+  MailWarning,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { usePresence } from '@/lib/presence-context';
@@ -62,12 +64,21 @@ type NavSection =
   | 'all_users'
   | 'online_users'
   | 'offline_users'
+  | 'verified_email_users'
+  | 'unverified_email_users'
   | 'suspended_users'
   | 'deleted_history'
   | 'activity_logs'
   | 'settings';
 
-type UserFilterMode = 'all' | 'online' | 'offline' | 'suspended' | 'recent';
+type UserFilterMode =
+  | 'all'
+  | 'online'
+  | 'offline'
+  | 'suspended'
+  | 'verified_email'
+  | 'unverified_email'
+  | 'recent';
 
 interface StatsState {
   totalUsers: number;
@@ -78,6 +89,8 @@ interface StatsState {
   newThisMonth: number;
   suspendedUsers: number;
   deletedUsers: number;
+  verifiedEmailUsers?: number;
+  unverifiedEmailUsers?: number;
 }
 
 interface AlertItem {
@@ -391,6 +404,8 @@ function ControlPortalInner() {
     if (target === 'all_users' || target === 'dashboard') setFilterMode('all');
     if (target === 'online_users') setFilterMode('online');
     if (target === 'offline_users') setFilterMode('offline');
+    if (target === 'verified_email_users') setFilterMode('verified_email');
+    if (target === 'unverified_email_users') setFilterMode('unverified_email');
     if (target === 'suspended_users') setFilterMode('suspended');
   };
 
@@ -437,7 +452,7 @@ function ControlPortalInner() {
       if (!res.ok) {
         showToast('err', json.error || 'Force logout failed.');
       } else {
-        showToast('ok', `Signed out @${userItem.username} on all active devices.`);
+        showToast('ok', `Signed out ${userItem.display_name} on all active devices.`);
         fetchUsersAndStats(true);
       }
     } finally {
@@ -457,7 +472,7 @@ function ControlPortalInner() {
       if (!res.ok) {
         showToast('err', json.error || 'Could not reactivate user.');
       } else {
-        showToast('ok', `Reactivated @${userItem.username}.`);
+        showToast('ok', `Reactivated ${userItem.display_name}.`);
         setViewUser(null);
         fetchUsersAndStats(true);
       }
@@ -479,7 +494,7 @@ function ControlPortalInner() {
       if (!res.ok) {
         showToast('err', json.error || 'Suspension failed.');
       } else {
-        showToast('ok', `Suspended @${suspendUser.username}.`);
+        showToast('ok', `Suspended ${suspendUser.display_name}.`);
         setSuspendUser(null);
         setViewUser(null);
         fetchUsersAndStats(true);
@@ -503,7 +518,7 @@ function ControlPortalInner() {
       if (!res.ok) {
         setDeleteError(json.error || 'Permanent deletion failed.');
       } else {
-        showToast('ok', `Permanently removed @${deleteUser.username}.`);
+        showToast('ok', `Permanently removed ${deleteUser.display_name}.`);
         setDeleteUser(null);
         setViewUser(null);
         fetchUsersAndStats(true);
@@ -640,6 +655,8 @@ function ControlPortalInner() {
     { id: 'all_users', label: 'All Users', icon: Users },
     { id: 'online_users', label: 'Online Users', icon: UserCheck },
     { id: 'offline_users', label: 'Offline Users', icon: UserMinus },
+    { id: 'verified_email_users', label: 'Verified Email Users', icon: MailCheck },
+    { id: 'unverified_email_users', label: 'Unverified Email Users', icon: MailWarning },
     { id: 'suspended_users', label: 'Suspended Accounts', icon: ShieldOff },
     { id: 'deleted_history', label: 'Deleted Accounts History', icon: History },
     { id: 'activity_logs', label: 'Activity Logs', icon: Activity },
@@ -651,6 +668,8 @@ function ControlPortalInner() {
     all_users: 'All Users',
     online_users: 'Online Users',
     offline_users: 'Offline Users',
+    verified_email_users: 'Verified Email Users',
+    unverified_email_users: 'Unverified Email Users',
     suspended_users: 'Suspended Accounts',
     deleted_history: 'Deleted Accounts History',
     activity_logs: 'Activity Logs',
@@ -661,6 +680,8 @@ function ControlPortalInner() {
     all: 'All Users',
     online: 'Online Users',
     offline: 'Offline Users',
+    verified_email: 'Verified Email Users',
+    unverified_email: 'Unverified Email Users',
     suspended: 'Suspended Accounts',
     recent: 'Recent Signups (7d)',
   };
@@ -670,6 +691,8 @@ function ControlPortalInner() {
     section === 'all_users' ||
     section === 'online_users' ||
     section === 'offline_users' ||
+    section === 'verified_email_users' ||
+    section === 'unverified_email_users' ||
     section === 'suspended_users';
 
   const showingFrom = totalMatched === 0 ? 0 : (page - 1) * pageSize + 1;
@@ -1110,7 +1133,7 @@ function ControlPortalInner() {
                       type="text"
                       value={searchInput}
                       onChange={(e) => setSearchInput(e.target.value)}
-                      placeholder="Search by name, @user, or number..."
+                      placeholder="Search name, email, number, or ID..."
                       className="w-full rounded-xl border pl-9 pr-8 py-2 text-xs sm:text-sm outline-none"
                       style={{
                         backgroundColor: 'var(--adm-input)',
@@ -1138,6 +1161,8 @@ function ControlPortalInner() {
                         { id: 'all', label: 'All' },
                         { id: 'online', label: 'Online' },
                         { id: 'offline', label: 'Offline' },
+                        { id: 'verified_email', label: 'Verified Email' },
+                        { id: 'unverified_email', label: 'Unverified Email' },
                         { id: 'suspended', label: 'Suspended' },
                         { id: 'recent', label: 'Recent' },
                       ] as const
@@ -1207,13 +1232,17 @@ function ControlPortalInner() {
                             borderColor: 'var(--adm-border)',
                           }}
                         >
-                          <th className="py-3 px-4 font-semibold">#</th>
+                          <th className="py-3 px-3 font-semibold">#</th>
                           <th className="py-3 px-3 font-semibold">Profile</th>
-                          <th className="py-3 px-4 font-semibold">Name</th>
-                          <th className="py-3 px-4 font-semibold">Number</th>
-                          <th className="py-3 px-4 font-semibold">Joined On</th>
-                          <th className="py-3 px-4 font-semibold">Status</th>
-                          <th className="py-3 px-4 font-semibold text-right">Action</th>
+                          <th className="py-3 px-3 font-semibold">Full Name</th>
+                          <th className="py-3 px-3 font-semibold">Mobile Number</th>
+                          <th className="py-3 px-3 font-semibold">Email Address</th>
+                          <th className="py-3 px-3 font-semibold">Email Status</th>
+                          <th className="py-3 px-3 font-semibold">Joined On</th>
+                          <th className="py-3 px-3 font-semibold">Presence</th>
+                          <th className="py-3 px-3 font-semibold">Account</th>
+                          <th className="py-3 px-3 font-semibold">User ID</th>
+                          <th className="py-3 px-3 font-semibold text-right">Actions</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1233,7 +1262,7 @@ function ControlPortalInner() {
                               }
                             >
                               <td
-                                className="py-3.5 px-4 text-xs font-semibold tabular-nums"
+                                className="py-3.5 px-3 text-xs font-semibold tabular-nums"
                                 style={{ color: 'var(--adm-muted)' }}
                               >
                                 {rowNumber}
@@ -1247,30 +1276,76 @@ function ControlPortalInner() {
                                   isOnline={u.is_online}
                                 />
                               </td>
-                              <td className="py-3.5 px-4">
-                                <p className="text-sm font-semibold">
+                              <td className="py-3.5 px-3">
+                                <p className="text-sm font-semibold whitespace-nowrap">
                                   <HighlightText text={u.display_name} query={debouncedQuery} />
                                 </p>
-                                <p className="text-xs" style={{ color: 'var(--adm-muted)' }}>
-                                  @<HighlightText text={u.username} query={debouncedQuery} />
-                                </p>
                               </td>
-                              <td className="py-3.5 px-4 text-xs font-medium tabular-nums whitespace-nowrap">
+                              <td className="py-3.5 px-3 text-xs font-medium tabular-nums whitespace-nowrap">
                                 <HighlightText
                                   text={formatPhoneDisplay(u.phone)}
                                   query={debouncedQuery}
                                 />
                               </td>
+                              <td className="py-3.5 px-3 text-xs max-w-[200px] truncate">
+                                {u.email ? (
+                                  <HighlightText text={u.email} query={debouncedQuery} />
+                                ) : (
+                                  <span style={{ color: 'var(--adm-muted)' }}>—</span>
+                                )}
+                              </td>
+                              <td className="py-3.5 px-3 whitespace-nowrap">
+                                {u.email_verified ? (
+                                  <span
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold"
+                                    style={{ backgroundColor: 'var(--adm-nav-active)', color: 'var(--adm-accent)' }}
+                                  >
+                                    Verified
+                                  </span>
+                                ) : (
+                                  <span
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                                    style={{ backgroundColor: 'rgba(245, 158, 11, 0.14)', color: '#FBBF24' }}
+                                  >
+                                    Unverified
+                                  </span>
+                                )}
+                              </td>
                               <td
-                                className="py-3.5 px-4 text-xs whitespace-nowrap tabular-nums"
+                                className="py-3.5 px-3 text-xs whitespace-nowrap tabular-nums"
                                 style={{ color: 'var(--adm-muted)' }}
                               >
                                 {formatAdminDate(u.created_at)}
                               </td>
-                              <td className="py-3.5 px-4">
+                              <td className="py-3.5 px-3 whitespace-nowrap">
+                                {u.is_online && u.status === 'active' ? (
+                                  <span
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold"
+                                    style={{ backgroundColor: 'var(--adm-nav-active)', color: 'var(--adm-accent)' }}
+                                  >
+                                    <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: 'var(--adm-accent)' }} />
+                                    Online
+                                  </span>
+                                ) : (
+                                  <span
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold"
+                                    style={{ backgroundColor: 'var(--adm-input)', color: 'var(--adm-muted)' }}
+                                  >
+                                    Offline
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-3.5 px-3 whitespace-nowrap">
                                 <StatusBadge user={u} />
                               </td>
-                              <td className="py-3.5 px-4">
+                              <td
+                                className="py-3.5 px-3 text-[11px] font-mono whitespace-nowrap"
+                                style={{ color: 'var(--adm-muted)' }}
+                                title={u.id}
+                              >
+                                {u.id.slice(0, 8)}…
+                              </td>
+                              <td className="py-3.5 px-3">
                                 <div className="flex items-center justify-end gap-1.5">
                                   <button
                                     type="button"
@@ -1382,7 +1457,19 @@ function ControlPortalInner() {
                                   <HighlightText text={u.display_name} query={debouncedQuery} />
                                 </p>
                                 <p className="text-xs truncate" style={{ color: 'var(--adm-muted)' }}>
-                                  @{u.username} · {formatPhoneDisplay(u.phone)}
+                                  {formatPhoneDisplay(u.phone)} · ID {u.id.slice(0, 8)}
+                                </p>
+                                <p className="text-xs truncate mt-0.5" style={{ color: 'var(--adm-muted)' }}>
+                                  {u.email ? (
+                                    <>
+                                      <HighlightText text={u.email} query={debouncedQuery} />{' '}
+                                      <span style={{ color: u.email_verified ? 'var(--adm-accent)' : '#FBBF24' }}>
+                                        ({u.email_verified ? 'Verified' : 'Unverified'})
+                                      </span>
+                                    </>
+                                  ) : (
+                                    'No email linked'
+                                  )}
                                 </p>
                               </div>
                             </div>

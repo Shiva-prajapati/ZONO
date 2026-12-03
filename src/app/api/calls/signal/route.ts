@@ -162,7 +162,7 @@ export async function POST(request: Request) {
         .select('display_name, username, avatar_url')
         .eq('id', user.id)
         .maybeSingle();
-      callerName = profile?.display_name?.trim() || (profile?.username ? `@${profile.username}` : 'Partner');
+      callerName = profile?.display_name?.trim() || 'Partner';
       callerAvatar = profile?.avatar_url || null;
     }
 

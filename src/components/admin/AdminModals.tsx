@@ -12,6 +12,7 @@ import {
   EyeOff,
   Lock,
   Phone,
+  Mail,
   Calendar,
   Clock,
   ShieldCheck,
@@ -24,6 +25,9 @@ export interface AdminUserItem {
   username: string;
   display_name: string;
   phone: string;
+  email: string | null;
+  email_verified: boolean;
+  email_verified_at: string | null;
   avatar_url: string | null;
   bio: string;
   gender: string;
@@ -108,8 +112,8 @@ export function ViewAccountModal({
             />
             <div className="min-w-0">
               <h3 className="text-lg font-bold truncate">{user.display_name}</h3>
-              <p className="text-sm truncate" style={{ color: 'var(--adm-muted)' }}>
-                @{user.username}
+              <p className="text-xs truncate" style={{ color: 'var(--adm-muted)' }}>
+                {formatPhoneDisplay(user.phone)}
               </p>
             </div>
           </div>
@@ -138,6 +142,16 @@ export function ViewAccountModal({
 
         <div className="space-y-2.5 text-sm">
           <InfoRow icon={<Phone className="w-4 h-4" />} label="Mobile Number" value={formatPhoneDisplay(user.phone)} />
+          <InfoRow
+            icon={<Mail className="w-4 h-4" />}
+            label="Email Address"
+            value={user.email || 'Not added'}
+          />
+          <InfoRow
+            icon={<ShieldCheck className="w-4 h-4" />}
+            label="Email Status"
+            value={user.email_verified ? 'Verified' : user.email ? 'Unverified' : 'Not verified'}
+          />
           <InfoRow
             icon={<ShieldAlert className="w-4 h-4" />}
             label="Account Status"
@@ -306,7 +320,7 @@ export function SuspendAccountModal({
             <div>
               <h3 className="text-base font-bold">Suspend Account</h3>
               <p className="text-xs" style={{ color: 'var(--adm-muted)' }}>
-                {user.display_name} (@{user.username})
+                {user.display_name} · {formatPhoneDisplay(user.phone)}
               </p>
             </div>
           </div>
@@ -437,12 +451,12 @@ export function DeleteAccountModal({
           }}
         >
           <p>
-            <span style={{ color: 'var(--adm-muted)' }}>Name: </span>
+            <span style={{ color: 'var(--adm-muted)' }}>Full Name: </span>
             <span className="font-bold">{user.display_name}</span>
           </p>
           <p>
-            <span style={{ color: 'var(--adm-muted)' }}>Username: </span>
-            <span className="font-semibold">@{user.username}</span>
+            <span style={{ color: 'var(--adm-muted)' }}>Email: </span>
+            <span className="font-semibold">{user.email || 'Not linked'}</span>
           </p>
           <p>
             <span style={{ color: 'var(--adm-muted)' }}>Mobile: </span>
