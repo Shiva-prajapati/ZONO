@@ -1,3 +1,4 @@
+import { unstable_noStore as noStore } from 'next/cache';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { isDbOnlineFresh } from '@/lib/presence-utils';
 import { isSuperAdminUser, isUserAccountSuspended } from '@/lib/admin-auth';
@@ -103,6 +104,7 @@ function mapMergedAccount(authUser: any, profile: any | undefined): AdminUserAcc
  * Excludes Super Admin accounts from regular user moderation lists & counts.
  */
 export async function listManagedUserAccounts(): Promise<AdminUserAccountRecord[]> {
+  noStore();
   const [authUsers, profilesRes] = await Promise.all([
     fetchAllAuthUsers(),
     supabaseAdmin
@@ -121,7 +123,7 @@ export async function listManagedUserAccounts(): Promise<AdminUserAccountRecord[
   }
 
   return authUsers
-    .filter((u) => !isSuperAdminUser(u))
+    .filter((u) => !u.deleted_at && u.app_metadata?.deleted !== true && !isSuperAdminUser(u))
     .map((u) => mapMergedAccount(u, profileMap.get(u.id)));
 }
 

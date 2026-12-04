@@ -291,6 +291,7 @@ function ControlPortalInner() {
         });
         const res = await authFetch(`/api/admin/users?${qs.toString()}`, {
           signal: ctrl.signal,
+          cache: 'no-store',
         });
         if (res.status === 401 || res.status === 403) {
           router.replace('/dashboard');
@@ -319,7 +320,7 @@ function ControlPortalInner() {
     if (!authorized) return;
     setDeletedLoading(true);
     try {
-      const res = await authFetch('/api/admin/deleted');
+      const res = await authFetch('/api/admin/deleted', { cache: 'no-store' });
       if (res.ok) {
         const json = await res.json();
         setDeletedRecords(json.records || []);
@@ -333,7 +334,7 @@ function ControlPortalInner() {
     if (!authorized) return;
     setLogsLoading(true);
     try {
-      const res = await authFetch('/api/admin/logs');
+      const res = await authFetch('/api/admin/logs', { cache: 'no-store' });
       if (res.ok) {
         const json = await res.json();
         setAuditLogs(json.logs || []);
@@ -355,17 +356,76 @@ function ControlPortalInner() {
     if (section === 'activity_logs') fetchActivityLogs();
   }, [section, authorized, mfaRequiredFactorId, fetchDeletedHistory, fetchActivityLogs]);
 
-  // Background lightweight live stats sync while console tab is active
+  // Real-time Admin Dashboard sync (broadcast + profiles CDC + reconnect reconciliation)
+  const sectionRef = useRef(section);
+  sectionRef.current = section;
+  const adminSyncRefs = useRef({
+    fetchUsersAndStats,
+    fetchAlerts,
+    fetchDeletedHistory,
+    fetchActivityLogs,
+  });
+  adminSyncRefs.current = {
+    fetchUsersAndStats,
+    fetchAlerts,
+    fetchDeletedHistory,
+    fetchActivityLogs,
+  };
+
   useEffect(() => {
     if (!authorized || mfaRequiredFactorId || isLocked) return;
+
+    let syncTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleFullSync = (includeHistory = false) => {
+      if (syncTimer) clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => {
+        adminSyncRefs.current.fetchUsersAndStats(true);
+        adminSyncRefs.current.fetchAlerts();
+        if (includeHistory || sectionRef.current === 'deleted_history') {
+          adminSyncRefs.current.fetchDeletedHistory();
+        }
+        if (sectionRef.current === 'activity_logs') {
+          adminSyncRefs.current.fetchActivityLogs();
+        }
+      }, 220);
+    };
+
+    const channel = supabase
+      .channel('admin_control_live')
+      .on('broadcast', { event: 'user_registered' }, () => scheduleFullSync(false))
+      .on('broadcast', { event: 'user_deleted' }, () => scheduleFullSync(true))
+      .on('broadcast', { event: 'user_updated' }, () => scheduleFullSync(false))
+      .on('broadcast', { event: 'alerts_updated' }, () => adminSyncRefs.current.fetchAlerts())
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'profiles' },
+        () => scheduleFullSync(sectionRef.current === 'deleted_history')
+      )
+      .subscribe();
+
+    const onReconnectOrFocus = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine) {
+        scheduleFullSync(true);
+      }
+    };
+    window.addEventListener('online', onReconnectOrFocus);
+    document.addEventListener('visibilitychange', onReconnectOrFocus);
+
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        fetchUsersAndStats(true);
-        fetchAlerts();
+        adminSyncRefs.current.fetchUsersAndStats(true);
+        adminSyncRefs.current.fetchAlerts();
       }
-    }, 20_000);
-    return () => clearInterval(timer);
-  }, [authorized, mfaRequiredFactorId, isLocked, fetchUsersAndStats, fetchAlerts]);
+    }, 30_000);
+
+    return () => {
+      if (syncTimer) clearTimeout(syncTimer);
+      clearInterval(timer);
+      window.removeEventListener('online', onReconnectOrFocus);
+      document.removeEventListener('visibilitychange', onReconnectOrFocus);
+      supabase.removeChannel(channel);
+    };
+  }, [authorized, mfaRequiredFactorId, isLocked]);
 
   // Merge real-time WebSocket presence over DB state for instant status updates
   const liveUsers = useMemo(() => {
@@ -519,11 +579,40 @@ function ControlPortalInner() {
       if (!res.ok) {
         setDeleteError(json.error || 'Permanent deletion failed.');
       } else {
-        showToast('ok', `Permanently removed ${deleteUser.display_name}.`);
+        const deletedTarget = deleteUser;
+        setUsers((prev) => prev.filter((u) => u.id !== deletedTarget.id));
+        setTotalMatched((prev) => Math.max(0, prev - 1));
+        setStats((prev) => ({
+          ...prev,
+          totalUsers: Math.max(0, prev.totalUsers - 1),
+          deletedUsers: prev.deletedUsers + 1,
+          onlineUsers: deletedTarget.is_online ? Math.max(0, prev.onlineUsers - 1) : prev.onlineUsers,
+          offlineUsers:
+            !deletedTarget.is_online && deletedTarget.status !== 'suspended'
+              ? Math.max(0, prev.offlineUsers - 1)
+              : prev.offlineUsers,
+          suspendedUsers:
+            deletedTarget.status === 'suspended' ? Math.max(0, prev.suspendedUsers - 1) : prev.suspendedUsers,
+        }));
+        setDeletedRecords((prev) => [
+          {
+            id: `del_${Date.now()}`,
+            original_user_id: deletedTarget.id,
+            username: deletedTarget.username,
+            display_name: deletedTarget.display_name,
+            phone: deletedTarget.phone,
+            action_type: 'admin_permanent_delete',
+            status: 'permanently_deleted',
+            reason,
+            deleted_at: new Date().toISOString(),
+          },
+          ...prev.filter((r) => r.original_user_id !== deletedTarget.id),
+        ]);
+        showToast('ok', `Permanently removed ${deletedTarget.display_name}.`);
         setDeleteUser(null);
         setViewUser(null);
         fetchUsersAndStats(true);
-        if (section === 'deleted_history') fetchDeletedHistory();
+        fetchDeletedHistory();
       }
     } finally {
       setModalLoading(false);

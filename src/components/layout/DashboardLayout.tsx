@@ -4,10 +4,11 @@ import React, { useEffect } from 'react';
 import Link from 'next/link';
 import '@/styles/chat.css';
 import { usePathname, useRouter } from 'next/navigation';
-import { Home, Search, MessageCircle, Heart, User } from 'lucide-react';
+import { Home, Search, MessageCircle, User } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { Header } from '@/components/layout/Header';
+import { OurUniverseHeartIcon } from '@/components/universe/UniverseIcons';
 import { useAuth } from '@/lib/auth-context';
 import { useConversations } from '@/lib/use-chat-queries';
 import { bindAudioUnlockOnce } from '@/lib/notification-sound';
@@ -32,6 +33,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const isDashboardRoute = pathname === '/dashboard';
   const isWallpaperPage = pathname.startsWith('/chat/wallpapers');
   const isWallpaperPreview = pathname.startsWith('/chat/wallpapers/preview');
+  const isUniverseRoute = pathname.startsWith('/couple') || pathname.startsWith('/our-universe');
   const isChatViewportLocked = (isChatRoute && !isWallpaperPage) || isWallpaperPreview;
 
   useViewportLock(isChatViewportLocked);
@@ -107,7 +109,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const mobileNavItems = [
     { label: 'Home', href: '/dashboard', icon: Home },
     { label: 'Chats', href: '/chat', icon: MessageCircle, badge: totalUnread },
-    { label: 'Us', href: '/couple', icon: Heart },
+    { label: 'Our Universe', href: '/couple', icon: OurUniverseHeartIcon, isUniverseCenter: true },
     { label: 'Search', href: '/search', icon: Search },
     { label: 'Profile', href: '/profile', icon: User },
   ];
@@ -153,7 +155,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               ? 'p-0 m-0 w-full h-full overflow-hidden overscroll-none'
               : isWallpaperPage
               ? 'p-0 m-0 w-full overflow-y-auto overflow-x-hidden'
-              : isDashboardRoute
+              : isDashboardRoute || isUniverseRoute
               ? 'p-0 m-0 w-full overflow-y-auto overflow-x-hidden overscroll-y-contain pb-24 lg:pb-8'
               : 'p-3 sm:p-5 md:p-6 lg:p-8 max-w-7xl mx-auto w-full overflow-y-auto overflow-x-hidden overscroll-y-contain pb-24 lg:pb-8'
           }`}
@@ -167,17 +169,49 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           {mobileNavItems.map((item) => {
             const Icon = item.icon;
             const isActive =
-              pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href));
+              pathname === item.href ||
+              (item.href === '/couple' && pathname.startsWith('/our-universe')) ||
+              (item.href !== '/dashboard' && pathname.startsWith(item.href));
+
+            if (item.isUniverseCenter) {
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  prefetch={true}
+                  className="flex flex-col items-center justify-center gap-0.5 py-0.5 min-w-[64px] active:scale-95 transition-transform"
+                >
+                  <div
+                    className={`px-3.5 py-1 rounded-full flex items-center justify-center transition-colors ${
+                      isActive
+                        ? 'bg-[#8DA179] text-white shadow-sm'
+                        : 'bg-[#9CAF88]/20 text-[#556847] dark:text-[#A9BD96] hover:bg-[#9CAF88]/30'
+                    }`}
+                  >
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <span
+                    className={`text-[10px] leading-tight whitespace-nowrap ${
+                      isActive
+                        ? 'font-bold text-[#556847] dark:text-[#A9BD96]'
+                        : 'font-semibold text-zono-muted'
+                    }`}
+                  >
+                    {item.label}
+                  </span>
+                </Link>
+              );
+            }
 
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 prefetch={true}
-                className="flex flex-col items-center justify-center gap-0.5 py-0.5 min-w-[56px] transition-colors"
+                className="flex flex-col items-center justify-center gap-0.5 py-0.5 min-w-[54px] active:scale-95 transition-transform"
               >
                 <div
-                  className={`relative px-4 py-1 rounded-full flex items-center justify-center transition-colors ${
+                  className={`relative px-3.5 py-1 rounded-full flex items-center justify-center transition-colors ${
                     isActive
                       ? 'bg-[var(--zono-active-nav-bg)] text-[#075E54] dark:text-[#21C063]'
                       : 'text-zono-muted hover:text-zono-ink'

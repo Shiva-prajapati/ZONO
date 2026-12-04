@@ -3,6 +3,7 @@
 import { Conversation, Message, Profile, ChatWallpaperId } from '@/types/database';
 import { supabase } from '@/lib/supabase';
 import { authFetch, getAccessToken } from '@/lib/api-fetch';
+import { clearChatUnlockToken } from '@/lib/universe-lock-client';
 import { RealtimeChannel } from '@supabase/supabase-js';
 
 export type ConnectionState = 'connecting' | 'connected' | 'reconnecting';
@@ -259,7 +260,11 @@ class ChatService {
     if (options?.before) params.set('before', options.before);
     if (options?.after) params.set('after', options.after);
 
-    const res = await authFetch(`/api/messages?${params.toString()}`);
+    const res = await authFetch(`/api/messages?${params.toString()}`, { conversationId });
+    if (res.status === 423) {
+      clearChatUnlockToken(conversationId);
+      throw new Error('LOCKED_CONVERSATION');
+    }
     if (!res.ok) {
       throw new Error(`Sync failed (${res.status})`);
     }
@@ -286,6 +291,7 @@ class ChatService {
   ): Promise<Message | null> {
     const res = await authFetch('/api/messages', {
       method: 'POST',
+      conversationId,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         conversationId,
@@ -297,6 +303,10 @@ class ChatService {
       }),
     });
 
+    if (res.status === 423) {
+      clearChatUnlockToken(conversationId);
+      throw new Error('LOCKED_CONVERSATION');
+    }
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.error || 'Failed to send message');
@@ -316,9 +326,14 @@ class ChatService {
   }) {
     const res = await authFetch('/api/messages/action', {
       method: 'POST',
+      conversationId: payload.conversationId,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
+    if (res.status === 423) {
+      clearChatUnlockToken(payload.conversationId);
+      throw new Error('LOCKED_CONVERSATION');
+    }
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || 'Action failed');
     return json;
@@ -332,6 +347,7 @@ class ChatService {
     try {
       await authFetch('/api/messages/ack', {
         method: 'POST',
+        conversationId,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ conversationId, action, messageIds }),
       });

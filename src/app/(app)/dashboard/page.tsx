@@ -25,6 +25,7 @@ import {
   User,
   Video,
   X,
+  Lock,
 } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Logo } from '@/components/ui/Logo';
@@ -320,7 +321,7 @@ export default function DashboardPage() {
                       className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover"
                     >
                       <Heart className="w-4 h-4 text-[#075E54] dark:text-[#21C063]" />
-                      <span>Couple Space</span>
+                      <span>Our Universe</span>
                     </Link>
                     <Link
                       href="/search"
@@ -490,6 +491,9 @@ export default function DashboardPage() {
                         <span className="truncate">
                           <HighlightText text={name} query={searchQuery} />
                         </span>
+                        {conv.is_chat_locked && (
+                          <Lock className="w-3 h-3 text-[#6E845E] shrink-0" />
+                        )}
                         {conv.is_favorite && (
                           <Star className="w-3 h-3 fill-amber-400 text-amber-400 shrink-0" />
                         )}

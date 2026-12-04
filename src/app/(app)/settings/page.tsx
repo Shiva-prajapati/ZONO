@@ -29,8 +29,8 @@ export default function SettingsPage() {
 
   const settingSections = [
     {
-      title: 'Couple Space & Nicknames',
-      description: 'Customize partner nickname, anniversary date, and love notes',
+      title: 'Our Universe & Privacy Lock',
+      description: 'Partner connection, Together For date, and 6-digit partner chat lock',
       href: '/couple',
       icon: Heart,
       color: 'text-zono-neonPink bg-zono-neonPink/10',

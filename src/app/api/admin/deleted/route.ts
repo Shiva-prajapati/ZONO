@@ -15,5 +15,7 @@ export async function GET(request: Request) {
   const limit = Math.min(300, Math.max(20, Number(searchParams.get('limit') || 150) || 150));
 
   const data = await listDeletedAccounts(limit);
-  return NextResponse.json(data);
+  return NextResponse.json(data, {
+    headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' },
+  });
 }

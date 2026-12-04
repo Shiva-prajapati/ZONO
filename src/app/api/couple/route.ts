@@ -1,8 +1,23 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { requireAuthenticatedUser } from '@/lib/api-auth';
+import {
+  computeDaysTogetherUtc,
+  disconnectPartnerForUser,
+  getChatLockPublicStatus,
+  getInvitationsWithProfiles,
+  getUserPartnerConversationId,
+  listCoupleMemories,
+  listSpecialDays,
+  resolveActiveCoupleForUser,
+  respondToInvitation,
+  searchEligiblePartners,
+  sendPartnerInvitation,
+} from '@/lib/universe-store';
 
 export const dynamic = 'force-dynamic';
+
+const NO_STORE = { 'Cache-Control': 'no-store, no-cache, must-revalidate' };
 
 export async function GET(request: Request) {
   const { user, errorResponse } = await requireAuthenticatedUser(request);
@@ -10,105 +25,74 @@ export async function GET(request: Request) {
 
   try {
     const { searchParams } = new URL(request.url);
-    const partnerIdParam = searchParams.get('partnerId');
-
-    // 1. Find existing couple space for this user
-    let { data: couple, error } = await supabaseAdmin
-      .from('couple_spaces')
-      .select('*')
-      .or(`user1_id.eq.${user.id},user2_id.eq.${user.id}`)
-      .order('updated_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (error && error.code === 'PGRST205') {
-      return NextResponse.json({
-        couple: null,
-        notes: [],
-        dates: [],
-        moments: [],
-        migrationPending: true,
-      });
+    const searchQuery = searchParams.get('searchPartners');
+    if (typeof searchQuery === 'string') {
+      const candidates = await searchEligiblePartners(user.id, searchQuery);
+      return NextResponse.json({ candidates }, { headers: NO_STORE });
     }
 
-    // Auto-connect couple space if requested with partnerId or from existing 1:1 conversation
-    if (!couple) {
-      let targetPartnerId = partnerIdParam;
-      let convId: string | null = null;
+    const [{ couple, meta, partnerId }, invitations, lockStatus] = await Promise.all([
+      resolveActiveCoupleForUser(user.id),
+      getInvitationsWithProfiles(user.id),
+      getChatLockPublicStatus(user.id),
+    ]);
 
-      const { data: conv } = await supabaseAdmin
-        .from('conversations')
-        .select('id, user1_id, user2_id')
-        .or(`user1_id.eq.${user.id},user2_id.eq.${user.id}`)
-        .order('last_message_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      if (conv) {
-        convId = conv.id;
-        if (!targetPartnerId) {
-          targetPartnerId = conv.user1_id === user.id ? conv.user2_id : conv.user1_id;
-        }
-      }
-
-      if (targetPartnerId && targetPartnerId !== user.id) {
-        const [u1, u2] = [user.id, targetPartnerId].sort();
-        const { data: created } = await supabaseAdmin
-          .from('couple_spaces')
-          .upsert(
-            {
-              user1_id: u1,
-              user2_id: u2,
-              conversation_id: convId,
-              couple_title: 'Our Little World',
-            },
-            { onConflict: 'user1_id,user2_id' }
-          )
-          .select()
-          .single();
-        if (created) couple = created;
-      }
+    if (!couple || !partnerId || !meta) {
+      return NextResponse.json(
+        {
+          couple: null,
+          partnerConversationId: null,
+          chatLock: lockStatus,
+          daysTogether: null,
+          invitations,
+          notes: [],
+          dates: [],
+          moments: [],
+        },
+        { headers: NO_STORE }
+      );
     }
 
-    if (!couple) {
-      return NextResponse.json({ couple: null, notes: [], dates: [], moments: [] });
-    }
-
-    const partnerId = couple.user1_id === user.id ? couple.user2_id : couple.user1_id;
-
-    const [partnerRes, notesRes, datesRes, momentsRes] = await Promise.all([
+    const [partnerRes, convId, notesRes, dates, memories] = await Promise.all([
       supabaseAdmin
         .from('profiles')
         .select('id, username, display_name, avatar_url, bio, is_online, show_online_status, last_seen_at')
         .eq('id', partnerId)
         .maybeSingle(),
+      getUserPartnerConversationId(user.id),
       supabaseAdmin
         .from('love_notes')
         .select('*')
         .eq('couple_id', couple.id)
+        .gte('created_at', meta.activatedAt || '1970-01-01T00:00:00.000Z')
         .order('is_pinned', { ascending: false })
         .order('created_at', { ascending: false }),
-      supabaseAdmin
-        .from('special_dates')
-        .select('*')
-        .eq('couple_id', couple.id)
-        .order('event_date', { ascending: true }),
-      supabaseAdmin
-        .from('moments')
-        .select('*')
-        .in('user_id', [user.id, partnerId])
-        .order('created_at', { ascending: false })
-        .limit(40),
+      listSpecialDays(couple.id, meta),
+      listCoupleMemories(couple.id, [user.id, partnerId], meta),
     ]);
 
-    return NextResponse.json({
-      couple: { ...couple, partner: partnerRes.data || null },
-      notes: notesRes.data || [],
-      dates: datesRes.data || [],
-      moments: momentsRes.data || [],
-    });
+    return NextResponse.json(
+      {
+        couple: {
+          ...couple,
+          conversation_id: convId || couple.conversation_id || null,
+          partner: partnerRes.data || null,
+        },
+        partnerConversationId: convId || couple.conversation_id || null,
+        daysTogether: computeDaysTogetherUtc(couple.anniversary_date),
+        chatLock: lockStatus,
+        invitations,
+        notes: notesRes.data || [],
+        dates,
+        moments: memories,
+      },
+      { headers: NO_STORE }
+    );
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Failed to load couple space' }, { status: 500 });
+    return NextResponse.json(
+      { error: err.message || 'Failed to load Our Universe' },
+      { status: 500, headers: NO_STORE }
+    );
   }
 }
 
@@ -120,34 +104,46 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { action } = body;
 
-    if (action === 'connect_partner') {
-      const { partnerId } = body;
-      if (!partnerId || partnerId === user.id) {
-        return NextResponse.json({ error: 'Valid partnerId required' }, { status: 400 });
+    if (action === 'send_invite') {
+      const result = await sendPartnerInvitation(user.id, String(body.recipientId || ''));
+      if (!result.ok) {
+        return NextResponse.json({ error: result.error }, { status: result.status || 400, headers: NO_STORE });
       }
-      const [u1, u2] = [user.id, partnerId].sort();
-      const { data: created, error } = await supabaseAdmin
-        .from('couple_spaces')
-        .upsert({ user1_id: u1, user2_id: u2, couple_title: 'Our Little World' }, { onConflict: 'user1_id,user2_id' })
-        .select()
-        .single();
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-      return NextResponse.json({ couple: created });
+      return NextResponse.json({ invitation: result.invitation }, { headers: NO_STORE });
     }
 
-    // Verify couple membership for all remaining actions
-    const { data: couple } = await supabaseAdmin
-      .from('couple_spaces')
-      .select('*')
-      .eq('id', body.coupleId)
-      .or(`user1_id.eq.${user.id},user2_id.eq.${user.id}`)
-      .maybeSingle();
-
-    if (!couple) {
-      return NextResponse.json({ error: 'Couple space not found or access denied' }, { status: 403 });
+    if (action === 'respond_invite') {
+      const respAction = body.response as 'accept' | 'decline' | 'cancel';
+      if (!['accept', 'decline', 'cancel'].includes(respAction)) {
+        return NextResponse.json({ error: 'Invalid response action' }, { status: 400, headers: NO_STORE });
+      }
+      const result = await respondToInvitation({
+        userId: user.id,
+        inviteId: String(body.inviteId || ''),
+        action: respAction,
+      });
+      if (!result.ok) {
+        return NextResponse.json({ error: result.error }, { status: result.status || 400, headers: NO_STORE });
+      }
+      return NextResponse.json({ success: true, couple: result.couple || null }, { headers: NO_STORE });
     }
 
-    const partnerId = couple.user1_id === user.id ? couple.user2_id : couple.user1_id;
+    if (action === 'disconnect_partner') {
+      const result = await disconnectPartnerForUser(user.id);
+      if (!result.ok) {
+        return NextResponse.json({ error: result.error }, { status: 400, headers: NO_STORE });
+      }
+      return NextResponse.json({ success: true }, { headers: NO_STORE });
+    }
+
+    // All remaining mutations require an active relationship
+    const { couple, partnerId } = await resolveActiveCoupleForUser(user.id);
+    if (!couple || !partnerId || (body.coupleId && body.coupleId !== couple.id)) {
+      return NextResponse.json(
+        { error: 'No active Our Universe connection found.' },
+        { status: 403, headers: NO_STORE }
+      );
+    }
 
     const notifyPartner = async () => {
       await supabaseAdmin
@@ -158,11 +154,20 @@ export async function POST(request: Request) {
 
     if (action === 'update_space') {
       const updates: Record<string, any> = { updated_at: new Date().toISOString() };
-      if (typeof body.couple_title === 'string') updates.couple_title = body.couple_title.trim().slice(0, 80);
-      if (body.anniversary_date !== undefined) updates.anniversary_date = body.anniversary_date || null;
-      if (body.welcome_note !== undefined) updates.welcome_note = body.welcome_note?.trim().slice(0, 280) || null;
+      if (typeof body.couple_title === 'string') {
+        updates.couple_title = body.couple_title.trim().slice(0, 80) || 'Our Universe';
+      }
+      if (body.anniversary_date !== undefined) {
+        const cleanDate = typeof body.anniversary_date === 'string' ? body.anniversary_date.slice(0, 10) : null;
+        if (cleanDate && !/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
+          return NextResponse.json({ error: 'Invalid start date format (YYYY-MM-DD)' }, { status: 400, headers: NO_STORE });
+        }
+        updates.anniversary_date = cleanDate || null;
+      }
+      if (body.welcome_note !== undefined) {
+        updates.welcome_note = body.welcome_note?.trim().slice(0, 280) || null;
+      }
       if (body.partner_nickname !== undefined) {
-        // Store nickname for the partner specifically in the partner's slot
         if (couple.user1_id === user.id) {
           updates.nickname_for_user2 = body.partner_nickname?.trim().slice(0, 64) || null;
         } else {
@@ -176,14 +181,17 @@ export async function POST(request: Request) {
         .eq('id', couple.id)
         .select()
         .single();
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      if (error) return NextResponse.json({ error: error.message }, { status: 500, headers: NO_STORE });
       await notifyPartner();
-      return NextResponse.json({ couple: data });
+      return NextResponse.json(
+        { couple: data, daysTogether: computeDaysTogetherUtc(data.anniversary_date) },
+        { headers: NO_STORE }
+      );
     }
 
     if (action === 'add_note') {
       const clean = (body.content || '').trim();
-      if (!clean) return NextResponse.json({ error: 'Note content required' }, { status: 400 });
+      if (!clean) return NextResponse.json({ error: 'Note content required' }, { status: 400, headers: NO_STORE });
       const { data, error } = await supabaseAdmin
         .from('love_notes')
         .insert({
@@ -195,41 +203,20 @@ export async function POST(request: Request) {
         })
         .select()
         .single();
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      if (error) return NextResponse.json({ error: error.message }, { status: 500, headers: NO_STORE });
       await notifyPartner();
-      return NextResponse.json({ note: data });
+      return NextResponse.json({ note: data }, { headers: NO_STORE });
     }
 
     if (action === 'delete_note') {
-      await supabaseAdmin
-        .from('love_notes')
-        .delete()
-        .eq('id', body.noteId)
-        .eq('couple_id', couple.id);
+      await supabaseAdmin.from('love_notes').delete().eq('id', body.noteId).eq('couple_id', couple.id);
       await notifyPartner();
-      return NextResponse.json({ deleted: true });
-    }
-
-    if (action === 'toggle_pin_note') {
-      const { data: existing } = await supabaseAdmin
-        .from('love_notes')
-        .select('is_pinned')
-        .eq('id', body.noteId)
-        .eq('couple_id', couple.id)
-        .single();
-      const { data } = await supabaseAdmin
-        .from('love_notes')
-        .update({ is_pinned: !existing?.is_pinned })
-        .eq('id', body.noteId)
-        .select()
-        .single();
-      await notifyPartner();
-      return NextResponse.json({ note: data });
+      return NextResponse.json({ deleted: true }, { headers: NO_STORE });
     }
 
     if (action === 'add_date') {
       if (!body.title?.trim() || !body.event_date) {
-        return NextResponse.json({ error: 'Title and date required' }, { status: 400 });
+        return NextResponse.json({ error: 'Title and date required' }, { status: 400, headers: NO_STORE });
       }
       const { data, error } = await supabaseAdmin
         .from('special_dates')
@@ -237,77 +224,29 @@ export async function POST(request: Request) {
           couple_id: couple.id,
           created_by: user.id,
           title: body.title.trim().slice(0, 100),
-          event_date: body.event_date,
+          event_date: String(body.event_date).slice(0, 10),
           category: body.category || 'milestone',
           is_yearly: body.is_yearly ?? true,
           notes: body.notes?.trim() || null,
         })
         .select()
         .single();
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      if (error) return NextResponse.json({ error: error.message }, { status: 500, headers: NO_STORE });
       await notifyPartner();
-      return NextResponse.json({ date: data });
+      return NextResponse.json({ date: data }, { headers: NO_STORE });
     }
 
     if (action === 'delete_date') {
-      await supabaseAdmin
-        .from('special_dates')
-        .delete()
-        .eq('id', body.dateId)
-        .eq('couple_id', couple.id);
+      await supabaseAdmin.from('special_dates').delete().eq('id', body.dateId).eq('couple_id', couple.id);
       await notifyPartner();
-      return NextResponse.json({ deleted: true });
+      return NextResponse.json({ deleted: true }, { headers: NO_STORE });
     }
 
-    if (action === 'add_moment') {
-      if (!body.image_url) {
-        return NextResponse.json({ error: 'Image URL required' }, { status: 400 });
-      }
-      const { data, error } = await supabaseAdmin
-        .from('moments')
-        .insert({
-          user_id: user.id,
-          conversation_id: couple.conversation_id || null,
-          image_url: body.image_url,
-          caption: body.caption?.trim().slice(0, 300) || null,
-          is_favorite: false,
-          taken_at: body.taken_at || new Date().toISOString(),
-        })
-        .select()
-        .single();
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-      await notifyPartner();
-      return NextResponse.json({ moment: data });
-    }
-
-    if (action === 'toggle_moment_fav') {
-      const { data: existing } = await supabaseAdmin
-        .from('moments')
-        .select('is_favorite')
-        .eq('id', body.momentId)
-        .single();
-      const { data } = await supabaseAdmin
-        .from('moments')
-        .update({ is_favorite: !existing?.is_favorite })
-        .eq('id', body.momentId)
-        .select()
-        .single();
-      await notifyPartner();
-      return NextResponse.json({ moment: data });
-    }
-
-    if (action === 'delete_moment') {
-      await supabaseAdmin
-        .from('moments')
-        .delete()
-        .eq('id', body.momentId)
-        .eq('user_id', user.id);
-      await notifyPartner();
-      return NextResponse.json({ deleted: true });
-    }
-
-    return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
+    return NextResponse.json({ error: 'Invalid action' }, { status: 400, headers: NO_STORE });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || 'Couple action failed' }, { status: 500 });
+    return NextResponse.json(
+      { error: err.message || 'Our Universe operation failed' },
+      { status: 500, headers: NO_STORE }
+    );
   }
 }

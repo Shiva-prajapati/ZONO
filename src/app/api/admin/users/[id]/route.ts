@@ -7,10 +7,12 @@ import {
 } from '@/lib/admin-auth';
 import { getManagedUserById } from '@/lib/admin-users';
 import {
+  broadcastAdminSync,
   pushAdminAlert,
   recordAdminAuditLog,
   recordDeletedAccount,
 } from '@/lib/admin-store';
+import { cleanupUserUniverseOnDelete } from '@/lib/universe-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -128,11 +130,15 @@ export async function DELETE(
       removeUserStorageFolder('chat-attachments', `user_${targetId}`),
     ]);
 
+    // Safely unlink/archive partner data without exposing private data to admin or erasing surviving partner's own records
+    await cleanupUserUniverseOnDelete(targetId);
+
     // Remove account records cleanly in order
     await Promise.all([
       supabaseAdmin.from('push_subscriptions').delete().eq('user_id', targetId),
       supabaseAdmin.from('moments').delete().eq('user_id', targetId),
       supabaseAdmin.from('user_settings').delete().eq('user_id', targetId),
+      supabaseAdmin.from('user_blocks').delete().or(`blocker_id.eq.${targetId},blocked_id.eq.${targetId}`),
     ]);
 
     await supabaseAdmin.from('profiles').delete().eq('id', targetId);
@@ -149,6 +155,7 @@ export async function DELETE(
         displayName: account.display_name,
         phone: account.phone,
         deletedBy: adminUser.id,
+        actionType: 'admin_permanent_delete',
         reason,
       }),
       recordAdminAuditLog({
@@ -164,6 +171,7 @@ export async function DELETE(
         title: 'Account Permanently Deleted',
         message: `${account.display_name} (@${account.username}) was permanently removed.`,
       }),
+      broadcastAdminSync('user_deleted', { deletedUserId: targetId }),
     ]);
 
     return NextResponse.json({

@@ -1,0 +1,69 @@
+/* ============================================================================
+   OUR UNIVERSE DESIGN TOKENS
+   Light Theme: Warm Ivory (#FFFFF0), Rich Cream (#FFFDD0),
+                Classic Sage Green (#9CAF88), Soft Eucalyptus (#B2AC88)
+   Dark Theme: Serene Deep Olive-Charcoal compatible variant
+   ============================================================================ */
+.universe-scope {
+  --uni-bg: #FFFFF0;
+  --uni-bg-wash: #FAF7DF;
+  --uni-card: #FFFDF2;
+  --uni-card-cream: #FFFDD0;
+  --uni-sage: #9CAF88;
+  --uni-sage-deep: #556847;
+  --uni-eucalyptus: #B2AC88;
+  --uni-text: #2F3827;
+  --uni-muted: #6C735F;
+  --uni-border: #E5E0C5;
+  --uni-pill: #EDF0DE;
+  --uni-icon-bg: #E6ECD7;
+  --uni-shadow: 0 4px 18px rgba(74, 87, 61, 0.06);
+  --uni-shadow-sm: 0 2px 10px rgba(74, 87, 61, 0.045);
+  color: var(--uni-text);
+  background: linear-gradient(180deg, var(--uni-bg) 0%, var(--uni-bg-wash) 100%);
+}
+
+html.theme-dark .universe-scope {
+  --uni-bg: #101713;
+  --uni-bg-wash: #141D17;
+  --uni-card: #18231C;
+  --uni-card-cream: #1E2B22;
+  --uni-sage: #9CAF88;
+  --uni-sage-deep: #B5C8A2;
+  --uni-eucalyptus: #B2AC88;
+  --uni-text: #F2F0E4;
+  --uni-muted: #9BA592;
+  --uni-border: #28362B;
+  --uni-pill: #202E24;
+  --uni-icon-bg: #233328;
+  --uni-shadow: 0 4px 20px rgba(0, 0, 0, 0.28);
+  --uni-shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.22);
+}
+
+.uni-card {
+  background-color: var(--uni-card);
+  border: 1px solid var(--uni-border);
+  box-shadow: var(--uni-shadow-sm);
+}
+
+.uni-counter-pill {
+  background: linear-gradient(135deg, #F6F3DB 0%, #E3E7D1 100%);
+  border: 1px solid var(--uni-border);
+  box-shadow: var(--uni-shadow);
+}
+
+html.theme-dark .uni-counter-pill {
+  background: linear-gradient(135deg, #1A261E 0%, #223127 100%);
+}
+
+.uni-btn-sage {
+  background-color: #6E845E;
+  color: #FFFFF0;
+  transition: transform 0.1s ease, background-color 0.15s ease;
+}
+.uni-btn-sage:hover {
+  background-color: #5E734F;
+}
+.uni-btn-sage:active {
+  transform: scale(0.97);
+}

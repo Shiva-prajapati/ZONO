@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabase-admin';
 import { requireAuthenticatedUser } from '@/lib/api-auth';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { isDbOnlineFresh, normalizeSearchInput } from '@/lib/presence-utils';
+import { enforceConversationUnlock, getChatLockPublicStatus } from '@/lib/universe-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -121,7 +122,15 @@ export async function GET(request: Request) {
 
     const msgSearchPromise = (async () => {
       if (!includeMessages || !msgLike || !convsRes.data || convsRes.data.length === 0) return [];
-      const convIds = convsRes.data.map((c: any) => c.id);
+      let convIds = convsRes.data.map((c: any) => c.id);
+      const lockStatus = await getChatLockPublicStatus(currentUserId);
+      if (lockStatus.enabled && lockStatus.conversationId && convIds.includes(lockStatus.conversationId)) {
+        const lockOk = await enforceConversationUnlock(request, currentUserId, lockStatus.conversationId);
+        if (!lockOk.ok) {
+          convIds = convIds.filter((cid: string) => cid !== lockStatus.conversationId);
+        }
+      }
+      if (convIds.length === 0) return [];
       const { data: msgRows, error: msgErr } = await supabaseAdmin
         .from('messages')
         .select('id, conversation_id, sender_id, content, created_at, deleted_for_user_ids')

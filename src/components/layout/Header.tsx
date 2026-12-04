@@ -255,7 +255,7 @@ export function Header() {
                     className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zono-ink hover:bg-zono-cardHover transition-colors"
                   >
                     <Heart className="w-4 h-4 text-zono-neonPink" />
-                    <span>Our Couple Space</span>
+                    <span>Our Universe</span>
                   </Link>
                   <Link
                     href="/settings"
@@ -316,7 +316,7 @@ export function Header() {
           </Link>
           <Link href="/couple" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 text-sm rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2">
             <Heart className="w-4 h-4 text-zono-neonPink fill-current" />
-            <span>Couple Space</span>
+            <span>Our Universe</span>
           </Link>
           <Link href="/search" onClick={() => setMobileMenuOpen(false)} className="px-3 py-2 text-sm rounded-xl text-zono-ink hover:bg-zono-cardHover">
             Search People

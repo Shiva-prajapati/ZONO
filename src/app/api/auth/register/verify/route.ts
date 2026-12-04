@@ -7,6 +7,7 @@ import {
   decryptPendingSecret,
   verifyAndConsumeOtp,
 } from '@/lib/otp-service';
+import { broadcastAdminSync, pushAdminAlert } from '@/lib/admin-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -133,6 +134,19 @@ export async function POST(request: Request) {
       vibration_enabled: true,
       chat_wallpaper: 'romantic-default',
     });
+
+    await Promise.all([
+      broadcastAdminSync('user_registered', {
+        userId,
+        displayName: fullName,
+        createdAt: nowIso,
+      }),
+      pushAdminAlert({
+        type: 'info',
+        title: 'New User Registered',
+        message: `${fullName} registered and verified their email.`,
+      }).catch(() => null),
+    ]);
 
     return NextResponse.json({
       success: true,

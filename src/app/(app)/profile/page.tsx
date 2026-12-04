@@ -122,7 +122,7 @@ export default function MyProfilePage() {
               className="flex-1 p-3 rounded-2xl neon-btn-primary text-xs font-bold flex items-center justify-center gap-2"
             >
               <Heart className="w-4 h-4 fill-current" />
-              <span>Our Couple Space</span>
+              <span>Our Universe</span>
             </Link>
             <Link
               href="/settings/privacy"

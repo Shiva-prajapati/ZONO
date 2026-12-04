@@ -37,14 +37,17 @@ export async function GET(request: Request) {
     const startIdx = (safePage - 1) * pageSize;
     const users = matched.slice(startIdx, startIdx + pageSize);
 
-    return NextResponse.json({
-      users,
-      total,
-      page: safePage,
-      pageSize,
-      totalPages,
-      stats,
-    });
+    return NextResponse.json(
+      {
+        users,
+        total,
+        page: safePage,
+        pageSize,
+        totalPages,
+        stats,
+      },
+      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
+    );
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || 'Failed to load users' }, { status: 500 });
   }

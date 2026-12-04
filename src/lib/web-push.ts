@@ -29,8 +29,9 @@ export interface PushPayload {
   timestamp?: number;
   tag?: string;
   url: string;
-  conversationId: string;
-  senderId: string;
+  conversationId?: string;
+  senderId?: string;
+  locked?: boolean;
   unreadCount?: number;
   vibrate?: boolean;
   isCall?: boolean;
@@ -118,8 +119,8 @@ export async function sendPushNotificationToUser(
       };
     }
 
-    // Respect hide-preview privacy setting & enforce safe payload size under Web Push 4KB limit
-    const hidePreview = settings?.preview_notifications === false;
+    // Respect lock & hide-preview privacy setting & enforce safe payload size under Web Push 4KB limit
+    const hidePreview = Boolean(payload.locked) || settings?.preview_notifications === false;
     const rawBody = (payload.body || 'New private message ❤️').trim();
     const safeBody = rawBody.length > 180 ? `${rawBody.slice(0, 177)}...` : rawBody;
     const safeIcon = sanitizePushUrl(payload.icon) || '/icon-192.png';

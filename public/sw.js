@@ -1,4 +1,4 @@
-const SW_VERSION = 'zono-v3.3.0';
+const SW_VERSION = 'zono-v3.4.0';
 const STATIC_CACHE = `zono-static-${SW_VERSION}`;
 const PRECACHE_URLS = [
   '/offline.html',
@@ -111,8 +111,9 @@ self.addEventListener('push', (event) => {
   }
 
   const targetUrl = payload.url || '/chat';
-  const title = payload.title || 'ZONO';
-  const body = payload.body || 'New private message ❤️';
+  const isLockedNotif = Boolean(payload.locked);
+  const title = isLockedNotif ? 'ZONO' : payload.title || 'ZONO';
+  const body = isLockedNotif ? 'New private message ❤️' : payload.body || 'New private message ❤️';
   const tag = payload.tag || `zono-chat-${payload.conversationId || 'msg'}`;
   const data = {
     url: targetUrl,
@@ -120,13 +121,14 @@ self.addEventListener('push', (event) => {
     isCall: Boolean(payload.isCall),
     callId: payload.callId,
     callType: payload.callType,
+    locked: isLockedNotif,
   };
 
   const options = {
     body,
-    icon: payload.icon || '/icon-192.png',
+    icon: isLockedNotif ? '/icon-192.png' : payload.icon || '/icon-192.png',
     badge: payload.badge || '/badge-96.png',
-    ...(payload.image ? { image: payload.image } : {}),
+    ...(!isLockedNotif && payload.image ? { image: payload.image } : {}),
     timestamp: payload.timestamp || Date.now(),
     tag,
     renotify: true,

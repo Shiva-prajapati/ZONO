@@ -10,9 +10,9 @@ import {
   User,
   Settings,
   LogOut,
-  Heart,
   Crown,
 } from 'lucide-react';
+import { OurUniverseHeartIcon } from '@/components/universe/UniverseIcons';
 import { Logo } from '@/components/ui/Logo';
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar';
 import { InstallAppButton } from '@/components/pwa/InstallAppButton';
@@ -29,7 +29,7 @@ export function Sidebar() {
   const navItems = [
     { label: 'Home', href: '/dashboard', icon: Home },
     { label: 'My Chats', href: '/chat', icon: MessageCircle, badge: totalUnread },
-    { label: 'Couple Space', href: '/couple', icon: Heart },
+    { label: 'Our Universe', href: '/couple', icon: OurUniverseHeartIcon },
     { label: 'Search People', href: '/search', icon: Search },
     { label: 'My Profile', href: '/profile', icon: User },
     { label: 'Settings', href: '/settings', icon: Settings },

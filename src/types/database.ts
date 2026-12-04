@@ -71,6 +71,7 @@ export interface Conversation {
   partner_nickname?: string | null;
   is_muted?: boolean;
   is_favorite?: boolean;
+  is_chat_locked?: boolean;
 }
 
 export interface ConversationMember {

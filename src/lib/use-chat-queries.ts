@@ -6,6 +6,7 @@ import { chatService, ConnectionState, SearchMessageHit } from '@/lib/chat-servi
 import { authFetch } from '@/lib/api-fetch';
 import { queryKeys } from '@/lib/query-provider';
 import { playIncomingMessageFeedback } from '@/lib/notification-sound';
+import { getChatUnlockToken } from '@/lib/universe-lock-client';
 import { Conversation, Message, Profile, CoupleSpace, LoveNote, SpecialDate, Moment } from '@/types/database';
 
 function mergeMessages(existing: Message[], incoming: Message[]): Message[] {
@@ -72,17 +73,26 @@ export function useConversations(
         const shouldPlayAudio = Boolean(prefsRef.current?.playAudio);
 
         if (claimUserEventKey(`new:${userId}:${msg.id}`)) {
-          // Immediately merge into messages cache so even backgrounded/inactive chats stay fresh!
-          queryClient.setQueryData<{ messages: Message[]; hasMore: boolean }>(
-            queryKeys.messages(msg.conversation_id),
-            (old) => {
-              if (!old) return old;
-              return { ...old, messages: mergeMessages(old.messages, [msg]) };
-            }
+          const cachedConvsList = queryClient.getQueryData<Conversation[]>(queryKeys.conversations(userId));
+          const targetMeta = cachedConvsList?.find((c) => c.id === msg.conversation_id);
+          const isConvLockedNow = Boolean(
+            targetMeta?.is_chat_locked && !getChatUnlockToken(msg.conversation_id)
           );
+
+          // Immediately merge into messages cache ONLY if conversation is not currently PIN-locked
+          if (!isConvLockedNow) {
+            queryClient.setQueryData<{ messages: Message[]; hasMore: boolean }>(
+              queryKeys.messages(msg.conversation_id),
+              (old) => {
+                if (!old) return old;
+                return { ...old, messages: mergeMessages(old.messages, [msg]) };
+              }
+            );
+          }
 
           // Optimistically update last_message & unread_count for <1ms badge feedback
           const isViewingThisConv =
+            !isConvLockedNow &&
             typeof window !== 'undefined' &&
             typeof document !== 'undefined' &&
             document.visibilityState === 'visible' &&
@@ -97,9 +107,12 @@ export function useConversations(
             foundInCache = true;
             const target = old[idx];
             const incUnread = msg.sender_id !== userId && !isViewingThisConv ? 1 : 0;
+            const safeLastMsg = isConvLockedNow
+              ? { ...msg, content: '🔒 Locked message', attachments: [] }
+              : msg;
             const updated: Conversation = {
               ...target,
-              last_message: msg,
+              last_message: safeLastMsg,
               last_message_at: msg.created_at,
               unread_count: (target.unread_count || 0) + incUnread,
             };
@@ -180,17 +193,18 @@ export function useConversations(
 export function useMessages(
   conversationId?: string,
   currentUserId?: string,
-  connectionState?: ConnectionState
+  connectionState?: ConnectionState,
+  isUnlockedForViewing = true
 ) {
   const queryClient = useQueryClient();
 
   const query = useQuery({
     queryKey: queryKeys.messages(conversationId || ''),
     queryFn: () => chatService.getMessages(conversationId!, { limit: 50 }),
-    enabled: !!conversationId,
+    enabled: !!conversationId && isUnlockedForViewing,
     staleTime: 1000 * 15,
     refetchOnWindowFocus: false,
-    refetchOnReconnect: true,
+    refetchOnReconnect: isUnlockedForViewing,
   });
 
   // Silent delta sync helper (preserves drafts, keyboard, and scroll!)
@@ -488,23 +502,26 @@ export function useUserProfile(userId?: string) {
   });
 }
 
-// 6. Couple Space Hook
-export function useCoupleSpace(userId?: string, partnerId?: string) {
+// 6. Our Universe Hook
+export function useCoupleSpace(userId?: string) {
   return useQuery<{
     couple: CoupleSpace | null;
+    partnerConversationId?: string | null;
+    daysTogether?: number | null;
+    chatLock?: { enabled: boolean; conversationId: string | null; autoLockSeconds: number; lockedUntil: string | null };
+    invitations?: { incoming: any[]; outgoing: any[] };
     notes: LoveNote[];
     dates: SpecialDate[];
-    moments: Moment[];
+    moments: any[];
     migrationPending?: boolean;
   }>({
-    queryKey: ['couple', userId || '', partnerId || ''],
+    queryKey: ['couple', userId || ''],
     queryFn: async () => {
-      const url = partnerId ? `/api/couple?partnerId=${encodeURIComponent(partnerId)}` : '/api/couple';
-      const res = await authFetch(url);
-      if (!res.ok) return { couple: null, notes: [], dates: [], moments: [] };
+      const res = await authFetch('/api/couple', { cache: 'no-store' });
+      if (!res.ok) return { couple: null, notes: [], dates: [], moments: [], invitations: { incoming: [], outgoing: [] } };
       return res.json();
     },
     enabled: !!userId,
-    staleTime: 1000 * 20,
+    staleTime: 1000 * 15,
   });
 }

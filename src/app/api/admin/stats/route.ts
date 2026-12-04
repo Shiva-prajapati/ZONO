@@ -18,10 +18,13 @@ export async function GET(request: Request) {
       listAdminAlerts(15),
     ]);
 
-    return NextResponse.json({
-      stats,
-      unreadAlertsCount: alerts.filter((a) => !a.read).length,
-    });
+    return NextResponse.json(
+      {
+        stats,
+        unreadAlertsCount: alerts.filter((a) => !a.read).length,
+      },
+      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
+    );
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || 'Failed to load stats' }, { status: 500 });
   }

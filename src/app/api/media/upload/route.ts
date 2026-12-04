@@ -2,6 +2,11 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { requireAuthenticatedUser, verifyConversationParticipant } from '@/lib/api-auth';
 import { checkRateLimit } from '@/lib/rate-limit';
+import {
+  enforceConversationUnlock,
+  enforceVaultUnlock,
+  resolveActiveCoupleForUser,
+} from '@/lib/universe-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -55,12 +60,33 @@ export async function POST(request: Request) {
       if (!allowed) {
         return NextResponse.json({ error: 'Forbidden conversation upload' }, { status: 403 });
       }
+      const lockCheck = await enforceConversationUnlock(request, user.id, conversationId);
+      if (!lockCheck.ok) {
+        return NextResponse.json({ error: lockCheck.error, locked: true }, { status: lockCheck.status });
+      }
     }
 
+    const universeScope = (formData.get('universeScope') as string) || '';
     const safeExt = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8) || 'bin';
     const safeScope = wallpaperScope.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
     const isFixedWallpaper = Boolean(safeScope && bucket === 'avatars');
-    const scope = conversationId && bucket === 'chat-attachments' ? `conv_${conversationId}` : `user_${user.id}`;
+
+    let scope = conversationId && bucket === 'chat-attachments' ? `conv_${conversationId}` : `user_${user.id}`;
+    if (bucket === 'moments' && (universeScope === 'universe' || universeScope === 'vault')) {
+      const { couple } = await resolveActiveCoupleForUser(user.id);
+      if (!couple) {
+        return NextResponse.json({ error: 'Connect a partner in Our Universe first.' }, { status: 403 });
+      }
+      if (universeScope === 'vault') {
+        const vaultOk = await enforceVaultUnlock(request, user.id, couple.id);
+        if (!vaultOk.ok) {
+          return NextResponse.json({ error: vaultOk.error, locked: true }, { status: 423 });
+        }
+        scope = `vault_${couple.id}`;
+      } else {
+        scope = `universe_${couple.id}`;
+      }
+    }
     const filePath = isFixedWallpaper
       ? `user_${user.id}/wp_${safeScope}.jpg`
       : `${scope}/${Date.now()}_${Math.random().toString(36).slice(2, 9)}.${safeExt}`;

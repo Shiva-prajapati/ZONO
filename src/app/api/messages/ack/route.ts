@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { requireAuthenticatedUser, verifyConversationParticipant } from '@/lib/api-auth';
+import { enforceConversationUnlock } from '@/lib/universe-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,6 +22,13 @@ export async function POST(request: Request) {
     const { allowed, conversation } = await verifyConversationParticipant(conversationId, user.id);
     if (!allowed || !conversation) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
+    if (action === 'read') {
+      const lockCheck = await enforceConversationUnlock(request, user.id, conversationId);
+      if (!lockCheck.ok) {
+        return NextResponse.json({ error: lockCheck.error, locked: true }, { status: lockCheck.status });
+      }
     }
 
     const otherUserId =

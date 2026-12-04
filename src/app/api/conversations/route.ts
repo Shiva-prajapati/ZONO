@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { requireAuthenticatedUser, verifyConversationParticipant } from '@/lib/api-auth';
 import { isDbOnlineFresh } from '@/lib/presence-utils';
+import { getChatLockPublicStatus, isConversationLockedForUser } from '@/lib/universe-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -67,7 +68,13 @@ export async function POST(request: Request) {
       ]);
     } catch {}
 
-    return NextResponse.json({ conversation: finalConv });
+    const isPostConvLocked = finalConv?.id
+      ? await isConversationLockedForUser(initiatorId, finalConv.id)
+      : false;
+    return NextResponse.json(
+      { conversation: finalConv ? { ...finalConv, is_chat_locked: isPostConvLocked } : finalConv },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Failed to start conversation' }, { status: 500 });
   }
@@ -93,15 +100,22 @@ export async function GET(request: Request) {
         .eq('user_id', user.id)
         .maybeSingle();
 
-      return NextResponse.json({
-        conversation: {
-          ...conversation,
-          is_muted: member?.is_muted ?? false,
-          is_favorite: member?.is_favorite ?? false,
-          wallpaper: member?.wallpaper || 'romantic-default',
-          partner_nickname: member?.partner_nickname || null,
+      const lockStatus = await getChatLockPublicStatus(user.id);
+      const isConvLocked = lockStatus.enabled && lockStatus.conversationId === convId;
+
+      return NextResponse.json(
+        {
+          conversation: {
+            ...conversation,
+            is_muted: member?.is_muted ?? false,
+            is_favorite: member?.is_favorite ?? false,
+            wallpaper: member?.wallpaper || 'romantic-default',
+            partner_nickname: member?.partner_nickname || null,
+            is_chat_locked: isConvLocked,
+          },
         },
-      });
+        { headers: { 'Cache-Control': 'no-store' } }
+      );
     }
 
     const { data: convData, error } = await supabaseAdmin
@@ -194,8 +208,21 @@ export async function GET(request: Request) {
         : Promise.resolve(),
     ]);
 
+    const lockStatus = await getChatLockPublicStatus(user.id);
+    const lockedConvId = lockStatus.enabled ? lockStatus.conversationId : null;
+
     const formatted = (convData || []).map((c: any) => {
-      const lastMsg = lastMsgMap.get(c.id);
+      const isLocked = Boolean(lockedConvId && c.id === lockedConvId);
+      const rawLastMsg = lastMsgMap.get(c.id);
+      const lastMsg =
+        isLocked && rawLastMsg
+          ? {
+              ...rawLastMsg,
+              content: '🔒 Locked message',
+              attachments: [],
+              is_locked_preview: true,
+            }
+          : rawLastMsg;
       const unreadCount = unreadMap.get(c.id) || 0;
       const mem = memberMap.get(c.id);
       const otherId = c.user1_id === user.id ? c.user2_id : c.user1_id;
@@ -210,10 +237,14 @@ export async function GET(request: Request) {
         is_favorite: mem?.is_favorite ?? false,
         wallpaper: mem?.wallpaper || 'romantic-default',
         partner_nickname: mem?.partner_nickname || null,
+        is_chat_locked: isLocked,
       };
     });
 
-    return NextResponse.json({ conversations: formatted });
+    return NextResponse.json(
+      { conversations: formatted },
+      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
+    );
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

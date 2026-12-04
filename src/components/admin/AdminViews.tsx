@@ -26,6 +26,8 @@ export interface DeletedAccountItem {
   username: string;
   display_name: string | null;
   phone: string | null;
+  action_type?: 'admin_permanent_delete' | 'user_self_delete';
+  status?: 'permanently_deleted';
   reason: string | null;
   deleted_at: string;
 }
@@ -106,11 +108,25 @@ export function DeletedAccountsView({
               className="rounded-xl border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
               style={{ backgroundColor: 'var(--adm-input)', borderColor: 'var(--adm-border)' }}
             >
-              <div className="min-w-0">
-                <p className="text-sm font-bold truncate">
-                  {rec.display_name || 'ZONO User'}
-                </p>
-                <p className="text-xs mt-0.5" style={{ color: 'var(--adm-muted)' }}>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-bold truncate">
+                    {rec.display_name || 'ZONO User'}
+                  </p>
+                  <span
+                    className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider"
+                    style={{ backgroundColor: 'rgba(220, 53, 69, 0.16)', color: '#F87171' }}
+                  >
+                    {rec.status === 'permanently_deleted' ? 'Permanently Deleted' : 'Deleted'}
+                  </span>
+                  <span
+                    className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                    style={{ backgroundColor: 'var(--adm-card)', color: 'var(--adm-muted)' }}
+                  >
+                    {rec.action_type === 'user_self_delete' ? 'User Self-Delete' : 'Super Admin Delete'}
+                  </span>
+                </div>
+                <p className="text-xs mt-1" style={{ color: 'var(--adm-muted)' }}>
                   {formatPhoneDisplay(rec.phone || '')} · ID: {rec.original_user_id.slice(0, 8)}…
                 </p>
                 {rec.reason && (

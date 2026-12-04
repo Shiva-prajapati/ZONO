@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { requireAuthenticatedUser, verifyConversationParticipant } from '@/lib/api-auth';
+import {
+  enforceConversationUnlock,
+  enforceVaultUnlock,
+  resolveActiveCoupleForUser,
+} from '@/lib/universe-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,20 +31,26 @@ export async function POST(request: Request) {
       if (!allowed) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
+      const lockCheck = await enforceConversationUnlock(request, user.id, conversationId);
+      if (!lockCheck.ok) {
+        return NextResponse.json({ error: lockCheck.error, locked: true }, { status: lockCheck.status });
+      }
     } else if (bucket === 'moments') {
       const ownsPath = filePath.startsWith(`user_${user.id}/`);
       if (!ownsPath) {
-        const { data: couple } = await supabaseAdmin
-          .from('couple_spaces')
-          .select('user1_id, user2_id')
-          .or(`user1_id.eq.${user.id},user2_id.eq.${user.id}`)
-          .maybeSingle();
-        const partnerId = couple
-          ? couple.user1_id === user.id
-            ? couple.user2_id
-            : couple.user1_id
-          : null;
-        if (!partnerId || !filePath.startsWith(`user_${partnerId}/`)) {
+        const { couple, partnerId } = await resolveActiveCoupleForUser(user.id);
+        if (!couple || !partnerId) {
+          return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+        }
+        const allowedVaultPath = filePath.startsWith(`vault_${couple.id}/`);
+        const allowedUniversePath = filePath.startsWith(`universe_${couple.id}/`);
+        const allowedPartnerLegacy = filePath.startsWith(`user_${partnerId}/`);
+        if (allowedVaultPath) {
+          const vaultOk = await enforceVaultUnlock(request, user.id, couple.id);
+          if (!vaultOk.ok) {
+            return NextResponse.json({ error: vaultOk.error, locked: true }, { status: 423 });
+          }
+        } else if (!allowedUniversePath && !allowedPartnerLegacy) {
           return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
         }
       }

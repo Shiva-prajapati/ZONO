@@ -7,6 +7,7 @@ import { authFetch } from '@/lib/api-fetch';
 import { uploadMediaFile } from '@/lib/storage';
 import { useTheme } from '@/lib/theme-context';
 import { chatService } from '@/lib/chat-service';
+import { clearAllUniverseMemoryLocks } from '@/lib/universe-lock-client';
 
 interface RegisterData {
   fullName: string;
@@ -238,6 +239,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!currentUser?.id) return;
     const unsub = chatService.subscribeToUserEvents(currentUser.id, (evt) => {
       if (evt === 'session_revoked') {
+        clearAllUniverseMemoryLocks();
         supabase.auth
           .signOut()
           .catch(() => {})
@@ -463,6 +465,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }).catch(() => {});
       await supabase.auth.signOut();
     } catch {} finally {
+      clearAllUniverseMemoryLocks();
       setCurrentUser(null);
       setUserRole(null);
     }
@@ -474,6 +477,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await authFetch('/api/account/delete', { method: 'POST' });
       await supabase.auth.signOut();
     } catch {} finally {
+      clearAllUniverseMemoryLocks();
       setCurrentUser(null);
       setUserRole(null);
     }

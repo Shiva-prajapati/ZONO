@@ -44,7 +44,9 @@ import {
   PhoneOutgoing,
   PhoneMissed,
   PhoneOff,
+  Lock,
 } from 'lucide-react';
+import '@/styles/universe.css';
 import dynamic from 'next/dynamic';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/lib/auth-context';
@@ -54,6 +56,13 @@ import { usePWA } from '@/lib/pwa-context';
 import { useCall } from '@/lib/call-context';
 import { formatCallDuration, formatMessagePreview, parseCallLogMessage } from '@/lib/call-config';
 import { chatService, ConnectionState } from '@/lib/chat-service';
+import { authFetch } from '@/lib/api-fetch';
+import {
+  clearChatUnlockToken,
+  getChatUnlockToken,
+  setChatUnlockToken,
+  subscribeLockChanges,
+} from '@/lib/universe-lock-client';
 import { useConversations, useMessages, useSendMessage } from '@/lib/use-chat-queries';
 import { useDismissibleMenu, closeAllDismissibleMenus } from '@/lib/use-dismissible';
 import { getWallpaperContainerProps } from '@/lib/wallpapers';
@@ -65,6 +74,7 @@ import { ConfirmDialog, ConfirmDialogAction } from '@/components/ui/ConfirmDialo
 import { AudioPlayer } from '@/components/chat/AudioPlayer';
 import { VoiceRecorder } from '@/components/chat/VoiceRecorder';
 import { ForwardModal } from '@/components/chat/ForwardModal';
+import { SixDigitPinPad, ForgotPinResetModal } from '@/components/universe/PinPadModal';
 
 const ImageViewerModal = dynamic(
   () => import('@/components/ui/ImageViewerModal').then((mod) => mod.ImageViewerModal),
@@ -165,6 +175,12 @@ export function ChatView({ conversationId }: ChatViewProps) {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [floatingHearts, setFloatingHearts] = useState<{ id: number; type: 'heart' | 'hug' }[]>([]);
   const [toastMsg, setToastMsg] = useState<{ text: string; isError?: boolean } | null>(null);
+  const [, setLockTick] = useState(0);
+  const [pinError, setPinError] = useState('');
+  const [pinBusy, setPinBusy] = useState(false);
+  const [showForgotPinModal, setShowForgotPinModal] = useState(false);
+
+  useEffect(() => subscribeLockChanges(() => setLockTick((t) => t + 1)), []);
 
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
@@ -321,11 +337,43 @@ export function ChatView({ conversationId }: ChatViewProps) {
     }
   }, [activeConv?.id, editingMsg]);
 
+  const activeUnlockToken = activeConv?.id ? getChatUnlockToken(activeConv.id) : null;
+  const isConvLockedNow = Boolean(activeConv?.is_chat_locked && !activeUnlockToken);
+
+  // Clear unlocked token & message cache immediately when leaving, backgrounding, or going idle
+  useEffect(() => {
+    if (!activeConv?.id || !activeConv?.is_chat_locked) return;
+    const cid = activeConv.id;
+    const relockNow = () => {
+      clearChatUnlockToken(cid);
+      queryClient.removeQueries({ queryKey: queryKeys.messages(cid) });
+    };
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') relockNow();
+    };
+    window.addEventListener('pagehide', relockNow);
+    document.addEventListener('visibilitychange', onVis);
+    let idleTimer: ReturnType<typeof setTimeout> | null = setTimeout(relockNow, 120_000);
+    const bumpIdle = () => {
+      if (idleTimer) clearTimeout(idleTimer);
+      idleTimer = setTimeout(relockNow, 120_000);
+    };
+    const acts = ['pointerdown', 'keydown', 'scroll'];
+    acts.forEach((evt) => window.addEventListener(evt, bumpIdle, { passive: true }));
+    return () => {
+      window.removeEventListener('pagehide', relockNow);
+      document.removeEventListener('visibilitychange', onVis);
+      acts.forEach((evt) => window.removeEventListener(evt, bumpIdle));
+      if (idleTimer) clearTimeout(idleTimer);
+      relockNow();
+    };
+  }, [activeConv?.id, activeConv?.is_chat_locked, queryClient]);
+
   const {
     data: msgData,
     loadOlderMessages,
     syncLatestMessages,
-  } = useMessages(activeConv?.id, currentUser?.id, connectionState);
+  } = useMessages(activeConv?.id, currentUser?.id, connectionState, !isConvLockedNow);
   const messages = msgData?.messages || [];
   const hasMoreMessages = msgData?.hasMore || false;
   const sendMessageMutation = useSendMessage();
@@ -372,7 +420,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
 
   // Subscribe to active room WebSocket (ref-counted Dual Broadcast + Postgres CDC!)
   useEffect(() => {
-    if (!activeConv?.id || !currentUser?.id) return;
+    if (!activeConv?.id || !currentUser?.id || isConvLockedNow) return;
     const convId = activeConv.id;
     let prevConn: ConnectionState = 'connecting';
 
@@ -484,7 +532,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
       unsubscribe();
       setPartnerActivity('idle');
     };
-  }, [activeConv?.id, currentUser?.id, queryClient, triggerFloatingAnimation]);
+  }, [activeConv?.id, currentUser?.id, isConvLockedNow, queryClient, triggerFloatingAnimation]);
 
   const scrollToBottom = useCallback((smooth = true) => {
     const el = messagesContainerRef.current;
@@ -1119,7 +1167,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
             <Link
               href="/couple"
               className="p-2 rounded-full hover:bg-zono-cardHover text-[#075E54] dark:text-[#21C063]"
-              title="Couple Space"
+              title="Our Universe"
             >
               <Heart className="w-4 h-4 fill-current" />
             </Link>
@@ -1198,6 +1246,9 @@ export function ChatView({ conversationId }: ChatViewProps) {
                     <div className="flex items-center justify-between mb-0.5 gap-2">
                       <span className="text-sm font-semibold text-zono-ink truncate flex items-center gap-1 min-w-0">
                         <span className="truncate">{name}</span>
+                        {conv.is_chat_locked && (
+                          <Lock className="w-3 h-3 text-[#6E845E] shrink-0" />
+                        )}
                         {conv.is_favorite && (
                           <Star className="w-3 h-3 fill-amber-400 text-amber-400 shrink-0" />
                         )}
@@ -1257,6 +1308,77 @@ export function ChatView({ conversationId }: ChatViewProps) {
 
       {/* RIGHT PANE: Full-Screen Active Chat */}
       {activeConv ? (
+        isConvLockedNow ? (
+          <div className="universe-scope flex-1 flex flex-col items-center justify-center p-4 sm:p-6 h-full min-h-0 min-w-0 max-w-full overflow-y-auto relative">
+            <div className="w-full max-w-sm mb-3 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveConv(null);
+                  router.push('/chat');
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold uni-card text-[var(--uni-text)] active:scale-95 transition-transform"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Chats</span>
+              </button>
+              <span className="text-xs font-semibold text-[var(--uni-muted)] truncate max-w-[180px]">
+                {activeConv.partner_nickname || activeConv.other_user?.display_name || 'Locked Chat'}
+              </span>
+            </div>
+
+            <SixDigitPinPad
+              title="Partner Chat Locked"
+              subtitle="Enter your 6-digit personal PIN to view this conversation"
+              mode="verify"
+              errorText={pinError}
+              busy={pinBusy}
+              onForgotPin={() => setShowForgotPinModal(true)}
+              onSubmitPin={async (enteredPin) => {
+                setPinError('');
+                setPinBusy(true);
+                try {
+                  const res = await authFetch('/api/universe/lock', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      action: 'verify',
+                      conversationId: activeConv.id,
+                      pin: enteredPin,
+                    }),
+                  });
+                  const json = await res.json();
+                  if (!res.ok || !json.unlockToken) {
+                    setPinError(json.error || 'Incorrect 6-digit PIN.');
+                    return;
+                  }
+                  setChatUnlockToken(activeConv.id, json.unlockToken, json.expiresAt);
+                  setLockTick((t) => t + 1);
+                } finally {
+                  setPinBusy(false);
+                }
+              }}
+            />
+
+            {showForgotPinModal && (
+              <ForgotPinResetModal
+                apiEndpoint="/api/universe/lock"
+                resetActionName="reset"
+                title="Reset Partner Chat PIN"
+                onClose={() => setShowForgotPinModal(false)}
+                onSuccess={(json) => {
+                  if (json.unlockToken) {
+                    setChatUnlockToken(activeConv.id, json.unlockToken, json.expiresAt);
+                  }
+                  setShowForgotPinModal(false);
+                  setPinError('');
+                  setLockTick((t) => t + 1);
+                  showToast('PIN reset and conversation unlocked.');
+                }}
+              />
+            )}
+          </div>
+        ) : (
         <div
           style={wallpaperProps.style}
           className="flex-1 flex flex-col h-full min-h-0 min-w-0 max-w-full overflow-hidden overscroll-none relative"
@@ -1660,7 +1782,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                         className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
                       >
                         <Heart className="w-3.5 h-3.5 text-[#075E54] dark:text-[#21C063]" />
-                        <span>Couple Space</span>
+                        <span>Our Universe</span>
                       </button>
                       <button
                         type="button"
@@ -2575,6 +2697,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
             )}
           </form>
         </div>
+        )
       ) : (
         <div className="hidden md:flex flex-1 flex-col items-center justify-center p-8 text-center space-y-4 bg-zono-chatCanvas">
           <div className="w-16 h-16 rounded-full bg-[var(--zono-active-nav-bg)] flex items-center justify-center text-[#075E54] dark:text-[#21C063] border border-[#21C063]/30">

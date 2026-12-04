@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabase-admin';
 import { requireAuthenticatedUser, verifyConversationParticipant } from '@/lib/api-auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { sendPushNotificationToUser } from '@/lib/web-push';
+import { enforceConversationUnlock, isConversationLockedForUser } from '@/lib/universe-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,6 +40,11 @@ export async function POST(request: Request) {
     const { allowed, conversation } = await verifyConversationParticipant(conversationId, user.id);
     if (!allowed || !conversation) {
       return NextResponse.json({ error: 'Forbidden conversation access' }, { status: 403 });
+    }
+
+    const lockCheck = await enforceConversationUnlock(request, user.id, conversationId);
+    if (!lockCheck.ok) {
+      return NextResponse.json({ error: lockCheck.error, locked: true }, { status: lockCheck.status });
     }
 
     const recipientId =
@@ -172,20 +178,26 @@ export async function POST(request: Request) {
     ]);
 
     try {
-      const senderProfile = senderRes.data;
+      const [senderProfile, recipientLocked] = [
+        senderRes.data,
+        await isConversationLockedForUser(recipientId, conversationId),
+      ];
       const senderName = senderProfile?.display_name?.trim() || 'ZONO';
 
       const pushResult = await sendPushNotificationToUser(recipientId, {
-        title: senderName,
-        body: cleanContent || (imageAttachment ? 'Sent a photo 📷' : 'Sent an attachment'),
-        icon: senderProfile?.avatar_url || '/icon-192.png',
+        title: recipientLocked ? 'ZONO' : senderName,
+        body: recipientLocked
+          ? 'New private message ❤️'
+          : cleanContent || (imageAttachment ? 'Sent a photo 📷' : 'Sent an attachment'),
+        icon: recipientLocked ? '/icon-192.png' : senderProfile?.avatar_url || '/icon-192.png',
         badge: '/badge-96.png',
-        image: imageAttachment?.file_url,
+        image: recipientLocked ? undefined : imageAttachment?.file_url,
         tag: `zono-chat-${conversationId}`,
         url: `/chat/${conversationId}`,
         conversationId,
-        senderId: user.id,
+        senderId: recipientLocked ? undefined : user.id,
         unreadCount: unreadRes.count ?? 1,
+        locked: recipientLocked,
       });
       if (pushResult.failed > 0) {
         console.warn('[ZONO Messages] Push partial/failed:', pushResult);
@@ -218,6 +230,14 @@ export async function GET(request: Request) {
     const { allowed } = await verifyConversationParticipant(conversationId, user.id);
     if (!allowed) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
+    const lockCheck = await enforceConversationUnlock(request, user.id, conversationId);
+    if (!lockCheck.ok) {
+      return NextResponse.json(
+        { error: lockCheck.error, locked: true, conversationId },
+        { status: lockCheck.status, headers: { 'Cache-Control': 'no-store' } }
+      );
     }
 
     // Fast delta sync when returning from background / reconnecting / manual refresh

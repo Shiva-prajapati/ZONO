@@ -1,3 +1,4 @@
+import { unstable_noStore as noStore } from 'next/cache';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 
 const ADMIN_PRIVATE_BUCKET = 'zono-admin-private';
@@ -30,6 +31,8 @@ export interface DeletedAccountEntry {
   display_name: string | null;
   phone: string | null;
   deleted_by: string | null;
+  action_type?: 'admin_permanent_delete' | 'user_self_delete';
+  status?: 'permanently_deleted';
   reason: string | null;
   deleted_at: string;
 }
@@ -177,6 +180,7 @@ export async function recordDeletedAccount(entry: {
   displayName?: string | null;
   phone?: string | null;
   deletedBy?: string | null;
+  actionType?: 'admin_permanent_delete' | 'user_self_delete';
   reason?: string | null;
 }): Promise<DeletedAccountEntry> {
   const record: DeletedAccountEntry = {
@@ -186,6 +190,8 @@ export async function recordDeletedAccount(entry: {
     display_name: entry.displayName ?? null,
     phone: entry.phone ?? null,
     deleted_by: entry.deletedBy ?? null,
+    action_type: entry.actionType || 'admin_permanent_delete',
+    status: 'permanently_deleted',
     reason: entry.reason ?? 'Permanent removal by Super Admin',
     deleted_at: new Date().toISOString(),
   };
@@ -201,12 +207,21 @@ export async function recordDeletedAccount(entry: {
       reason: record.reason,
       deleted_at: record.deleted_at,
     });
-    if (!error) return record;
+    if (!error) {
+      // Also mirror cleanly into private storage fallback so counts match even across views
+      try {
+        const existing = await readJsonObject<DeletedAccountEntry[]>(DELETED_OBJECT, []);
+        const filtered = existing.filter((r) => r.original_user_id !== record.original_user_id);
+        await writeJsonObject(DELETED_OBJECT, [record, ...filtered].slice(0, MAX_DELETED_HISTORY));
+      } catch {}
+      return record;
+    }
   } catch {}
 
   try {
     const existing = await readJsonObject<DeletedAccountEntry[]>(DELETED_OBJECT, []);
-    const next = [record, ...existing].slice(0, MAX_DELETED_HISTORY);
+    const filtered = existing.filter((r) => r.original_user_id !== record.original_user_id);
+    const next = [record, ...filtered].slice(0, MAX_DELETED_HISTORY);
     await writeJsonObject(DELETED_OBJECT, next);
   } catch {}
 
@@ -217,6 +232,7 @@ export async function listDeletedAccounts(limit = 200): Promise<{
   records: DeletedAccountEntry[];
   totalCount: number;
 }> {
+  noStore();
   try {
     const { data, count, error } = await supabaseAdmin
       .from('deleted_accounts_history')
@@ -225,17 +241,83 @@ export async function listDeletedAccounts(limit = 200): Promise<{
       .limit(limit);
     if (!error && Array.isArray(data)) {
       return {
-        records: data as DeletedAccountEntry[],
+        records: (data as DeletedAccountEntry[]).map((r) => ({
+          ...r,
+          action_type: r.action_type || 'admin_permanent_delete',
+          status: r.status || 'permanently_deleted',
+        })),
         totalCount: typeof count === 'number' ? count : data.length,
       };
     }
   } catch {}
 
   const stored = await readJsonObject<DeletedAccountEntry[]>(DELETED_OBJECT, []);
+  // Deduplicate by original_user_id while reconciling any historical DELETE_USER audit entries missing from deleted-accounts
+  const dedupedMap = new Map<string, DeletedAccountEntry>();
+  for (const r of stored) {
+    if (r?.original_user_id && !dedupedMap.has(r.original_user_id)) {
+      dedupedMap.set(r.original_user_id, {
+        ...r,
+        action_type: r.action_type || (r.deleted_by === r.original_user_id ? 'user_self_delete' : 'admin_permanent_delete'),
+        status: r.status || 'permanently_deleted',
+      });
+    }
+  }
+  try {
+    const auditLogs = await readJsonObject<AdminAuditLogEntry[]>(LOGS_OBJECT, []);
+    let changed = false;
+    for (const log of auditLogs) {
+      if (log.action === 'DELETE_USER' && log.target_user_id && !dedupedMap.has(log.target_user_id)) {
+        const label = String(log.target_label || '');
+        const unameMatch = label.match(/@([A-Za-z0-9_.-]+)\)/);
+        const dname = label.replace(/\s*\(@[^)]+\)\s*$/, '').trim() || 'Deleted User';
+        dedupedMap.set(log.target_user_id, {
+          id: log.id || makeUuidLike(),
+          original_user_id: log.target_user_id,
+          username: unameMatch ? unameMatch[1] : `u_${log.target_user_id.slice(0, 8)}`,
+          display_name: dname,
+          phone: log.details?.phone || null,
+          deleted_by: log.admin_id || null,
+          action_type: 'admin_permanent_delete',
+          status: 'permanently_deleted',
+          reason: log.details?.reason || 'Permanent removal by Super Admin',
+          deleted_at: log.created_at,
+        });
+        changed = true;
+      }
+    }
+    if (changed) {
+      const reconciled = Array.from(dedupedMap.values())
+        .sort((a, b) => new Date(b.deleted_at).getTime() - new Date(a.deleted_at).getTime())
+        .slice(0, MAX_DELETED_HISTORY);
+      await writeJsonObject(DELETED_OBJECT, reconciled).catch(() => {});
+    }
+  } catch {}
+
+  const list = Array.from(dedupedMap.values()).sort(
+    (a, b) => new Date(b.deleted_at).getTime() - new Date(a.deleted_at).getTime()
+  );
   return {
-    records: stored.slice(0, limit),
-    totalCount: stored.length,
+    records: list.slice(0, limit),
+    totalCount: list.length,
   };
+}
+
+/**
+ * Broadcasts real-time control-plane updates to connected Super Admin sessions.
+ */
+export async function broadcastAdminSync(
+  event: 'user_registered' | 'user_deleted' | 'user_updated' | 'alerts_updated',
+  payload: Record<string, any> = {}
+): Promise<void> {
+  try {
+    await supabaseAdmin.channel('admin_control_live').httpSend(event, {
+      ...payload,
+      at: new Date().toISOString(),
+    });
+  } catch {
+    // Non-fatal
+  }
 }
 
 export async function getAdminPreferences(adminId: string): Promise<AdminPreferences> {

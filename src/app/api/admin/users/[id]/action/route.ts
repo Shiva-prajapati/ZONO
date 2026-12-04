@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { isSuperAdminUser, requireSuperAdmin } from '@/lib/admin-auth';
 import { getManagedUserById } from '@/lib/admin-users';
-import { pushAdminAlert, recordAdminAuditLog } from '@/lib/admin-store';
+import { broadcastAdminSync, pushAdminAlert, recordAdminAuditLog } from '@/lib/admin-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -106,6 +106,7 @@ export async function POST(
           title: 'Account Suspended',
           message: `${account.display_name} (@${account.username}) has been suspended.`,
         }),
+        broadcastAdminSync('user_updated', { userId: targetId, action: 'suspend' }),
       ]);
 
       return NextResponse.json({ success: true, status: 'suspended' });
@@ -144,14 +145,17 @@ export async function POST(
         })
         .then(() => null, () => null);
 
-      await recordAdminAuditLog({
-        adminId: adminUser.id,
-        action: 'REACTIVATE_USER',
-        targetUserId: targetId,
-        targetLabel: `${account.display_name} (@${account.username})`,
-        details: { note: reason || 'Account reactivated' },
-        ipAddress: ip,
-      });
+      await Promise.all([
+        recordAdminAuditLog({
+          adminId: adminUser.id,
+          action: 'REACTIVATE_USER',
+          targetUserId: targetId,
+          targetLabel: `${account.display_name} (@${account.username})`,
+          details: { note: reason || 'Account reactivated' },
+          ipAddress: ip,
+        }),
+        broadcastAdminSync('user_updated', { userId: targetId, action: 'reactivate' }),
+      ]);
 
       return NextResponse.json({ success: true, status: 'active' });
     }
@@ -184,14 +188,17 @@ export async function POST(
       })
       .catch(() => null);
 
-    await recordAdminAuditLog({
-      adminId: adminUser.id,
-      action: 'FORCE_LOGOUT_USER',
-      targetUserId: targetId,
-      targetLabel: `${account.display_name} (@${account.username})`,
-      details: { reason: reason || 'Admin triggered session termination' },
-      ipAddress: ip,
-    });
+    await Promise.all([
+      recordAdminAuditLog({
+        adminId: adminUser.id,
+        action: 'FORCE_LOGOUT_USER',
+        targetUserId: targetId,
+        targetLabel: `${account.display_name} (@${account.username})`,
+        details: { reason: reason || 'Admin triggered session termination' },
+        ipAddress: ip,
+      }),
+      broadcastAdminSync('user_updated', { userId: targetId, action: 'force_logout' }),
+    ]);
 
     return NextResponse.json({ success: true, forceLoggedOutAt: nowIso });
   } catch (err: any) {
