@@ -204,44 +204,50 @@ export default function DashboardPage() {
 
   return (
     <DashboardLayout>
-      <div className="min-h-full w-full max-w-4xl mx-auto bg-[#FDF7F2] dark:bg-[#141216] text-zono-ink flex flex-col">
+      <div className="min-h-full w-full lg:max-w-4xl mx-auto bg-[#FDF7F2] dark:bg-[#141216] text-zono-ink flex flex-col">
         {/* Romantic Sunset Header with Subtle Couple Silhouette */}
-        <header className="relative z-20 overflow-hidden bg-[#4A1D2E] dark:bg-[#1B181D] text-white px-4 pt-[max(0.85rem,calc(env(safe-area-inset-top)+0.65rem))] pb-9">
-          <picture className="pointer-events-none select-none">
-            <source
-              type="image/avif"
-              srcSet="/images/home-header-sunset-640.avif 640w, /images/home-header-sunset-1024.avif 1024w"
-              sizes="100vw"
+        <header
+          className={`relative ${
+            showNotifPanel || showMoreMenu ? 'z-30' : 'z-0'
+          } w-full bg-[#4A1D2E] dark:bg-[#1B181D] text-white pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[max(0.85rem,calc(env(safe-area-inset-top)+0.65rem))] pb-9`}
+        >
+          <div className="absolute inset-0 overflow-hidden pointer-events-none select-none">
+            <picture className="pointer-events-none select-none">
+              <source
+                type="image/avif"
+                srcSet="/images/home-header-sunset-640.avif 640w, /images/home-header-sunset-1024.avif 1024w"
+                sizes="100vw"
+              />
+              <img
+                src="/images/home-header-sunset-1024.webp"
+                alt=""
+                decoding="async"
+                className="absolute inset-0 w-full h-full object-cover object-[50%_72%] opacity-90 dark:opacity-40"
+              />
+            </picture>
+            <div
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(58, 22, 37, 0.72) 0%, rgba(116, 59, 80, 0.36) 52%, rgba(69, 25, 43, 0.92) 100%)',
+              }}
             />
-            <img
-              src="/images/home-header-sunset-1024.webp"
-              alt=""
-              decoding="async"
-              className="absolute inset-0 w-full h-full object-cover object-[50%_72%] opacity-90 dark:opacity-40"
-            />
-          </picture>
-          <div
-            className="absolute inset-0 pointer-events-none"
-            style={{
-              background:
-                'linear-gradient(180deg, rgba(58, 22, 37, 0.72) 0%, rgba(116, 59, 80, 0.36) 52%, rgba(69, 25, 43, 0.92) 100%)',
-            }}
-          />
 
-          {/* Subtle glowing outline heart centered in header twilight sky */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 64 58"
-            className="pointer-events-none select-none absolute left-[56%] sm:left-[54%] top-2.5 w-14 h-12 -translate-x-1/2 text-[#FFD6DF]/75 drop-shadow-[0_0_12px_rgba(255,196,210,0.65)]"
-            fill="none"
-          >
-            <path
-              d="M32 51C32 51 8 36 8 19.5C8 11.8 14 6 21.2 6C26 6 29.8 8.6 32 12.2C34.2 8.6 38 6 42.8 6C50 6 56 11.8 56 19.5C56 36 32 51 32 51Z"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinejoin="round"
-            />
-          </svg>
+            {/* Subtle glowing outline heart centered in header twilight sky */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 64 58"
+              className="pointer-events-none select-none absolute left-[55%] sm:left-[54%] top-2.5 w-14 h-12 -translate-x-1/2 text-[#FFD6DF]/75 drop-shadow-[0_0_12px_rgba(255,196,210,0.65)]"
+              fill="none"
+            >
+              <path
+                d="M32 51C32 51 8 36 8 19.5C8 11.8 14 6 21.2 6C26 6 29.8 8.6 32 12.2C34.2 8.6 38 6 42.8 6C50 6 56 11.8 56 19.5C56 36 32 51 32 51Z"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </div>
 
           {/* Header Top Row */}
           <div className="relative z-10 flex items-center justify-between gap-2">
@@ -465,10 +471,10 @@ export default function DashboardPage() {
           </div>
         </header>
 
-        {/* Rounded Main Body Sheet matching Reference */}
-        <div className="relative z-10 -mt-5 flex-1 flex flex-col rounded-t-[26px] bg-gradient-to-b from-[#FDF7F2] via-[#FBF1EE] to-[#F4E4E7] dark:bg-none dark:bg-[#141216] pt-3.5 pb-28">
-          {/* Rounded Filter Pills: All | Unread | Favourites (No fake Groups pill since ZONO is 1:1) */}
-          <div className="px-3.5 pb-3 flex items-center gap-2 overflow-x-auto">
+        {/* Rounded Main Body Sheet matching Reference — sits cleanly above header edge with zero clipping */}
+        <div className="relative z-10 -mt-5 flex-1 flex flex-col w-full rounded-t-[28px] bg-gradient-to-b from-[#FDF7F2] via-[#FBF1EE] to-[#F4E4E7] dark:bg-none dark:bg-[#141216] pt-4 pb-6">
+          {/* Rounded Filter Pills: All | Unread | Favourites (16px above, 14px below) */}
+          <div className="w-full pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-3.5 flex items-center gap-2 flex-wrap">
             <button
               type="button"
               onClick={() => setActiveFilter('all')}
@@ -514,13 +520,9 @@ export default function DashboardPage() {
             </button>
           </div>
 
-          {/* Subtle Dismissible PWA Install Banner if installable */}
-          <div className="px-3.5 mb-2">
-            <InstallBanner />
-          </div>
-
           {/* Rounded Blush-Pink & Champagne Conversation Cards */}
-          <div className="flex-1 flex flex-col px-3.5 space-y-2.5">
+          <div className="flex-1 flex flex-col w-full pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] space-y-2.5">
+            <InstallBanner />
             {(qTerm || qHandle) && filteredConversations.length > 0 && (
               <div className="px-1 pt-1 text-[11px] font-bold uppercase tracking-wider text-zono-muted">
                 Chats
@@ -799,7 +801,7 @@ export default function DashboardPage() {
           href="/search"
           aria-label="New chat"
           title="Start new chat"
-          className="fixed bottom-[calc(5.2rem+env(safe-area-inset-bottom))] lg:bottom-6 right-4 z-20 w-[52px] h-[52px] rounded-2xl bg-[#743B50] hover:bg-[#5E2E40] text-[#FDF7F2] shadow-lg border border-white/15 flex items-center justify-center transition-transform active:scale-95"
+          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-6 right-4 z-20 w-[52px] h-[52px] rounded-2xl bg-[#743B50] hover:bg-[#5E2E40] text-[#FDF7F2] shadow-lg border border-white/15 flex items-center justify-center transition-transform active:scale-95"
         >
           <SquarePlus className="w-6 h-6 stroke-[1.9]" />
         </Link>

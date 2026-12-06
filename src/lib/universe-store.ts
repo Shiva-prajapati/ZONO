@@ -421,7 +421,7 @@ export async function sendPartnerInvitation(
       sendPushNotificationToUser(recipientId, {
         title: 'Our Universe Invitation 🌿',
         body: `${senderName} invited you to connect in Our Universe`,
-        icon: senderProfileRes.data?.avatar_url || '/icon-192.png',
+        icon: senderProfileRes.data?.avatar_url || '/icon-v2-192.png',
         badge: '/badge-96.png',
         url: '/couple',
         tag: `universe-invite-${inv.id}`,
@@ -584,7 +584,7 @@ export async function respondToInvitation(params: {
       sendPushNotificationToUser(inv.senderId, {
         title: 'Our Universe Connected ✨',
         body: `${accepterProfile?.display_name || 'Your partner'} accepted your Our Universe invitation!`,
-        icon: accepterProfile?.avatar_url || '/icon-192.png',
+        icon: accepterProfile?.avatar_url || '/icon-v2-192.png',
         badge: '/badge-96.png',
         url: '/couple',
       }).catch(() => null),
@@ -1260,7 +1260,7 @@ export async function openTimeCapsule(params: {
         sendPushNotificationToUser(cap.creatorId, {
           title: 'Time Capsule Opened ⏳',
           body: `Your partner just opened "${cap.title}"!`,
-          icon: '/icon-192.png',
+          icon: '/icon-v2-192.png',
           badge: '/badge-96.png',
           url: '/couple/time-capsule',
         }).catch(() => null),

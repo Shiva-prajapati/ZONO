@@ -85,7 +85,7 @@ export async function PUT(request: Request) {
     const result = await sendPushNotificationToUser(user.id, {
       title: 'ZONO',
       body: 'Push notifications are active and working! ❤️',
-      icon: '/icon-192.png',
+      icon: '/icon-v2-192.png',
       badge: '/badge-96.png',
       tag: 'zono-push-test',
       url: '/settings/notifications',

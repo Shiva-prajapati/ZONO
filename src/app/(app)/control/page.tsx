@@ -838,7 +838,7 @@ function ControlPortalInner() {
           <div className="h-16 px-4 flex items-center justify-between border-b" style={{ borderColor: 'var(--adm-border)' }}>
             <div className="flex items-center gap-2.5 select-none">
               <img
-                src="/images/zono-logo-64.webp"
+                src="/images/zono-brand-64.webp"
                 alt="ZONO"
                 width={32}
                 height={32}

@@ -1,16 +1,17 @@
-const SW_VERSION = 'zono-v3.6.0';
+const SW_VERSION = 'zono-v3.7.0';
 const STATIC_CACHE = `zono-static-${SW_VERSION}`;
 const PRECACHE_URLS = [
   '/offline.html',
   '/manifest.json',
-  '/icon-192.png',
-  '/icon.png',
-  '/icon-maskable-192.png',
-  '/icon-maskable-512.png',
-  '/apple-touch-icon.png',
+  '/favicon-v2.ico',
+  '/icon-v2-192.png',
+  '/icon-v2-512.png',
+  '/icon-v2-maskable-192.png',
+  '/icon-v2-maskable-512.png',
+  '/apple-touch-icon-v2.png',
   '/badge-96.png',
-  '/images/zono-logo-64.webp',
-  '/images/zono-logo-128.webp',
+  '/images/zono-brand-64.webp',
+  '/images/zono-brand-128.webp',
   '/sounds/zono-tone.wav',
   '/sounds/zono-ringtone.wav',
 ];
@@ -55,17 +56,40 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static Next assets, app icons & ZONO notification sound: stale-while-revalidate
+  // Manifest & app icons: network-first with cache fallback so icon branding updates propagate promptly
+  if (
+    url.pathname === '/manifest.json' ||
+    url.pathname.startsWith('/icon') ||
+    url.pathname.startsWith('/apple-touch-icon') ||
+    url.pathname.startsWith('/badge') ||
+    url.pathname.startsWith('/favicon')
+  ) {
+    event.respondWith(
+      fetch(request)
+        .then(async (res) => {
+          if (res && res.ok) {
+            const cache = await caches.open(STATIC_CACHE);
+            cache.put(request, res.clone()).catch(() => {});
+          }
+          return res;
+        })
+        .catch(async () => {
+          const cache = await caches.open(STATIC_CACHE);
+          return (await cache.match(request)) || Response.error();
+        })
+    );
+    return;
+  }
+
+  // Static Next assets & media: stale-while-revalidate
   if (
     url.pathname.startsWith('/_next/static/') ||
-    url.pathname.startsWith('/icon') ||
-    url.pathname.startsWith('/badge') ||
     url.pathname.startsWith('/sounds/') ||
-    url.pathname.startsWith('/favicon') ||
     url.pathname.endsWith('.png') ||
+    url.pathname.endsWith('.webp') ||
+    url.pathname.endsWith('.avif') ||
     url.pathname.endsWith('.svg') ||
-    url.pathname.endsWith('.wav') ||
-    url.pathname === '/manifest.json'
+    url.pathname.endsWith('.wav')
   ) {
     event.respondWith(
       caches.open(STATIC_CACHE).then(async (cache) => {
@@ -126,7 +150,7 @@ self.addEventListener('push', (event) => {
 
   const options = {
     body,
-    icon: isLockedNotif ? '/icon-192.png' : payload.icon || '/icon-192.png',
+    icon: isLockedNotif ? '/icon-v2-192.png' : payload.icon || '/icon-v2-192.png',
     badge: payload.badge || '/badge-96.png',
     ...(!isLockedNotif && payload.image ? { image: payload.image } : {}),
     timestamp: payload.timestamp || Date.now(),

@@ -24,19 +24,19 @@ export function Logo({
   href = '/',
 }: LogoProps) {
   const cfg = ICON_CONFIG[size];
-  const fallbackSrc = cfg.px <= 32 ? '/images/zono-logo-64.png' : '/images/zono-logo-128.png';
+  const fallbackSrc = cfg.px <= 32 ? '/images/zono-brand-64.png' : '/images/zono-brand-128.png';
 
   const content = (
     <div className={`flex items-center gap-2 select-none ${className}`}>
       <picture className="shrink-0 flex items-center">
         <source
           type="image/webp"
-          srcSet="/images/zono-logo-32.webp 32w, /images/zono-logo-56.webp 56w, /images/zono-logo-64.webp 64w, /images/zono-logo-112.webp 112w, /images/zono-logo-128.webp 128w"
+          srcSet="/images/zono-brand-32.webp 32w, /images/zono-brand-56.webp 56w, /images/zono-brand-64.webp 64w, /images/zono-brand-112.webp 112w, /images/zono-brand-128.webp 128w"
           sizes={cfg.sizes}
         />
         <img
           src={fallbackSrc}
-          srcSet="/images/zono-logo-32.png 32w, /images/zono-logo-56.png 56w, /images/zono-logo-64.png 64w, /images/zono-logo-112.png 112w, /images/zono-logo-128.png 128w"
+          srcSet="/images/zono-brand-32.png 32w, /images/zono-brand-56.png 56w, /images/zono-brand-64.png 64w, /images/zono-brand-112.png 112w, /images/zono-brand-128.png 128w"
           sizes={cfg.sizes}
           width={cfg.px}
           height={cfg.px}

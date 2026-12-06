@@ -49,7 +49,7 @@ function buildBrandedHtml(params: {
   footerNote: string;
 }): string {
   const siteUrl = getSiteUrl();
-  const logoUrl = `${siteUrl}/icon-192.png`;
+  const logoUrl = `${siteUrl}/icon-v2-192.png`;
   const greeting = params.greetingName
     ? `Hi ${escapeHtml(params.greetingName)},`
     : 'Hello,';

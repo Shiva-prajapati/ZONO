@@ -45,11 +45,11 @@ const nextConfig = {
         ],
       },
       {
-        source: '/:icon(favicon\\.ico|icon\\.png|icon-192\\.png|apple-touch-icon\\.png|badge-96\\.png|icon-maskable-192\\.png|icon-maskable-512\\.png)',
+        source: '/:icon(favicon\\.ico|favicon-v2\\.ico|icon\\.png|icon-192\\.png|icon-v2-192\\.png|icon-v2-512\\.png|apple-touch-icon\\.png|apple-touch-icon-v2\\.png|badge-96\\.png|icon-maskable-192\\.png|icon-maskable-512\\.png|icon-v2-maskable-192\\.png|icon-v2-maskable-512\\.png)',
         headers: [
           {
             key: 'Cache-Control',
-            value: 'public, max-age=86400, stale-while-revalidate=604800',
+            value: 'public, max-age=3600, stale-while-revalidate=86400',
           },
         ],
       },

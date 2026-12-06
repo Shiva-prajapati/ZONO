@@ -119,7 +119,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
   if (isLoading || !currentUser || userRole === 'super_admin') {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-zono-midnight text-zono-softWhite">
+      <div className="flex items-center justify-center min-h-[100dvh] w-full max-w-full bg-zono-midnight text-zono-softWhite px-4">
         <div className="flex flex-col items-center gap-4">
           <Logo size="lg" showText={true} href="" />
           <div className="w-8 h-8 rounded-full border-2 border-[#743B50] dark:border-[#D9A1AC] border-t-transparent animate-spin" />
@@ -132,7 +132,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
     <div
       style={isChatViewportLocked ? { height: 'var(--zono-app-height, 100dvh)' } : undefined}
-      className={`flex w-full max-w-full bg-zono-midnight text-zono-softWhite ${
+      className={`flex w-full max-w-full min-w-0 bg-zono-midnight text-zono-softWhite ${
         isChatViewportLocked
           ? 'overflow-hidden overscroll-none'
           : isWallpaperPage
@@ -143,21 +143,21 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       <Sidebar />
 
       <div
-        className={`flex-1 flex flex-col min-w-0 w-full ${
+        className={`flex-1 flex flex-col min-w-0 w-full max-w-full ${
           isWallpaperPage ? 'min-h-[100dvh]' : 'h-full min-h-0 overflow-hidden'
         }`}
       >
         {!isChatRoute && !isDashboardRoute && <Header />}
 
         <main
-          className={`flex-1 min-w-0 min-h-0 ${
+          className={`flex-1 min-w-0 min-h-0 max-w-full ${
             isChatViewportLocked
               ? 'p-0 m-0 w-full h-full overflow-hidden overscroll-none'
               : isWallpaperPage
               ? 'p-0 m-0 w-full overflow-y-auto overflow-x-hidden'
               : isDashboardRoute || isUniverseRoute
-              ? 'p-0 m-0 w-full overflow-y-auto overflow-x-hidden overscroll-y-contain pb-24 lg:pb-8'
-              : 'p-3 sm:p-5 md:p-6 lg:p-8 max-w-7xl mx-auto w-full overflow-y-auto overflow-x-hidden overscroll-y-contain pb-24 lg:pb-8'
+              ? 'p-0 m-0 w-full overflow-y-auto overflow-x-hidden overscroll-y-contain pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-8'
+              : 'p-3 sm:p-5 md:p-6 lg:p-8 max-w-7xl mx-auto w-full overflow-y-auto overflow-x-hidden overscroll-y-contain pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-8'
           }`}
         >
           {children}
@@ -165,7 +165,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       </div>
 
       {!isInActiveChat && (
-        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 rounded-t-[26px] bg-gradient-to-b from-[#743B50] to-[#58293C] dark:from-[#1B181D] dark:to-[#141216] dark:border-t dark:border-[#383039] px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around shadow-[0_-6px_24px_rgba(74,29,46,0.22)]">
+        <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 w-full max-w-full rounded-t-[26px] bg-gradient-to-b from-[#743B50] to-[#58293C] dark:from-[#1B181D] dark:to-[#141216] dark:border-t dark:border-[#383039] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] grid grid-cols-[minmax(0,0.92fr)_minmax(0,0.92fr)_minmax(0,1.32fr)_minmax(0,0.92fr)_minmax(0,0.92fr)] gap-0.5 shadow-[0_-6px_24px_rgba(74,29,46,0.22)]">
           {mobileNavItems.map((item) => {
             const Icon = item.icon;
             const isActive =
@@ -178,7 +178,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                 key={item.href}
                 href={item.href}
                 prefetch={true}
-                className={`relative flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 min-w-[58px] rounded-2xl transition-all active:scale-95 ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 min-w-0 w-full rounded-2xl transition-all active:scale-95 ${
                   isActive
                     ? 'bg-white/20 dark:bg-[#743B50] text-white shadow-sm'
                     : 'text-[#F4E4E7]/85 hover:text-white dark:text-[#B7AAB3] dark:hover:text-[#F5EDEF]'
@@ -197,7 +197,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                   ) : null}
                 </div>
                 <span
-                  className={`text-[10.5px] leading-tight whitespace-nowrap ${
+                  className={`text-[9.5px] min-[390px]:text-[10.5px] leading-tight text-center whitespace-nowrap max-w-full truncate ${
                     isActive ? 'font-bold' : 'font-medium'
                   }`}
                 >

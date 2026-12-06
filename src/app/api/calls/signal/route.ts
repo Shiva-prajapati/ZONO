@@ -203,7 +203,7 @@ export async function POST(request: Request) {
         sendPushNotificationToUser(recipientId, {
           title: callerName,
           body: callType === 'video' ? '📹 Incoming video call...' : '📞 Incoming voice call...',
-          icon: callerAvatar || '/icon-192.png',
+          icon: callerAvatar || '/icon-v2-192.png',
           badge: '/badge-96.png',
           tag: `zono-call-${callId}`,
           url: `/chat/${conversationId}?${params.toString()}`,

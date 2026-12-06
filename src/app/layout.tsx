@@ -23,14 +23,14 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: '/favicon.ico', sizes: '32x32' },
-      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
-      { url: '/icon.png', sizes: '512x512', type: 'image/png' },
+      { url: '/favicon-v2.ico', sizes: '32x32' },
+      { url: '/icon-v2-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icon-v2-512.png', sizes: '512x512', type: 'image/png' },
     ],
     apple: [
-      { url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+      { url: '/apple-touch-icon-v2.png', sizes: '180x180', type: 'image/png' },
     ],
-    shortcut: '/favicon.ico',
+    shortcut: '/favicon-v2.ico',
   },
   manifest: '/manifest.json',
   openGraph: {
@@ -40,7 +40,7 @@ export const metadata: Metadata = {
     siteName: 'ZONO',
     images: [
       {
-        url: '/icon.png',
+        url: '/icon-v2-512.png',
         width: 512,
         height: 512,
         alt: 'ZONO Logo',
@@ -90,7 +90,7 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className="antialiased min-h-screen bg-zono-midnight text-zono-softWhite">
+      <body className="antialiased min-h-screen w-full bg-zono-midnight text-zono-softWhite">
         <ThemeProvider>
           <PWAProvider>
             {children}

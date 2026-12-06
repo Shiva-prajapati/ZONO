@@ -123,7 +123,7 @@ export async function sendPushNotificationToUser(
     const hidePreview = Boolean(payload.locked) || settings?.preview_notifications === false;
     const rawBody = (payload.body || 'New private message ❤️').trim();
     const safeBody = rawBody.length > 180 ? `${rawBody.slice(0, 177)}...` : rawBody;
-    const safeIcon = sanitizePushUrl(payload.icon) || '/icon-192.png';
+    const safeIcon = sanitizePushUrl(payload.icon) || '/icon-v2-192.png';
     const safeImage = hidePreview ? undefined : sanitizePushUrl(payload.image);
 
     const defaultFallbackBody = payload.isCall ? 'Incoming ZONO call...' : 'New private message ❤️';
@@ -131,7 +131,7 @@ export async function sendPushNotificationToUser(
       ...payload,
       title: hidePreview ? 'ZONO' : (payload.title || 'ZONO').slice(0, 80),
       body: hidePreview ? defaultFallbackBody : safeBody,
-      icon: hidePreview ? '/icon-192.png' : safeIcon,
+      icon: hidePreview ? '/icon-v2-192.png' : safeIcon,
       badge: '/badge-96.png',
       ...(safeImage ? { image: safeImage } : {}),
       timestamp: payload.timestamp || Date.now(),
@@ -143,7 +143,7 @@ export async function sendPushNotificationToUser(
     const compactPayload = JSON.stringify({
       title: safePayload.title,
       body: hidePreview ? 'New private message ❤️' : safeBody.slice(0, 90),
-      icon: '/icon-192.png',
+      icon: '/icon-v2-192.png',
       badge: '/badge-96.png',
       url: payload.url,
       conversationId: payload.conversationId,

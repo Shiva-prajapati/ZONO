@@ -189,7 +189,7 @@ export async function POST(request: Request) {
         body: recipientLocked
           ? 'New private message ❤️'
           : cleanContent || (imageAttachment ? 'Sent a photo 📷' : 'Sent an attachment'),
-        icon: recipientLocked ? '/icon-192.png' : senderProfile?.avatar_url || '/icon-192.png',
+        icon: recipientLocked ? '/icon-v2-192.png' : senderProfile?.avatar_url || '/icon-v2-192.png',
         badge: '/badge-96.png',
         image: recipientLocked ? undefined : imageAttachment?.file_url,
         tag: `zono-chat-${conversationId}`,

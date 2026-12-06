@@ -10,10 +10,10 @@ export function InstallBanner() {
   if (isStandalone || bannerDismissed) return null;
 
   return (
-    <div className="rounded-2xl p-3.5 sm:px-5 bg-zono-surface border border-zono-border shadow-sm flex items-center justify-between gap-3">
-      <div className="flex items-center gap-3 min-w-0">
-        <div className="w-10 h-10 rounded-2xl neon-btn-primary flex items-center justify-center shrink-0">
-          <Heart className="w-5 h-5 text-[var(--zono-primary-green-ink)] fill-current" />
+    <div className="w-full rounded-2xl p-3 sm:px-5 bg-zono-surface border border-zono-border shadow-sm flex items-center justify-between gap-2.5">
+      <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl neon-btn-primary flex items-center justify-center shrink-0">
+          <Heart className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--zono-primary-green-ink)] fill-current" />
         </div>
         <div className="min-w-0">
           <div className="text-xs sm:text-sm font-bold text-zono-ink truncate">
@@ -25,11 +25,11 @@ export function InstallBanner() {
         </div>
       </div>
 
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <button
           type="button"
           onClick={() => triggerInstall()}
-          className="neon-btn-primary px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5"
+          className="neon-btn-primary px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap"
         >
           <Download className="w-3.5 h-3.5" />
           <span>Install Now</span>
