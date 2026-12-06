@@ -126,14 +126,18 @@ const ZONO_DOODLE_DARK = svgToDataUrl(`
 export const WALLPAPER_PRESETS: WallpaperPreset[] = [
   {
     id: 'romantic-default',
-    name: 'Classic ZONO Doodle',
-    subtitle: 'Subtle hearts, chat bubbles & stars',
-    tone: 'adaptive',
-    previewSwatch: 'linear-gradient(135deg, #FDF7F2 0%, #F4E4E7 100%)',
+    name: 'Twilight Sunset Lake',
+    subtitle: 'Romantic sunset peaks & calm lake glow',
+    tone: 'dark',
+    previewSwatch: 'linear-gradient(135deg, #6B3349 0%, #D47E73 55%, #4B2133 100%)',
     getStyle: (isDark) => ({
-      backgroundColor: isDark ? '#141216' : '#FDF7F2',
-      backgroundImage: isDark ? ZONO_DOODLE_DARK : ZONO_DOODLE_LIGHT,
-      backgroundSize: '180px 180px',
+      backgroundColor: isDark ? '#141216' : '#522235',
+      backgroundImage: isDark
+        ? 'linear-gradient(180deg, rgba(20, 18, 22, 0.72) 0%, rgba(27, 24, 29, 0.78) 55%, rgba(20, 18, 22, 0.88) 100%), url(/images/chat-sunset-lake-1024.webp)'
+        : 'linear-gradient(180deg, rgba(63, 28, 45, 0.16) 0%, rgba(116, 59, 80, 0.08) 52%, rgba(54, 22, 36, 0.22) 100%), url(/images/chat-sunset-lake-1024.webp)',
+      backgroundSize: '100% 100%, cover',
+      backgroundPosition: 'center, center bottom',
+      backgroundRepeat: 'no-repeat',
     }),
   },
   {

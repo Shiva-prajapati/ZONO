@@ -137,7 +137,7 @@ export function VoiceRecorder({
       type="button"
       onClick={startRecording}
       disabled={disabled}
-      className="w-11 h-11 rounded-full bg-[var(--zono-primary-green)] hover:bg-[var(--zono-primary-green-hover)] text-[var(--zono-primary-green-ink)] flex items-center justify-center shadow-sm transition-transform active:scale-95 disabled:opacity-40 shrink-0"
+      className="w-11 h-11 rounded-full bg-gradient-to-br from-[#9E5269] to-[#743B50] hover:from-[#8B445A] hover:to-[#633043] text-[#FDF7F2] flex items-center justify-center shadow-md transition-transform active:scale-95 disabled:opacity-40 shrink-0"
       title="Record Voice Message"
       aria-label="Record Voice Message"
     >

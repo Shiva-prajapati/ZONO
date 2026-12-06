@@ -165,7 +165,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       </div>
 
       {!isInActiveChat && (
-        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[var(--zono-header-bg)] border-t border-zono-border px-1 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] flex items-center justify-around">
+        <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 rounded-t-[26px] bg-gradient-to-b from-[#743B50] to-[#58293C] dark:from-[#1B181D] dark:to-[#141216] dark:border-t dark:border-[#383039] px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around shadow-[0_-6px_24px_rgba(74,29,46,0.22)]">
           {mobileNavItems.map((item) => {
             const Icon = item.icon;
             const isActive =
@@ -173,60 +173,32 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               (item.href === '/couple' && pathname.startsWith('/our-universe')) ||
               (item.href !== '/dashboard' && pathname.startsWith(item.href));
 
-            if (item.isUniverseCenter) {
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  prefetch={true}
-                  className="flex flex-col items-center justify-center gap-0.5 py-0.5 min-w-[64px] active:scale-95 transition-transform"
-                >
-                  <div
-                    className={`px-3.5 py-1 rounded-full flex items-center justify-center transition-colors ${
-                      isActive
-                        ? 'bg-[#743B50] text-[#FDF7F2] shadow-sm'
-                        : 'bg-zono-surfaceLight text-zono-royalViolet hover:bg-zono-cardHover'
-                    }`}
-                  >
-                    <Icon className="w-5 h-5" />
-                  </div>
-                  <span
-                    className={`text-[10px] leading-tight whitespace-nowrap ${
-                      isActive
-                        ? 'font-bold text-zono-royalViolet'
-                        : 'font-semibold text-zono-muted'
-                    }`}
-                  >
-                    {item.label}
-                  </span>
-                </Link>
-              );
-            }
-
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 prefetch={true}
-                className="flex flex-col items-center justify-center gap-0.5 py-0.5 min-w-[54px] active:scale-95 transition-transform"
+                className={`relative flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 min-w-[58px] rounded-2xl transition-all active:scale-95 ${
+                  isActive
+                    ? 'bg-white/20 dark:bg-[#743B50] text-white shadow-sm'
+                    : 'text-[#F4E4E7]/85 hover:text-white dark:text-[#B7AAB3] dark:hover:text-[#F5EDEF]'
+                }`}
               >
-                <div
-                  className={`relative px-3.5 py-1 rounded-full flex items-center justify-center transition-colors ${
-                    isActive
-                      ? 'bg-[var(--zono-active-nav-bg)] text-zono-royalViolet'
-                      : 'text-zono-muted hover:text-zono-ink'
-                  }`}
-                >
-                  <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.3]' : 'stroke-[1.85]'}`} />
+                <div className="relative flex items-center justify-center">
+                  <Icon
+                    className={`w-5 h-5 ${
+                      isActive ? 'stroke-[2.25]' : 'stroke-[1.85]'
+                    }`}
+                  />
                   {item.badge && item.badge > 0 ? (
-                    <span className="absolute -top-0.5 right-1.5 min-w-[17px] h-[17px] px-1 flex items-center justify-center rounded-full bg-[var(--zono-primary-green)] text-[var(--zono-primary-green-ink)] text-[9px] font-bold">
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-[#FDF7F2] text-[#743B50] dark:bg-[#B76E79] dark:text-[#141216] text-[9px] font-bold shadow">
                       {item.badge > 99 ? '99+' : item.badge}
                     </span>
                   ) : null}
                 </div>
                 <span
-                  className={`text-[11px] leading-tight ${
-                    isActive ? 'font-bold text-zono-ink' : 'font-medium text-zono-muted'
+                  className={`text-[10.5px] leading-tight whitespace-nowrap ${
+                    isActive ? 'font-bold' : 'font-medium'
                   }`}
                 >
                   {item.label}
