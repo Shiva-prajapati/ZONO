@@ -202,7 +202,7 @@ export default function FeelYouPage() {
                   onClick={() => handleSelectMood(m.id)}
                   className={`p-3.5 rounded-2xl border text-left flex items-center gap-2.5 active:scale-95 transition-transform ${
                     active
-                      ? 'bg-[#6E845E] text-[#FFFFF0] border-[#6E845E] font-bold'
+                      ? 'bg-[#743B50] text-[#FDF7F2] border-[#743B50] font-bold'
                       : 'bg-[var(--uni-bg)] border-[var(--uni-border)] text-[var(--uni-text)]'
                   }`}
                 >
@@ -232,10 +232,10 @@ export default function FeelYouPage() {
               onPointerCancel={() => setTouchActive(false)}
               className={`w-28 h-28 rounded-full flex flex-col items-center justify-center gap-1.5 border-2 select-none transition-all duration-200 ${
                 togetherConnected
-                  ? 'bg-[#556847] text-[#FFFFF0] border-[#9CAF88] scale-110 shadow-xl'
+                  ? 'bg-[#743B50] text-[#FDF7F2] border-[#B76E79] scale-110 shadow-xl'
                   : myTouching
-                  ? 'bg-[#9CAF88]/40 text-[var(--uni-text)] border-[#6E845E] scale-95'
-                  : 'bg-[var(--uni-pill)] text-[var(--uni-sage-deep)] border-[#9CAF88]/60'
+                  ? 'bg-[#B76E79]/35 text-[var(--uni-text)] border-[#743B50] scale-95'
+                  : 'bg-[var(--uni-pill)] text-[var(--uni-sage-deep)] border-[var(--uni-sage)]/60'
               }`}
             >
               {togetherConnected ? (

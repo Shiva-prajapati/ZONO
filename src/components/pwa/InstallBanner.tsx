@@ -13,7 +13,7 @@ export function InstallBanner() {
     <div className="rounded-2xl p-3.5 sm:px-5 bg-zono-surface border border-zono-border shadow-sm flex items-center justify-between gap-3">
       <div className="flex items-center gap-3 min-w-0">
         <div className="w-10 h-10 rounded-2xl neon-btn-primary flex items-center justify-center shrink-0">
-          <Heart className="w-5 h-5 text-[#062B22] fill-current" />
+          <Heart className="w-5 h-5 text-[var(--zono-primary-green-ink)] fill-current" />
         </div>
         <div className="min-w-0">
           <div className="text-xs sm:text-sm font-bold text-zono-ink truncate">

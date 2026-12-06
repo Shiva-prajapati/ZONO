@@ -157,7 +157,7 @@ function WallpaperPreviewContent() {
             <h2 className="text-sm sm:text-base font-bold text-zono-ink truncate leading-tight">
               {partnerName}
             </h2>
-            <p className="text-[11px] text-[#075E54] dark:text-[#21C063] font-semibold truncate">
+            <p className="text-[11px] text-zono-royalViolet font-semibold truncate">
               Preview · {isCustomPending ? 'Custom Photo' : preset.name}
             </p>
           </div>
@@ -172,7 +172,7 @@ function WallpaperPreviewContent() {
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain p-3 sm:p-5 space-y-3 flex flex-col justify-end">
         <div className="flex justify-center my-1">
           <div className="px-3.5 py-1 rounded-full bg-zono-surface/90 border border-zono-border text-[11px] text-zono-muted flex items-center gap-1.5 shadow-sm">
-            <Shield className="w-3 h-3 text-[#073D2E] dark:text-[#00D563] shrink-0" />
+            <Shield className="w-3 h-3 text-zono-royalViolet shrink-0" />
             <span>Private &amp; visible only to you</span>
           </div>
         </div>
@@ -225,7 +225,7 @@ function WallpaperPreviewContent() {
           <Smile className="w-4 h-4 text-zono-muted shrink-0" />
           <Paperclip className="w-4 h-4 text-zono-muted shrink-0" />
           <span className="flex-1 text-xs text-zono-muted truncate">Type a message...</span>
-          <Heart className="w-4 h-4 text-[#073D2E] dark:text-[#00D563] shrink-0" />
+          <Heart className="w-4 h-4 text-zono-royalViolet shrink-0" />
           <div className="w-7 h-7 rounded-full neon-btn-primary flex items-center justify-center shrink-0">
             <Send className="w-3.5 h-3.5" />
           </div>
@@ -281,7 +281,7 @@ export default function ChatWallpaperPreviewPage() {
       <Suspense
         fallback={
           <div className="py-20 flex justify-center items-center">
-            <div className="w-8 h-8 rounded-full border-2 border-[#00D563] border-t-transparent animate-spin" />
+            <div className="w-8 h-8 rounded-full border-2 border-[#743B50] dark:border-[#D9A1AC] border-t-transparent animate-spin" />
           </div>
         }
       >

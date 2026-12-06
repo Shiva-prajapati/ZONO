@@ -48,7 +48,7 @@ export function ProfileAvatar({
     <div
       className={`relative rounded-full select-none shrink-0 ${sizeClasses[size]} ${
         borderGradient
-          ? 'p-[1.5px] bg-[#21C063]'
+          ? 'p-[1.5px] bg-[#743B50] dark:bg-[#B76E79]'
           : ''
       } ${className}`}
     >
@@ -63,7 +63,7 @@ export function ProfileAvatar({
             decoding="async"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center bg-[#075E54] text-white font-bold">
+          <div className="w-full h-full flex items-center justify-center bg-[#743B50] text-[#FDF7F2] font-bold">
             {initial}
           </div>
         )}

@@ -31,8 +31,8 @@ export function ImageViewerModal({
             onClick={onToggleFavorite}
             className={`p-3 rounded-full backdrop-blur-md transition-transform hover:scale-110 ${
               isFavorite
-                ? 'bg-[#00D563]/25 text-[#00D563] border border-[#00D563]/60'
-                : 'bg-white/10 text-white hover:text-[#00D563]'
+                ? 'bg-[#B76E79]/30 text-[#D9A1AC] border border-[#B76E79]/60'
+                : 'bg-white/10 text-white hover:text-[#D9A1AC]'
             }`}
             title="Favorite"
           >

@@ -3,68 +3,68 @@
 @tailwind utilities;
 
 /* ============================================================================
-   ZONO THEME TOKENS: Premium Soft Cream Light (#F7F4ED) & WhatsApp Dark (#0B141A)
+   ZONO THEME TOKENS: Romantic Rosewood & Warm Ivory Light / Charcoal Dark
    ============================================================================ */
 :root {
-  /* Light Theme: Premium Soft Cream */
-  --zono-midnight: 247 244 237;       /* #F7F4ED Main background */
-  --zono-deepPurple: 220 239 225;     /* #DCEFE1 Active navigation tint */
-  --zono-surface: 250 247 240;        /* #FAF7F0 Header / Nav / Surface background */
-  --zono-surfaceLight: 220 239 225;   /* #DCEFE1 Active navigation background */
-  --zono-card: 237 234 227;           /* #EDEAE3 Search & input background */
-  --zono-cardHover: 230 226 218;      /* #E6E2DA Subtle hover state */
-  --zono-border: 227 224 216;         /* #E3E0D8 Subtle border */
-  --zono-royalViolet: 7 94 84;        /* #075E54 Deep green */
-  --zono-neonPink: 7 94 84;           /* #075E54 Readable primary green ink on cream */
-  --zono-softWhite: 24 36 32;         /* #182420 Primary text */
-  --zono-ink: 24 36 32;               /* #182420 Primary text */
-  --zono-muted: 102 115 109;          /* #66736D Secondary text */
-  --zono-chatCanvas: 239 234 226;     /* #EFEAE2 Chat wallpaper background */
+  /* Light Theme: Warm Ivory, Deep Rosewood, Blush Pink, Champagne & Deep Plum */
+  --zono-midnight: 253 247 242;       /* #FDF7F2 Warm Ivory main background */
+  --zono-deepPurple: 244 228 231;     /* #F4E4E7 Blush Pink active nav tint */
+  --zono-surface: 255 252 249;        /* #FFFCF9 Elevated ivory surface */
+  --zono-surfaceLight: 244 228 231;   /* #F4E4E7 Blush Pink secondary surface */
+  --zono-card: 248 237 233;           /* #F8EDE9 Soft blush-champagne card/input */
+  --zono-cardHover: 234 207 194;      /* #EACFC2 Soft Champagne hover */
+  --zono-border: 234 207 194;         /* #EACFC2 Soft Champagne border */
+  --zono-royalViolet: 116 59 80;      /* #743B50 Deep Rosewood */
+  --zono-neonPink: 183 110 121;       /* #B76E79 Muted Rose highlight */
+  --zono-softWhite: 48 36 43;         /* #30242B Deep Plum text */
+  --zono-ink: 48 36 43;               /* #30242B Deep Plum text */
+  --zono-muted: 123 99 111;           /* #7B636F Muted plum secondary text */
+  --zono-chatCanvas: 247 238 233;     /* #F7EEE9 Warm ivory-blush chat canvas */
 
-  --zono-header-bg: #FAF7F0;
-  --zono-active-nav-bg: #DCEFE1;
-  --zono-primary-green: #21C063;
-  --zono-primary-green-hover: #1DAA57;
-  --zono-primary-green-ink: #062B22;
-  --zono-forest-green: #075E54;
+  --zono-header-bg: #FFFCF9;
+  --zono-active-nav-bg: #F4E4E7;
+  --zono-primary-green: #743B50;
+  --zono-primary-green-hover: #5E2E40;
+  --zono-primary-green-ink: #FDF7F2;
+  --zono-forest-green: #743B50;
   --zono-read-blue: #34B7F1;
 
-  --zono-border-glow: rgba(33, 192, 99, 0.35);
-  --zono-btn-gradient: #21C063;
-  --zono-btn-gradient-hover: #1DAA57;
-  --zono-shadow-pink: 0 2px 8px rgba(7, 94, 84, 0.08);
-  --zono-shadow-violet: 0 2px 8px rgba(24, 36, 32, 0.06);
+  --zono-border-glow: rgba(183, 110, 121, 0.4);
+  --zono-btn-gradient: #743B50;
+  --zono-btn-gradient-hover: #5E2E40;
+  --zono-shadow-pink: 0 2px 8px rgba(116, 59, 80, 0.09);
+  --zono-shadow-violet: 0 2px 8px rgba(48, 36, 43, 0.06);
 }
 
 html.theme-dark {
-  /* Dark Theme: Authentic WhatsApp Dark (#0B141A / #202C33 / #005C4B / #21C063) */
-  --zono-midnight: 11 20 26;           /* #0B141A Main background */
-  --zono-deepPurple: 16 61 48;         /* #103D30 Active navigation background */
-  --zono-surface: 17 27 33;            /* #111B21 Elevated sheet / menu / nav surface */
-  --zono-surfaceLight: 16 61 48;       /* #103D30 Active navigation background */
-  --zono-card: 32 44 51;               /* #202C33 Search & input background */
-  --zono-cardHover: 42 57 66;          /* #2A3942 Subtle hover */
-  --zono-border: 38 50 56;             /* #263238 Subtle border */
-  --zono-royalViolet: 33 192 99;       /* #21C063 Primary green */
-  --zono-neonPink: 33 192 99;          /* #21C063 Primary green */
-  --zono-softWhite: 233 237 239;       /* #E9EDEF Primary text */
-  --zono-ink: 233 237 239;             /* #E9EDEF Primary text */
-  --zono-muted: 134 150 160;           /* #8696A0 Secondary text */
-  --zono-chatCanvas: 11 20 26;         /* #0B141A Dark wallpaper background */
+  /* Dark Theme: Soft Charcoal-Black (#141216 / #1B181D / #211D23) with Romantic Accents */
+  --zono-midnight: 20 18 22;           /* #141216 Main background */
+  --zono-deepPurple: 43 37 45;         /* #2B252D Elevated active nav surface */
+  --zono-surface: 27 24 29;            /* #1B181D Secondary background */
+  --zono-surfaceLight: 43 37 45;       /* #2B252D Elevated secondary surface */
+  --zono-card: 33 29 35;               /* #211D23 Card & input background */
+  --zono-cardHover: 43 37 45;          /* #2B252D Elevated surface hover */
+  --zono-border: 56 48 57;             /* #383039 Borders */
+  --zono-royalViolet: 217 161 172;     /* #D9A1AC Soft romantic accent text/icons */
+  --zono-neonPink: 183 110 121;        /* #B76E79 Highlight accent */
+  --zono-softWhite: 245 237 239;       /* #F5EDEF Primary text */
+  --zono-ink: 245 237 239;             /* #F5EDEF Primary text */
+  --zono-muted: 183 170 179;           /* #B7AAB3 Secondary text */
+  --zono-chatCanvas: 20 18 22;         /* #141216 Chat canvas */
 
-  --zono-header-bg: #0B141A;
-  --zono-active-nav-bg: #103D30;
-  --zono-primary-green: #21C063;
-  --zono-primary-green-hover: #1DAA57;
-  --zono-primary-green-ink: #0B141A;
-  --zono-forest-green: #005C4B;
+  --zono-header-bg: #1B181D;
+  --zono-active-nav-bg: #2B252D;
+  --zono-primary-green: #743B50;
+  --zono-primary-green-hover: #8B4962;
+  --zono-primary-green-ink: #F5EDEF;
+  --zono-forest-green: #543344;
   --zono-read-blue: #53BDEB;
 
-  --zono-border-glow: rgba(33, 192, 99, 0.35);
-  --zono-btn-gradient: #21C063;
-  --zono-btn-gradient-hover: #1DAA57;
-  --zono-shadow-pink: 0 2px 10px rgba(0, 0, 0, 0.25);
-  --zono-shadow-violet: 0 2px 10px rgba(0, 0, 0, 0.25);
+  --zono-border-glow: rgba(183, 110, 121, 0.42);
+  --zono-btn-gradient: #743B50;
+  --zono-btn-gradient-hover: #8B4962;
+  --zono-shadow-pink: 0 2px 10px rgba(0, 0, 0, 0.3);
+  --zono-shadow-violet: 0 2px 10px rgba(0, 0, 0, 0.3);
 }
 
 *,
@@ -136,11 +136,11 @@ a[href] {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(100, 112, 107, 0.3);
+  background: rgba(123, 99, 111, 0.32);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 213, 99, 0.55);
+  background: rgba(183, 110, 121, 0.65);
 }
 
 img,

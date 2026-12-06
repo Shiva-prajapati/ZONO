@@ -52,7 +52,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#FAF7F0',
+  themeColor: '#FDF7F2',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
@@ -75,7 +75,7 @@ const themeInitScript = `
       root.classList.add('theme-light');
     }
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0B141A' : '#FAF7F0');
+    if (meta) meta.setAttribute('content', resolved === 'dark' ? '#141216' : '#FDF7F2');
   } catch (e) {}
 })();
 `;

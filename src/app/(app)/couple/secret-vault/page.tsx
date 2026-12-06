@@ -269,7 +269,7 @@ export default function SecretVaultPage() {
                       onClick={() => setItemType(t)}
                       className={`py-2 rounded-xl text-xs font-semibold capitalize ${
                         itemType === t
-                          ? 'bg-[#6E845E] text-[#FFFFF0]'
+                          ? 'bg-[#743B50] text-[#FDF7F2]'
                           : 'bg-[var(--uni-pill)] text-[var(--uni-text)]'
                       }`}
                     >
@@ -307,7 +307,7 @@ export default function SecretVaultPage() {
                     <button
                       type="button"
                       onClick={() => fileRef.current?.click()}
-                      className="w-full py-4 rounded-2xl border-2 border-dashed border-[#9CAF88] text-xs font-semibold text-[var(--uni-sage-deep)] flex items-center justify-center gap-2"
+                      className="w-full py-4 rounded-2xl border-2 border-dashed border-[var(--uni-sage)] text-xs font-semibold text-[var(--uni-sage-deep)] flex items-center justify-center gap-2"
                     >
                       <ImagePlus className="w-4 h-4" />
                       <span>{mediaFile ? mediaFile.name : `Choose private ${itemType}`}</span>
@@ -323,7 +323,7 @@ export default function SecretVaultPage() {
 
             {items.length === 0 ? (
               <div className="rounded-3xl p-10 uni-card text-center space-y-3">
-                <FileHeart className="w-10 h-10 text-[#9CAF88] mx-auto" />
+                <FileHeart className="w-10 h-10 text-[var(--uni-sage)] mx-auto" />
                 <h2 className="font-serif text-xl font-semibold text-[var(--uni-text)]">Your Secret Vault is Quiet</h2>
                 <p className="text-xs text-[var(--uni-muted)] max-w-sm mx-auto">
                   Keep private love letters, heartfelt notes, and sensitive photos separated under your own Vault PIN.
@@ -335,7 +335,7 @@ export default function SecretVaultPage() {
                   <div
                     key={item.id}
                     onClick={() => setViewing(item)}
-                    className="rounded-3xl p-4 uni-card cursor-pointer hover:border-[#9CAF88] flex items-center justify-between gap-3"
+                    className="rounded-3xl p-4 uni-card cursor-pointer hover:border-[var(--uni-sage)] flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex items-center gap-2">

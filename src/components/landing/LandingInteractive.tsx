@@ -3,6 +3,7 @@
 import React, { Suspense, createContext, lazy, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  ArrowRight,
   ArrowUpRight,
   CheckCircle2,
   Download,
@@ -132,7 +133,7 @@ export function LandingMenuButton() {
       data-dismiss-trigger="landing-nav-drawer"
       type="button"
       onClick={toggleMenu}
-      className="p-2 -ml-1.5 rounded-full text-zono-ink hover:bg-zono-cardHover transition-colors shrink-0"
+      className="p-2 -ml-1.5 rounded-full text-white hover:bg-white/15 transition-colors shrink-0"
       aria-label="Toggle navigation menu"
       aria-expanded={menuOpen}
     >
@@ -144,24 +145,24 @@ export function LandingMenuButton() {
 export function LandingDesktopNavTopics() {
   const { openInfo } = useLandingCtx();
   return (
-    <div className="hidden md:flex items-center gap-7 text-sm font-medium text-zono-muted">
-      <Link href="#features" className="hover:text-zono-ink transition-colors">
+    <div className="hidden md:flex items-center gap-7 text-sm font-medium text-white/85">
+      <Link href="#features" className="hover:text-white transition-colors">
         Features
       </Link>
       <button
         type="button"
         onClick={() => openInfo('security')}
-        className="hover:text-zono-ink transition-colors"
+        className="hover:text-white transition-colors"
       >
         Security
       </button>
-      <Link href="#intro" className="hover:text-zono-ink transition-colors">
+      <Link href="#intro" className="hover:text-white transition-colors">
         About
       </Link>
       <button
         type="button"
         onClick={() => openInfo('help')}
-        className="hover:text-zono-ink transition-colors"
+        className="hover:text-white transition-colors"
       >
         Help
       </button>
@@ -177,15 +178,15 @@ export function LandingHeaderActions() {
         <button
           type="button"
           onClick={triggerInstall}
-          className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full border border-[#073D2E]/30 dark:border-zono-border bg-zono-surface hover:bg-zono-cardHover text-xs sm:text-sm font-semibold text-zono-ink transition-colors whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full border border-white/25 bg-[#3A1926]/60 hover:bg-[#3A1926]/80 backdrop-blur-md text-xs sm:text-sm font-semibold text-white transition-colors whitespace-nowrap"
           data-testid="landing-header-download"
         >
           <Download className="w-3.5 h-3.5 shrink-0" />
           <span>Download App</span>
         </button>
       ) : (
-        <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-zono-surfaceLight text-[11px] font-semibold text-[#073D2E] dark:text-[#00D563]">
-          <CheckCircle2 className="w-3.5 h-3.5" />
+        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-white/25 bg-[#3A1926]/65 backdrop-blur-md text-[11px] font-semibold text-white/95">
+          <CheckCircle2 className="w-3.5 h-3.5 text-[#EACFC2]" />
           <span>Installed</span>
         </span>
       )}
@@ -193,7 +194,7 @@ export function LandingHeaderActions() {
       <Link
         href={openHref}
         prefetch={false}
-        className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#00D563] hover:bg-[#00BE57] text-[#062B22] flex items-center justify-center transition-colors shrink-0"
+        className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#DF939F] hover:bg-[#B76E79] text-[#351824] flex items-center justify-center shadow-sm transition-colors shrink-0"
         aria-label="Open ZONO"
         title="Open ZONO"
       >
@@ -235,7 +236,7 @@ export function LandingNavDrawer() {
           href={openHref}
           prefetch={false}
           onClick={closeMenu}
-          className="px-3.5 py-2.5 rounded-xl bg-[#00D563] text-[#062B22] text-center font-bold"
+          className="px-3.5 py-2.5 rounded-xl neon-btn-primary text-center font-bold"
         >
           {hasSession ? 'Dashboard' : 'Login / Sign Up'}
         </Link>
@@ -246,12 +247,12 @@ export function LandingNavDrawer() {
         >
           {resolvedTheme === 'dark' ? (
             <>
-              <Sun className="w-4 h-4 text-[#00D563]" />
+              <Sun className="w-4 h-4 text-zono-royalViolet" />
               <span>Light Mode</span>
             </>
           ) : (
             <>
-              <Moon className="w-4 h-4 text-[#073D2E]" />
+              <Moon className="w-4 h-4 text-zono-royalViolet" />
               <span>Dark Mode</span>
             </>
           )}
@@ -262,36 +263,54 @@ export function LandingNavDrawer() {
 }
 
 export function LandingHeroActions() {
-  const { openHref, isStandalone, triggerInstall } = useLandingCtx();
+  const { openHref, hasSession, isStandalone, triggerInstall } = useLandingCtx();
+  const getStartedHref = hasSession ? '/dashboard' : '/register';
+
   return (
-    <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1">
+    <div className="w-full max-w-[330px] mx-auto space-y-2.5">
+      <div className="flex items-center justify-center gap-1.5 pb-1" aria-hidden="true">
+        <span className="w-1.5 h-1.5 rounded-full bg-white/95" />
+        <span className="w-1.5 h-1.5 rounded-full bg-white/50" />
+        <span className="w-1.5 h-1.5 rounded-full bg-white/50" />
+      </div>
+
+      <Link
+        href={getStartedHref}
+        prefetch={false}
+        className="w-full py-3.5 px-6 rounded-full flex items-center justify-center gap-2 text-[15px] font-semibold text-white border border-white/25 shadow-lg hover:brightness-105 active:scale-[0.985] transition-all"
+        style={{ background: 'linear-gradient(135deg, #D18491 0%, #8E485D 100%)' }}
+        data-testid="landing-hero-open"
+      >
+        <span>Get Started</span>
+        <ArrowRight className="w-4 h-4 stroke-[2.2]" />
+      </Link>
+
       <Link
         href={openHref}
         prefetch={false}
-        className="inline-flex items-center justify-center gap-1.5 px-5 sm:px-6 py-2.5 sm:py-3 rounded-full bg-[#00D563] hover:bg-[#00BE57] text-[#062B22] font-semibold text-xs sm:text-sm transition-colors whitespace-nowrap"
-        data-testid="landing-hero-open"
+        className="w-full py-3.5 px-6 rounded-full flex items-center justify-center text-[15px] font-semibold text-white bg-[#2B1922]/75 hover:bg-[#2B1922]/90 backdrop-blur-md border border-white/20 shadow-md active:scale-[0.985] transition-all"
+        data-testid="landing-hero-login"
       >
-        <span>Open ZONO</span>
-        <ArrowUpRight className="w-4 h-4 stroke-[2.25]" />
+        <span>{hasSession ? 'Open ZONO' : 'Log in'}</span>
       </Link>
 
       {!isStandalone ? (
         <button
           type="button"
           onClick={triggerInstall}
-          className="inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-2.5 sm:py-3 rounded-full border border-white/80 bg-black/25 hover:bg-black/40 text-white font-semibold text-xs sm:text-sm backdrop-blur-sm transition-colors whitespace-nowrap"
+          className="w-full py-3.5 px-6 rounded-full flex items-center justify-center gap-2 text-[15px] font-semibold text-[#30242B] bg-[#F4E4E7]/95 hover:bg-[#FDF7F2] shadow-md active:scale-[0.985] transition-all"
           data-testid="landing-hero-download"
         >
-          <Download className="w-4 h-4" />
+          <Download className="w-4 h-4 stroke-[2.1]" />
           <span>Download App</span>
         </button>
       ) : (
         <Link
           href="/chat"
           prefetch={false}
-          className="inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-2.5 sm:py-3 rounded-full border border-white/80 bg-black/25 hover:bg-black/40 text-white font-semibold text-xs sm:text-sm backdrop-blur-sm transition-colors whitespace-nowrap"
+          className="w-full py-3.5 px-6 rounded-full flex items-center justify-center gap-2 text-[15px] font-semibold text-[#30242B] bg-[#F4E4E7]/95 hover:bg-[#FDF7F2] shadow-md active:scale-[0.985] transition-all"
         >
-          <CheckCircle2 className="w-4 h-4 text-[#00D563]" />
+          <CheckCircle2 className="w-4 h-4 text-[#743B50]" />
           <span>Open Chats</span>
         </Link>
       )}
@@ -302,7 +321,7 @@ export function LandingHeroActions() {
 export function LandingFooterLinks() {
   const { openInfo, triggerInstall } = useLandingCtx();
   return (
-    <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 mt-7 text-xs sm:text-sm text-white/85 font-medium">
+    <div className="flex flex-wrap items-center justify-center gap-x-5 sm:gap-x-6 gap-y-2.5 mt-6 text-xs sm:text-sm text-[#EACFC2]/90 font-medium">
       <Link href="#features" className="hover:text-white transition-colors">
         Features
       </Link>

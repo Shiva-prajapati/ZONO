@@ -96,7 +96,7 @@ export default function DailyConnectionPage() {
                   onChange={(e) => setAnswerInput(e.target.value)}
                   placeholder="Write your honest answer privately..."
                   maxLength={1000}
-                  className="w-full px-4 py-3 rounded-2xl bg-[var(--uni-card)] border border-[var(--uni-border)] text-sm text-[var(--uni-text)] focus:outline-none focus:border-[#9CAF88]"
+                  className="w-full px-4 py-3 rounded-2xl bg-[var(--uni-card)] border border-[var(--uni-border)] text-sm text-[var(--uni-text)] focus:outline-none focus:border-[var(--uni-sage)]"
                 />
                 {error && <p className="text-xs font-semibold text-red-600 dark:text-red-400">{error}</p>}
                 <button

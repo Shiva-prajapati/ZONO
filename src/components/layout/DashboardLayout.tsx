@@ -122,7 +122,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       <div className="flex items-center justify-center min-h-screen bg-zono-midnight text-zono-softWhite">
         <div className="flex flex-col items-center gap-4">
           <Logo size="lg" showText={true} href="" />
-          <div className="w-8 h-8 rounded-full border-2 border-[#21C063] border-t-transparent animate-spin" />
+          <div className="w-8 h-8 rounded-full border-2 border-[#743B50] dark:border-[#D9A1AC] border-t-transparent animate-spin" />
           <div className="text-xs font-medium text-zono-muted tracking-wider">Loading your space...</div>
         </div>
       </div>
@@ -184,8 +184,8 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                   <div
                     className={`px-3.5 py-1 rounded-full flex items-center justify-center transition-colors ${
                       isActive
-                        ? 'bg-[#8DA179] text-white shadow-sm'
-                        : 'bg-[#9CAF88]/20 text-[#556847] dark:text-[#A9BD96] hover:bg-[#9CAF88]/30'
+                        ? 'bg-[#743B50] text-[#FDF7F2] shadow-sm'
+                        : 'bg-zono-surfaceLight text-zono-royalViolet hover:bg-zono-cardHover'
                     }`}
                   >
                     <Icon className="w-5 h-5" />
@@ -193,7 +193,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                   <span
                     className={`text-[10px] leading-tight whitespace-nowrap ${
                       isActive
-                        ? 'font-bold text-[#556847] dark:text-[#A9BD96]'
+                        ? 'font-bold text-zono-royalViolet'
                         : 'font-semibold text-zono-muted'
                     }`}
                   >
@@ -213,13 +213,13 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
                 <div
                   className={`relative px-3.5 py-1 rounded-full flex items-center justify-center transition-colors ${
                     isActive
-                      ? 'bg-[var(--zono-active-nav-bg)] text-[#075E54] dark:text-[#21C063]'
+                      ? 'bg-[var(--zono-active-nav-bg)] text-zono-royalViolet'
                       : 'text-zono-muted hover:text-zono-ink'
                   }`}
                 >
                   <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.3]' : 'stroke-[1.85]'}`} />
                   {item.badge && item.badge > 0 ? (
-                    <span className="absolute -top-0.5 right-1.5 min-w-[17px] h-[17px] px-1 flex items-center justify-center rounded-full bg-[#21C063] text-[#0B141A] text-[9px] font-bold">
+                    <span className="absolute -top-0.5 right-1.5 min-w-[17px] h-[17px] px-1 flex items-center justify-center rounded-full bg-[var(--zono-primary-green)] text-[var(--zono-primary-green-ink)] text-[9px] font-bold">
                       {item.badge > 99 ? '99+' : item.badge}
                     </span>
                   ) : null}

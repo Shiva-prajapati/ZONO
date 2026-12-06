@@ -676,7 +676,7 @@ function ControlPortalInner() {
   if (isLoading || authorized === null) {
     return (
       <div className="min-h-[100dvh] flex items-center justify-center">
-        <div className="w-8 h-8 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin" />
+        <div className="w-8 h-8 rounded-full border-2 border-[#743B50] dark:border-[#D9A1AC] border-t-transparent animate-spin" />
       </div>
     );
   }
@@ -729,8 +729,8 @@ function ControlPortalInner() {
             <button
               type="submit"
               disabled={mfaCodeInput.length !== 6}
-              className="flex-1 py-2.5 rounded-xl text-xs font-bold text-slate-950 disabled:opacity-50"
-              style={{ backgroundColor: 'var(--adm-accent)' }}
+              className="flex-1 py-2.5 rounded-xl text-xs font-bold disabled:opacity-50"
+              style={{ backgroundColor: 'var(--adm-btn-bg)', color: 'var(--adm-btn-fg)' }}
             >
               Verify
             </button>
@@ -975,8 +975,8 @@ function ControlPortalInner() {
                 <Bell className="w-4 h-4" />
                 {unreadAlerts > 0 && (
                   <span
-                    className="absolute -top-1 -right-1 w-4 h-4 rounded-full text-[10px] font-bold text-slate-950 flex items-center justify-center"
-                    style={{ backgroundColor: 'var(--adm-accent)' }}
+                    className="absolute -top-1 -right-1 w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center"
+                    style={{ backgroundColor: 'var(--adm-btn-bg)', color: 'var(--adm-btn-fg)' }}
                   >
                     {unreadAlerts > 9 ? '9+' : unreadAlerts}
                   </span>
@@ -1412,10 +1412,9 @@ function ControlPortalInner() {
                               <td className="py-3.5 px-3 whitespace-nowrap">
                                 {u.is_online && u.status === 'active' ? (
                                   <span
-                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold"
-                                    style={{ backgroundColor: 'var(--adm-nav-active)', color: 'var(--adm-accent)' }}
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-500"
                                   >
-                                    <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: 'var(--adm-accent)' }} />
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                                     Online
                                   </span>
                                 ) : (
@@ -1676,9 +1675,9 @@ function ControlPortalInner() {
                             onClick={() => setPage(num)}
                             className="w-8 h-8 rounded-lg border text-xs font-bold tabular-nums transition-colors"
                             style={{
-                              backgroundColor: page === num ? 'var(--adm-accent)' : 'var(--adm-input)',
-                              borderColor: page === num ? 'var(--adm-accent)' : 'var(--adm-border)',
-                              color: page === num ? '#062B22' : 'var(--adm-text)',
+                              backgroundColor: page === num ? 'var(--adm-btn-bg)' : 'var(--adm-input)',
+                              borderColor: page === num ? 'var(--adm-btn-bg)' : 'var(--adm-border)',
+                              color: page === num ? 'var(--adm-btn-fg)' : 'var(--adm-text)',
                             }}
                           >
                             {num}
@@ -1910,10 +1909,9 @@ function StatusBadge({ user }: { user: AdminUserItem }) {
   if (user.is_online) {
     return (
       <span
-        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold"
-        style={{ backgroundColor: 'var(--adm-nav-active)', color: 'var(--adm-accent)' }}
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-500"
       >
-        <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: 'var(--adm-accent)' }} />
+        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
         Online
       </span>
     );

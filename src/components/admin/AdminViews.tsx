@@ -413,8 +413,8 @@ export function AdminSettingsView({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-3">
           {(
             [
-              { id: 'dark', label: 'Emerald Dark', sub: '#071A14', icon: Moon },
-              { id: 'light', label: 'Soft Cream Light', sub: '#F7F4ED', icon: Sun },
+              { id: 'dark', label: 'Charcoal Rose Dark', sub: '#141216', icon: Moon },
+              { id: 'light', label: 'Warm Ivory Light', sub: '#FDF7F2', icon: Sun },
               { id: 'system', label: 'System Default', sub: 'Auto match OS', icon: Monitor },
             ] as const
           ).map((opt) => {
@@ -548,8 +548,8 @@ export function AdminSettingsView({
             <button
               type="submit"
               disabled={passLoading || !curPass || !newPass}
-              className="px-4 py-2 rounded-xl text-xs font-bold text-slate-950 disabled:opacity-50"
-              style={{ backgroundColor: 'var(--adm-accent)' }}
+              className="px-4 py-2 rounded-xl text-xs font-bold disabled:opacity-50"
+              style={{ backgroundColor: 'var(--adm-btn-bg)', color: 'var(--adm-btn-fg)' }}
             >
               {passLoading ? 'Updating...' : 'Change Password'}
             </button>
@@ -613,8 +613,8 @@ export function AdminSettingsView({
                 <button
                   type="button"
                   onClick={verifyTotpEnroll}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-950"
-                  style={{ backgroundColor: 'var(--adm-accent)' }}
+                  className="px-4 py-2 rounded-xl text-xs font-bold"
+                  style={{ backgroundColor: 'var(--adm-btn-bg)', color: 'var(--adm-btn-fg)' }}
                 >
                   Verify
                 </button>
@@ -688,8 +688,8 @@ export function AdminSettingsView({
               setNameSaved(true);
               setTimeout(() => setNameSaved(false), 2000);
             }}
-            className="px-4 py-2 rounded-xl text-xs font-bold text-slate-950"
-            style={{ backgroundColor: 'var(--adm-accent)' }}
+            className="px-4 py-2 rounded-xl text-xs font-bold"
+            style={{ backgroundColor: 'var(--adm-btn-bg)', color: 'var(--adm-btn-fg)' }}
           >
             {nameSaved ? 'Saved' : 'Save Name'}
           </button>

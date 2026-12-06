@@ -1,6 +1,7 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
+  darkMode: ["selector", "html.theme-dark"],
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -27,11 +28,17 @@ const config: Config = {
           headerBg: "var(--zono-header-bg)",
           activeNav: "var(--zono-active-nav-bg)",
           readReceipt: "var(--zono-read-blue)",
-          green: "#21C063",
-          forest: "#075E54",
-          darkGreen: "#062B22",
-          offWhite: "#F7F4ED",
-          mint: "#DCF3E3",
+          green: "#743B50",
+          forest: "#743B50",
+          darkGreen: "#30242B",
+          offWhite: "#FDF7F2",
+          mint: "#F4E4E7",
+          rosewood: "#743B50",
+          rose: "#B76E79",
+          ivory: "#FDF7F2",
+          champagne: "#EACFC2",
+          blush: "#F4E4E7",
+          plum: "#30242B",
           readBlue: "#34B7F1",
         },
       },

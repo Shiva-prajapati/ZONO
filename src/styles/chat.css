@@ -1,20 +1,20 @@
 /* Chat bubble & locked-viewport rules loaded only within DashboardLayout routes */
 :root {
-  --zono-bubble-sent: #D9F2DF;
-  --zono-bubble-sent-border: rgba(7, 94, 84, 0.08);
-  --zono-bubble-sent-text: #182420;
-  --zono-bubble-sent-muted: #586862;
-  --zono-bubble-received-bg: #FFFCF7;
-  --zono-bubble-received-border: rgba(24, 36, 32, 0.06);
+  --zono-bubble-sent: #F4E4E7;
+  --zono-bubble-sent-border: rgba(116, 59, 80, 0.14);
+  --zono-bubble-sent-text: #30242B;
+  --zono-bubble-sent-muted: #7B636F;
+  --zono-bubble-received-bg: #FFFCF9;
+  --zono-bubble-received-border: rgba(234, 207, 194, 0.65);
 }
 
 html.theme-dark {
-  --zono-bubble-sent: #005C4B;
-  --zono-bubble-sent-border: rgba(255, 255, 255, 0.04);
-  --zono-bubble-sent-text: #E9EDEF;
-  --zono-bubble-sent-muted: rgba(233, 237, 239, 0.68);
-  --zono-bubble-received-bg: #202C33;
-  --zono-bubble-received-border: rgba(255, 255, 255, 0.04);
+  --zono-bubble-sent: #543344;
+  --zono-bubble-sent-border: rgba(217, 161, 172, 0.14);
+  --zono-bubble-sent-text: #F5EDEF;
+  --zono-bubble-sent-muted: rgba(245, 237, 239, 0.72);
+  --zono-bubble-received-bg: #262229;
+  --zono-bubble-received-border: rgba(255, 255, 255, 0.06);
 }
 
 /* Strictly lock chat viewport to visual viewport so overscroll & keyboards never shift the shell */

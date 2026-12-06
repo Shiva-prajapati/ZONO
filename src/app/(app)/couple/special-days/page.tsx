@@ -213,7 +213,7 @@ export default function SpecialDaysPage() {
 
         {dates.length === 0 ? (
           <div className="rounded-3xl p-10 uni-card text-center space-y-3">
-            <CalendarHeart className="w-10 h-10 text-[#9CAF88] mx-auto" />
+            <CalendarHeart className="w-10 h-10 text-[var(--uni-sage)] mx-auto" />
             <h2 className="font-serif text-xl font-semibold text-[var(--uni-text)]">No Special Days Saved Yet</h2>
             <p className="text-xs text-[var(--uni-muted)] max-w-sm mx-auto">
               Save birthdays, anniversaries, first meetings, and trips with synced countdowns.

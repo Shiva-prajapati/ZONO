@@ -1,16 +1,16 @@
 /* Auth & inner-app surface utilities loaded inside (app) routes */
 :root {
-  --zono-glass-bg: rgba(250, 247, 240, 0.94);
-  --zono-glass-hover: rgba(230, 226, 218, 0.98);
-  --zono-glass-border: #E3E0D8;
-  --zono-shadow-card: 0 1px 3px rgba(24, 36, 32, 0.06);
+  --zono-glass-bg: rgba(255, 252, 249, 0.94);
+  --zono-glass-hover: rgba(234, 207, 194, 0.45);
+  --zono-glass-border: #EACFC2;
+  --zono-shadow-card: 0 1px 3px rgba(48, 36, 43, 0.06);
 }
 
 html.theme-dark {
-  --zono-glass-bg: rgba(11, 20, 26, 0.94);
-  --zono-glass-hover: rgba(32, 44, 51, 0.96);
-  --zono-glass-border: #263238;
-  --zono-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.24);
+  --zono-glass-bg: rgba(27, 24, 29, 0.94);
+  --zono-glass-hover: rgba(43, 37, 45, 0.96);
+  --zono-glass-border: #383039;
+  --zono-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.28);
 }
 
 .glass-panel {

@@ -251,7 +251,7 @@ export function OtpVerificationCard({
       )}
 
       <div className="text-center space-y-1.5 mb-5">
-        <div className="w-12 h-12 mx-auto rounded-2xl bg-[#DCEFE1] dark:bg-[#103D30] flex items-center justify-center text-[#075E54] dark:text-[#21C063]">
+        <div className="w-12 h-12 mx-auto rounded-2xl bg-zono-surfaceLight flex items-center justify-center text-zono-royalViolet">
           {verifiedOk ? <CheckCircle2 className="w-6 h-6" /> : <MailCheck className="w-6 h-6" />}
         </div>
         <h2 className="text-xl font-bold text-zono-ink">{title}</h2>
@@ -286,7 +286,7 @@ export function OtpVerificationCard({
                 setEmailSuggestion(null);
               }}
               placeholder="name@example.com"
-              className="w-full px-3.5 py-2.5 bg-zono-card text-zono-ink text-sm rounded-2xl border border-zono-border focus:outline-none focus:border-[#21C063]"
+              className="w-full px-3.5 py-2.5 bg-zono-card text-zono-ink text-sm rounded-2xl border border-zono-border focus:outline-none focus:border-[#743B50] dark:focus:border-[#B76E79]"
               autoFocus
               required
             />
@@ -300,7 +300,7 @@ export function OtpVerificationCard({
                 setEmailSuggestion(null);
                 setError('');
               }}
-              className="w-full text-left px-3 py-2 rounded-xl bg-[#DCEFE1] dark:bg-[#103D30] text-xs font-semibold text-[#075E54] dark:text-[#21C063]"
+              className="w-full text-left px-3 py-2 rounded-xl bg-zono-surfaceLight text-xs font-semibold text-zono-royalViolet"
             >
               Use suggested: {emailSuggestion}
             </button>
@@ -352,7 +352,7 @@ export function OtpVerificationCard({
                 onChange={(e) => handleDigitChange(idx, e.target.value)}
                 onKeyDown={(e) => handleKeyDown(idx, e)}
                 aria-label={`Verification digit ${idx + 1}`}
-                className="w-full aspect-square max-h-14 text-center text-lg sm:text-xl font-extrabold rounded-2xl bg-zono-card text-zono-ink border border-zono-border focus:outline-none focus:border-[#21C063] focus:ring-2 focus:ring-[#21C063]/30 transition-colors tabular-nums"
+                className="w-full aspect-square max-h-14 text-center text-lg sm:text-xl font-extrabold rounded-2xl bg-zono-card text-zono-ink border border-zono-border focus:outline-none focus:border-[#743B50] dark:focus:border-[#B76E79] focus:ring-2 focus:ring-[#B76E79]/30 transition-colors tabular-nums"
               />
             ))}
           </div>
@@ -391,7 +391,7 @@ export function OtpVerificationCard({
               type="button"
               disabled={resending || cooldown > 0}
               onClick={handleResend}
-              className="inline-flex items-center gap-1.5 font-semibold text-[#075E54] dark:text-[#21C063] hover:underline disabled:opacity-50 disabled:no-underline"
+              className="inline-flex items-center gap-1.5 font-semibold text-zono-royalViolet hover:underline disabled:opacity-50 disabled:no-underline"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${resending ? 'animate-spin' : ''}`} />
               <span>

@@ -215,7 +215,7 @@ export default function DashboardPage() {
               >
                 <Bell className="w-5 h-5 stroke-[1.9]" />
                 {totalUnread > 0 && (
-                  <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-[#21C063] text-[#0B141A] text-[9px] font-bold">
+                  <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-[var(--zono-primary-green)] text-[var(--zono-primary-green-ink)] text-[9px] font-bold">
                     {totalUnread > 9 ? '9+' : totalUnread}
                   </span>
                 )}
@@ -231,7 +231,7 @@ export default function DashboardPage() {
                     <Link
                       href="/settings/notifications"
                       onClick={() => setShowNotifPanel(false)}
-                      className="text-[11px] font-semibold text-[#075E54] dark:text-[#21C063] hover:underline"
+                      className="text-[11px] font-semibold text-zono-royalViolet hover:underline"
                     >
                       Settings
                     </Link>
@@ -264,7 +264,7 @@ export default function DashboardPage() {
                               </div>
                             </div>
                           </div>
-                          <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[#21C063] text-[#0B141A] text-[10px] font-bold flex items-center justify-center shrink-0">
+                          <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[var(--zono-primary-green)] text-[var(--zono-primary-green-ink)] text-[10px] font-bold flex items-center justify-center shrink-0">
                             {conv.unread_count}
                           </span>
                         </Link>
@@ -308,7 +308,7 @@ export default function DashboardPage() {
 
                   <div className="px-1 space-y-1">
                     <div className="text-[11px] font-medium text-zono-muted flex items-center gap-1.5 px-1">
-                      <Palette className="w-3.5 h-3.5 text-[#075E54] dark:text-[#21C063]" />
+                      <Palette className="w-3.5 h-3.5 text-zono-royalViolet" />
                       <span>Theme</span>
                     </div>
                     <ThemeSelector compact={true} />
@@ -320,7 +320,7 @@ export default function DashboardPage() {
                       onClick={() => setShowMoreMenu(false)}
                       className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover"
                     >
-                      <Heart className="w-4 h-4 text-[#075E54] dark:text-[#21C063]" />
+                      <Heart className="w-4 h-4 text-zono-royalViolet" />
                       <span>Our Universe</span>
                     </Link>
                     <Link
@@ -405,7 +405,7 @@ export default function DashboardPage() {
             onClick={() => setActiveFilter('all')}
             className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition-colors ${
               activeFilter === 'all'
-                ? 'bg-[var(--zono-active-nav-bg)] text-[#075E54] dark:text-[#21C063] font-semibold'
+                ? 'bg-[var(--zono-active-nav-bg)] text-zono-royalViolet font-semibold'
                 : 'border border-zono-border text-zono-muted hover:text-zono-ink font-medium'
             }`}
           >
@@ -417,7 +417,7 @@ export default function DashboardPage() {
             onClick={() => setActiveFilter('unread')}
             className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition-colors flex items-center gap-1 ${
               activeFilter === 'unread'
-                ? 'bg-[var(--zono-active-nav-bg)] text-[#075E54] dark:text-[#21C063] font-semibold'
+                ? 'bg-[var(--zono-active-nav-bg)] text-zono-royalViolet font-semibold'
                 : 'border border-zono-border text-zono-muted hover:text-zono-ink font-medium'
             }`}
           >
@@ -430,7 +430,7 @@ export default function DashboardPage() {
             onClick={() => setActiveFilter('favourites')}
             className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition-colors ${
               activeFilter === 'favourites'
-                ? 'bg-[var(--zono-active-nav-bg)] text-[#075E54] dark:text-[#21C063] font-semibold'
+                ? 'bg-[var(--zono-active-nav-bg)] text-zono-royalViolet font-semibold'
                 : 'border border-zono-border text-zono-muted hover:text-zono-ink font-medium'
             }`}
           >
@@ -492,7 +492,7 @@ export default function DashboardPage() {
                           <HighlightText text={name} query={searchQuery} />
                         </span>
                         {conv.is_chat_locked && (
-                          <Lock className="w-3 h-3 text-[#6E845E] shrink-0" />
+                          <Lock className="w-3 h-3 text-zono-royalViolet shrink-0" />
                         )}
                         {conv.is_favorite && (
                           <Star className="w-3 h-3 fill-amber-400 text-amber-400 shrink-0" />
@@ -500,7 +500,7 @@ export default function DashboardPage() {
                       </span>
                       <span
                         className={`text-xs shrink-0 ${
-                          unread > 0 ? 'text-[#21C063] font-semibold' : 'text-zono-muted'
+                          unread > 0 ? 'text-zono-royalViolet font-semibold' : 'text-zono-muted'
                         }`}
                       >
                         {time}
@@ -569,7 +569,7 @@ export default function DashboardPage() {
                       <div className="flex items-center gap-1.5 shrink-0">
                         {conv.is_muted && <BellOff className="w-3.5 h-3.5 text-zono-muted" />}
                         {unread > 0 && (
-                          <span className="min-w-[20px] h-5 px-1.5 flex items-center justify-center rounded-full bg-[#21C063] text-[#0B141A] text-[11px] font-bold">
+                          <span className="min-w-[20px] h-5 px-1.5 flex items-center justify-center rounded-full bg-[var(--zono-primary-green)] text-[var(--zono-primary-green-ink)] text-[11px] font-bold">
                             {unread}
                           </span>
                         )}
@@ -598,7 +598,7 @@ export default function DashboardPage() {
                 <button
                   type="button"
                   onClick={() => setActiveFilter('all')}
-                  className="px-4 py-1.5 rounded-full bg-[var(--zono-active-nav-bg)] text-[#075E54] dark:text-[#21C063] text-xs font-semibold"
+                  className="px-4 py-1.5 rounded-full bg-[var(--zono-active-nav-bg)] text-zono-royalViolet text-xs font-semibold"
                 >
                   Show all chats
                 </button>
@@ -643,7 +643,7 @@ export default function DashboardPage() {
                         <div className="text-xs text-zono-muted truncate">{person.bio}</div>
                       ) : null}
                     </div>
-                    <span className="text-xs font-semibold text-[#075E54] dark:text-[#21C063] shrink-0">
+                    <span className="text-xs font-semibold text-zono-royalViolet shrink-0">
                       {startingUserId === person.id ? 'Opening...' : 'Message'}
                     </span>
                   </button>
@@ -668,7 +668,7 @@ export default function DashboardPage() {
                     href={`/chat/${msg.conversation_id}?focusMsg=${encodeURIComponent(msg.id)}`}
                     className="w-full px-4 py-3 flex items-start gap-3.5 hover:bg-zono-card/55 active:bg-zono-card transition-colors"
                   >
-                    <div className="w-11 h-11 rounded-full bg-[var(--zono-active-nav-bg)] text-[#075E54] dark:text-[#21C063] flex items-center justify-center shrink-0">
+                    <div className="w-11 h-11 rounded-full bg-[var(--zono-active-nav-bg)] text-zono-royalViolet flex items-center justify-center shrink-0">
                       <MessageCircle className="w-5 h-5" />
                     </div>
                     <div className="flex-1 min-w-0">
@@ -709,7 +709,7 @@ export default function DashboardPage() {
           href="/search"
           aria-label="New chat"
           title="Start new chat"
-          className="fixed bottom-[calc(4.9rem+env(safe-area-inset-bottom))] lg:bottom-6 right-4 z-20 w-14 h-14 rounded-2xl bg-[#21C063] hover:bg-[#1DAA57] text-[#0B141A] shadow-lg flex items-center justify-center transition-transform active:scale-95"
+          className="fixed bottom-[calc(4.9rem+env(safe-area-inset-bottom))] lg:bottom-6 right-4 z-20 w-14 h-14 rounded-2xl bg-[var(--zono-primary-green)] hover:bg-[var(--zono-primary-green-hover)] text-[var(--zono-primary-green-ink)] shadow-lg flex items-center justify-center transition-transform active:scale-95"
         >
           <MessageSquarePlus className="w-6 h-6 stroke-[2.2]" />
         </Link>

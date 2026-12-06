@@ -54,7 +54,7 @@ export default function ResetPasswordPage() {
       <button
         type="button"
         onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-        className="fixed top-3.5 right-3.5 sm:top-4 sm:right-4 z-20 p-2.5 rounded-full bg-zono-card border border-zono-border text-zono-muted hover:text-[#21C063] shadow-md"
+        className="fixed top-3.5 right-3.5 sm:top-4 sm:right-4 z-20 p-2.5 rounded-full bg-zono-card border border-zono-border text-zono-muted hover:text-zono-royalViolet shadow-md"
         aria-label="Toggle theme"
       >
         {resolvedTheme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -87,7 +87,7 @@ export default function ResetPasswordPage() {
               Your password has been reset successfully. Redirecting to login...
             </p>
             <div className="pt-1">
-              <Link href="/login" className="text-xs font-semibold text-[#21C063] hover:underline">
+              <Link href="/login" className="text-xs font-semibold text-zono-royalViolet hover:underline">
                 Go to Login
               </Link>
             </div>
@@ -105,7 +105,7 @@ export default function ResetPasswordPage() {
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Enter new password"
-                  className="w-full pl-10 pr-10 py-2.5 bg-zono-card text-zono-ink text-sm rounded-2xl border border-zono-border focus:outline-none focus:border-[#21C063]"
+                  className="w-full pl-10 pr-10 py-2.5 bg-zono-card text-zono-ink text-sm rounded-2xl border border-zono-border focus:outline-none focus:border-[#743B50] dark:focus:border-[#B76E79]"
                   required
                 />
                 <button

@@ -119,7 +119,7 @@ function SearchContent() {
       </div>
 
       {/* WhatsApp-Style Search Bar */}
-      <div className="relative flex items-center rounded-full bg-zono-card px-4 h-11 border border-zono-border focus-within:border-[#21C063] transition-colors">
+      <div className="relative flex items-center rounded-full bg-zono-card px-4 h-11 border border-zono-border focus-within:border-[#743B50] dark:focus-within:border-[#B76E79] transition-colors">
         <Search className="w-4 h-4 text-zono-muted shrink-0 mr-2.5" />
         <input
           ref={inputRef}
@@ -132,7 +132,7 @@ function SearchContent() {
         />
         <div className="flex items-center gap-1.5 ml-2 shrink-0">
           {isFetching ? (
-            <Loader2 className="w-4 h-4 text-[#21C063] animate-spin" />
+            <Loader2 className="w-4 h-4 text-zono-royalViolet animate-spin" />
           ) : query ? (
             <button
               type="button"
@@ -148,7 +148,7 @@ function SearchContent() {
 
       {/* Privacy Notice */}
       <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-zono-surface/70 border border-zono-border text-[11px] text-zono-muted">
-        <Shield className="w-3.5 h-3.5 text-[#075E54] dark:text-[#21C063] shrink-0" />
+        <Shield className="w-3.5 h-3.5 text-zono-royalViolet shrink-0" />
         <span>Only discoverable accounts &amp; your authorized messages appear in search.</span>
       </div>
 
@@ -216,7 +216,7 @@ function SearchContent() {
                       Private Chat
                     </div>
                   </div>
-                  <span className="text-xs font-semibold text-[#075E54] dark:text-[#21C063] shrink-0">
+                  <span className="text-xs font-semibold text-zono-royalViolet shrink-0">
                     Open
                   </span>
                 </Link>
@@ -311,7 +311,7 @@ function SearchContent() {
                   href={`/chat/${msg.conversation_id}?focusMsg=${encodeURIComponent(msg.id)}`}
                   className="flex items-start gap-3 px-3.5 py-2.5 hover:bg-zono-cardHover transition-colors"
                 >
-                  <div className="w-9 h-9 rounded-full bg-[var(--zono-active-nav-bg)] text-[#075E54] dark:text-[#21C063] flex items-center justify-center shrink-0 mt-0.5">
+                  <div className="w-9 h-9 rounded-full bg-[var(--zono-active-nav-bg)] text-zono-royalViolet flex items-center justify-center shrink-0 mt-0.5">
                     <MessageSquare className="w-4 h-4" />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -339,7 +339,7 @@ export default function SearchPage() {
       <Suspense
         fallback={
           <div className="py-20 flex justify-center items-center">
-            <div className="w-8 h-8 rounded-full border-2 border-[#21C063] border-t-transparent animate-spin" />
+            <div className="w-8 h-8 rounded-full border-2 border-[#743B50] dark:border-[#D9A1AC] border-t-transparent animate-spin" />
           </div>
         }
       >

@@ -209,7 +209,7 @@ export default function TimeCapsulePage() {
                 <button
                   type="button"
                   onClick={() => fileRef.current?.click()}
-                  className="w-full py-2.5 px-3 rounded-xl border border-dashed border-[#9CAF88] text-xs font-semibold text-[var(--uni-sage-deep)] flex items-center justify-center gap-2 truncate"
+                  className="w-full py-2.5 px-3 rounded-xl border border-dashed border-[var(--uni-sage)] text-xs font-semibold text-[var(--uni-sage-deep)] flex items-center justify-center gap-2 truncate"
                 >
                   <ImagePlus className="w-4 h-4 shrink-0" />
                   <span className="truncate">{mediaFile ? mediaFile.name : 'Optional Photo/Video'}</span>
@@ -228,7 +228,7 @@ export default function TimeCapsulePage() {
 
         {capsules.length === 0 ? (
           <div className="rounded-3xl p-10 uni-card text-center space-y-3">
-            <Hourglass className="w-10 h-10 text-[#9CAF88] mx-auto" />
+            <Hourglass className="w-10 h-10 text-[var(--uni-sage)] mx-auto" />
             <h2 className="font-serif text-xl font-semibold text-[var(--uni-text)]">No Time Capsules Yet</h2>
             <p className="text-xs text-[var(--uni-muted)] max-w-sm mx-auto leading-relaxed">
               Send a private message or photo sealed until a future moment. Changing the device clock cannot bypass the server unlock time.

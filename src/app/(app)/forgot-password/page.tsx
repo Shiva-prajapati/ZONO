@@ -112,7 +112,7 @@ export default function ForgotPasswordPage() {
       <button
         type="button"
         onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-        className="fixed top-3.5 right-3.5 sm:top-4 sm:right-4 z-20 p-2.5 rounded-full bg-zono-card border border-zono-border text-zono-muted hover:text-[#21C063] shadow-md"
+        className="fixed top-3.5 right-3.5 sm:top-4 sm:right-4 z-20 p-2.5 rounded-full bg-zono-card border border-zono-border text-zono-muted hover:text-zono-royalViolet shadow-md"
         aria-label="Toggle theme"
       >
         {resolvedTheme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -128,7 +128,7 @@ export default function ForgotPasswordPage() {
       {step === 'otp' ? (
         <div className="relative z-10 w-full flex flex-col items-center gap-3">
           {infoMsg && (
-            <div className="w-full max-w-md px-4 py-2.5 rounded-2xl bg-[#DCEFE1] dark:bg-[#103D30] text-[#075E54] dark:text-[#21C063] text-xs font-medium text-center">
+            <div className="w-full max-w-md px-4 py-2.5 rounded-2xl bg-zono-surfaceLight text-zono-royalViolet text-xs font-medium text-center">
               {infoMsg}
             </div>
           )}
@@ -184,7 +184,7 @@ export default function ForgotPasswordPage() {
           {step === 'phone' && (
             <>
               <div className="text-center space-y-1 mb-6">
-                <div className="w-12 h-12 mx-auto mb-3 rounded-2xl bg-[#DCEFE1] dark:bg-[#103D30] flex items-center justify-center text-[#075E54] dark:text-[#21C063]">
+                <div className="w-12 h-12 mx-auto mb-3 rounded-2xl bg-zono-surfaceLight flex items-center justify-center text-zono-royalViolet">
                   <ShieldCheck className="w-6 h-6" />
                 </div>
                 <h2 className="text-xl font-bold text-zono-ink">Forgot Password</h2>
@@ -217,7 +217,7 @@ export default function ForgotPasswordPage() {
                       onChange={handlePhoneChange}
                       placeholder="10-digit mobile number"
                       maxLength={10}
-                      className="flex-1 min-w-0 w-full px-3.5 py-3 bg-zono-card text-zono-ink text-sm rounded-2xl border border-zono-border focus:outline-none focus:border-[#21C063] tracking-wider transition-all"
+                      className="flex-1 min-w-0 w-full px-3.5 py-3 bg-zono-card text-zono-ink text-sm rounded-2xl border border-zono-border focus:outline-none focus:border-[#743B50] dark:focus:border-[#B76E79] tracking-wider transition-all"
                       autoFocus
                       required
                     />
@@ -239,7 +239,7 @@ export default function ForgotPasswordPage() {
           {step === 'reset' && (
             <>
               <div className="text-center space-y-1 mb-6">
-                <div className="w-12 h-12 mx-auto mb-3 rounded-2xl bg-[#DCEFE1] dark:bg-[#103D30] flex items-center justify-center text-[#075E54] dark:text-[#21C063]">
+                <div className="w-12 h-12 mx-auto mb-3 rounded-2xl bg-zono-surfaceLight flex items-center justify-center text-zono-royalViolet">
                   <Lock className="w-6 h-6" />
                 </div>
                 <h2 className="text-xl font-bold text-zono-ink">Set New Password</h2>
@@ -266,7 +266,7 @@ export default function ForgotPasswordPage() {
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="Enter new password"
-                      className="w-full pl-10 pr-10 py-3 bg-zono-card text-zono-ink text-sm rounded-2xl border border-zono-border focus:outline-none focus:border-[#21C063]"
+                      className="w-full pl-10 pr-10 py-3 bg-zono-card text-zono-ink text-sm rounded-2xl border border-zono-border focus:outline-none focus:border-[#743B50] dark:focus:border-[#B76E79]"
                       autoFocus
                       required
                     />

@@ -232,7 +232,7 @@ export default function RegisterPage() {
       <button
         type="button"
         onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-        className="fixed top-3.5 right-3.5 sm:top-4 sm:right-4 z-20 p-2.5 rounded-full bg-zono-card border border-zono-border text-zono-muted hover:text-[#21C063] shadow-md"
+        className="fixed top-3.5 right-3.5 sm:top-4 sm:right-4 z-20 p-2.5 rounded-full bg-zono-card border border-zono-border text-zono-muted hover:text-zono-royalViolet shadow-md"
         aria-label="Toggle theme"
       >
         {resolvedTheme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -247,8 +247,8 @@ export default function RegisterPage() {
 
       {step === 'notif' ? (
         <div className="w-full max-w-md rounded-3xl p-6 sm:p-8 bg-zono-surface border border-zono-border shadow-xl glow-card relative z-10 text-center space-y-5">
-          <div className="mx-auto w-16 h-16 rounded-2xl bg-[#DCEFE1] dark:bg-[#103D30] flex items-center justify-center">
-            <Bell className="w-8 h-8 text-[#075E54] dark:text-[#21C063]" />
+          <div className="mx-auto w-16 h-16 rounded-2xl bg-zono-surfaceLight flex items-center justify-center">
+            <Bell className="w-8 h-8 text-zono-royalViolet" />
           </div>
 
           <div className="space-y-1.5">
@@ -259,7 +259,7 @@ export default function RegisterPage() {
           </div>
 
           <div className="flex items-center justify-center gap-2 text-xs font-medium text-zono-muted bg-zono-card px-3.5 py-2.5 rounded-2xl border border-zono-border">
-            <Volume2 className="w-4 h-4 text-[#075E54] dark:text-[#21C063] shrink-0" />
+            <Volume2 className="w-4 h-4 text-zono-royalViolet shrink-0" />
             <span>Official ZONO alert tone &amp; sender badge enabled</span>
           </div>
 
@@ -372,7 +372,7 @@ export default function RegisterPage() {
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Enter your full name"
-                  className="w-full pl-10 pr-4 py-2.5 bg-zono-card text-zono-ink text-sm rounded-2xl border border-zono-border focus:outline-none focus:border-[#21C063] transition-all"
+                  className="w-full pl-10 pr-4 py-2.5 bg-zono-card text-zono-ink text-sm rounded-2xl border border-zono-border focus:outline-none focus:border-[#743B50] dark:focus:border-[#B76E79] transition-all"
                   required
                 />
               </div>
@@ -408,7 +408,7 @@ export default function RegisterPage() {
                   onKeyDown={handlePhoneKeyDown}
                   placeholder="10-digit mobile number"
                   maxLength={10}
-                  className="flex-1 min-w-0 w-full px-3.5 py-2.5 bg-zono-card text-zono-ink text-sm rounded-2xl border border-zono-border focus:outline-none focus:border-[#21C063] tracking-wider transition-all"
+                  className="flex-1 min-w-0 w-full px-3.5 py-2.5 bg-zono-card text-zono-ink text-sm rounded-2xl border border-zono-border focus:outline-none focus:border-[#743B50] dark:focus:border-[#B76E79] tracking-wider transition-all"
                   required
                 />
               </div>
@@ -430,7 +430,7 @@ export default function RegisterPage() {
                     setEmailSuggestion(null);
                   }}
                   placeholder="name@example.com"
-                  className="w-full pl-10 pr-4 py-2.5 bg-zono-card text-zono-ink text-sm rounded-2xl border border-zono-border focus:outline-none focus:border-[#21C063] transition-all"
+                  className="w-full pl-10 pr-4 py-2.5 bg-zono-card text-zono-ink text-sm rounded-2xl border border-zono-border focus:outline-none focus:border-[#743B50] dark:focus:border-[#B76E79] transition-all"
                   required
                 />
               </div>
@@ -442,7 +442,7 @@ export default function RegisterPage() {
                     setEmailSuggestion(null);
                     setError('');
                   }}
-                  className="mt-1.5 text-xs font-semibold text-[#075E54] dark:text-[#21C063] hover:underline ml-1"
+                  className="mt-1.5 text-xs font-semibold text-zono-royalViolet hover:underline ml-1"
                 >
                   Did you mean {emailSuggestion}? Tap to fix
                 </button>
@@ -461,7 +461,7 @@ export default function RegisterPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Create a strong password"
-                  className="w-full pl-10 pr-10 py-2.5 bg-zono-card text-zono-ink text-sm rounded-2xl border border-zono-border focus:outline-none focus:border-[#21C063] transition-all"
+                  className="w-full pl-10 pr-10 py-2.5 bg-zono-card text-zono-ink text-sm rounded-2xl border border-zono-border focus:outline-none focus:border-[#743B50] dark:focus:border-[#B76E79] transition-all"
                   required
                 />
                 <button
@@ -505,7 +505,7 @@ export default function RegisterPage() {
           </form>
 
           <div className="mt-4 text-center text-xs text-zono-muted flex items-center justify-center gap-1">
-            <Shield className="w-3.5 h-3.5 text-[#21C063]" />
+            <Shield className="w-3.5 h-3.5 text-zono-royalViolet" />
             <span>Verified email protects your private account</span>
           </div>
         </div>

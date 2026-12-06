@@ -882,8 +882,8 @@ export function ChatView({ conversationId }: ChatViewProps) {
     if (targetEl) {
       scrolledFocusRef.current = focusMsgId;
       targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      targetEl.classList.add('ring-2', 'ring-[#21C063]');
-      setTimeout(() => targetEl.classList.remove('ring-2', 'ring-[#21C063]'), 2200);
+      targetEl.classList.add('ring-2', 'ring-[#B76E79]');
+      setTimeout(() => targetEl.classList.remove('ring-2', 'ring-[#B76E79]'), 2200);
     }
   }, [focusMsgId, messages.length]);
 
@@ -1127,8 +1127,8 @@ export function ChatView({ conversationId }: ChatViewProps) {
         container.clientHeight / 2 +
         el.clientHeight / 2;
       container.scrollTo({ top: Math.max(0, nextTop), behavior: 'smooth' });
-      el.classList.add('ring-2', 'ring-[#21C063]');
-      setTimeout(() => el.classList.remove('ring-2', 'ring-[#21C063]'), 1800);
+      el.classList.add('ring-2', 'ring-[#B76E79]');
+      setTimeout(() => el.classList.remove('ring-2', 'ring-[#B76E79]'), 1800);
     }
   };
 
@@ -1137,7 +1137,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
       {toastMsg && (
         <div
           className={`fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full text-xs font-bold shadow-lg max-w-[90%] truncate ${
-            toastMsg.isError ? 'bg-red-500 text-white' : 'bg-[#21C063] text-[#0B141A]'
+            toastMsg.isError ? 'bg-red-500 text-white' : 'bg-[var(--zono-primary-green)] text-[var(--zono-primary-green-ink)]'
           }`}
         >
           {toastMsg.text}
@@ -1166,7 +1166,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
           <div className="flex items-center gap-1 shrink-0">
             <Link
               href="/couple"
-              className="p-2 rounded-full hover:bg-zono-cardHover text-[#075E54] dark:text-[#21C063]"
+              className="p-2 rounded-full hover:bg-zono-cardHover text-zono-royalViolet"
               title="Our Universe"
             >
               <Heart className="w-4 h-4 fill-current" />
@@ -1247,7 +1247,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                       <span className="text-sm font-semibold text-zono-ink truncate flex items-center gap-1 min-w-0">
                         <span className="truncate">{name}</span>
                         {conv.is_chat_locked && (
-                          <Lock className="w-3 h-3 text-[#6E845E] shrink-0" />
+                          <Lock className="w-3 h-3 text-zono-royalViolet shrink-0" />
                         )}
                         {conv.is_favorite && (
                           <Star className="w-3 h-3 fill-amber-400 text-amber-400 shrink-0" />
@@ -1256,7 +1256,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                       <span
                         className={`text-[11px] shrink-0 ${
                           conv.unread_count && conv.unread_count > 0
-                            ? 'text-[#21C063] font-semibold'
+                            ? 'text-zono-royalViolet font-semibold'
                             : 'text-zono-muted'
                         }`}
                       >
@@ -1282,7 +1282,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                       <div className="flex items-center gap-1 shrink-0">
                         {conv.is_muted && <BellOff className="w-3 h-3 text-zono-muted" />}
                         {conv.unread_count && conv.unread_count > 0 ? (
-                          <span className="min-w-[20px] h-5 px-1.5 flex items-center justify-center text-[10px] font-bold bg-[#21C063] text-[#0B141A] rounded-full">
+                          <span className="min-w-[20px] h-5 px-1.5 flex items-center justify-center text-[10px] font-bold bg-[var(--zono-primary-green)] text-[var(--zono-primary-green-ink)] rounded-full">
                             {conv.unread_count}
                           </span>
                         ) : null}
@@ -1294,11 +1294,11 @@ export function ChatView({ conversationId }: ChatViewProps) {
             })
           ) : (
             <div className="text-center py-12 p-4 space-y-3">
-              <div className="w-12 h-12 rounded-full bg-[var(--zono-active-nav-bg)] mx-auto flex items-center justify-center text-[#075E54] dark:text-[#21C063]">
+              <div className="w-12 h-12 rounded-full bg-[var(--zono-active-nav-bg)] mx-auto flex items-center justify-center text-zono-royalViolet">
                 <MessageCircle className="w-6 h-6" />
               </div>
               <p className="text-xs font-semibold text-zono-ink">No chats found</p>
-              <Link href="/search" className="inline-block text-xs font-bold text-[#075E54] dark:text-[#21C063] hover:underline">
+              <Link href="/search" className="inline-block text-xs font-bold text-zono-royalViolet hover:underline">
                 Find people to message
               </Link>
             </div>
@@ -1542,7 +1542,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                             }}
                             className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
                           >
-                            <Pin className="w-3.5 h-3.5 text-[#075E54] dark:text-[#21C063]" />
+                            <Pin className="w-3.5 h-3.5 text-zono-royalViolet" />
                             <span>{selectedMessages[0].is_pinned ? 'Unpin' : 'Pin'}</span>
                           </button>
                         )}
@@ -1556,7 +1556,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                             }}
                             className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
                           >
-                            <Forward className="w-3.5 h-3.5 text-[#075E54] dark:text-[#21C063]" />
+                            <Forward className="w-3.5 h-3.5 text-zono-royalViolet" />
                             <span>Forward</span>
                           </button>
                         )}
@@ -1622,15 +1622,15 @@ export function ChatView({ conversationId }: ChatViewProps) {
                       ) : connectionState === 'connecting' ? (
                         <span className="text-zono-muted">Connecting...</span>
                       ) : effectiveActivity === 'recording_audio' ? (
-                        <span className="text-[#21C063] font-semibold animate-pulse">
+                        <span className="text-zono-royalViolet font-semibold animate-pulse">
                           recording audio...
                         </span>
                       ) : effectiveActivity === 'typing' ? (
-                        <span className="text-[#21C063] font-semibold animate-pulse">
+                        <span className="text-zono-royalViolet font-semibold animate-pulse">
                           typing...
                         </span>
                       ) : partnerPresenceOnline ? (
-                        <span className="text-[#075E54] dark:text-[#21C063] font-medium flex items-center gap-1">
+                        <span className="text-emerald-600 dark:text-[#21C063] font-medium flex items-center gap-1">
                           <span>online</span>
                         </span>
                       ) : partner?.show_last_seen === false ? (
@@ -1693,7 +1693,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                   title="Refresh & sync messages"
                   aria-label="Sync messages"
                 >
-                  <RefreshCw className={`w-4 h-4 ${refreshingChat ? 'animate-spin text-[#21C063]' : ''}`} />
+                  <RefreshCw className={`w-4 h-4 ${refreshingChat ? 'animate-spin text-zono-royalViolet' : ''}`} />
                 </button>
 
                 <div className="relative">
@@ -1722,7 +1722,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                         }}
                         className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
                       >
-                        <Search className="w-3.5 h-3.5 text-[#075E54] dark:text-[#21C063]" />
+                        <Search className="w-3.5 h-3.5 text-zono-royalViolet" />
                         <span>Search in Chat</span>
                       </button>
                       <button
@@ -1734,7 +1734,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                         disabled={isPartnerBlocked}
                         className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2 disabled:opacity-40"
                       >
-                        <Heart className="w-3.5 h-3.5 text-[#075E54] dark:text-[#21C063]" />
+                        <Heart className="w-3.5 h-3.5 text-zono-royalViolet" />
                         <span>Send Virtual Heart</span>
                       </button>
                       <button
@@ -1770,7 +1770,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                         }}
                         className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
                       >
-                        <UserIcon className="w-3.5 h-3.5 text-[#075E54] dark:text-[#21C063]" />
+                        <UserIcon className="w-3.5 h-3.5 text-zono-royalViolet" />
                         <span>View Profile</span>
                       </button>
                       <button
@@ -1781,7 +1781,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                         }}
                         className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
                       >
-                        <Heart className="w-3.5 h-3.5 text-[#075E54] dark:text-[#21C063]" />
+                        <Heart className="w-3.5 h-3.5 text-zono-royalViolet" />
                         <span>Our Universe</span>
                       </button>
                       <button
@@ -1804,7 +1804,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                         }}
                         className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
                       >
-                        <CheckSquare className="w-3.5 h-3.5 text-[#075E54] dark:text-[#21C063]" />
+                        <CheckSquare className="w-3.5 h-3.5 text-zono-royalViolet" />
                         <span>Select Messages</span>
                       </button>
                       <button
@@ -1815,7 +1815,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                         }}
                         className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
                       >
-                        <Palette className="w-3.5 h-3.5 text-[#075E54] dark:text-[#21C063]" />
+                        <Palette className="w-3.5 h-3.5 text-zono-royalViolet" />
                         <span>Chat Wallpaper</span>
                       </button>
                       <button
@@ -1889,7 +1889,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
               className="px-3 sm:px-4 py-2 bg-zono-surfaceLight/90 border-b border-zono-border flex items-center justify-between gap-2 text-xs cursor-pointer z-10 min-w-0 shrink-0"
             >
               <div className="flex items-center gap-2 min-w-0 flex-1">
-                <Pin className="w-3.5 h-3.5 text-[#075E54] dark:text-[#21C063] shrink-0" />
+                <Pin className="w-3.5 h-3.5 text-zono-royalViolet shrink-0" />
                 <span className="font-bold text-zono-ink shrink-0">Pinned:</span>
                 <span className="text-zono-muted truncate">{pinnedMessage.content}</span>
               </div>
@@ -2048,7 +2048,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                         isMine ? 'justify-end' : 'justify-start'
                       } ${
                         isSelectedForBulk
-                          ? 'bg-[#21C063]/15 ring-1 ring-inset ring-[#21C063]/40'
+                          ? 'bg-[#B76E79]/15 ring-1 ring-inset ring-[#B76E79]/40'
                           : ''
                       }`}
                     >
@@ -2070,7 +2070,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                           className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
                             isMissedLike && !iCalled
                               ? 'bg-red-500/15 text-red-500'
-                              : 'bg-[var(--zono-active-nav-bg)] text-[#075E54] dark:text-[#21C063]'
+                              : 'bg-[var(--zono-active-nav-bg)] text-zono-royalViolet'
                           }`}
                         >
                           {callLog.outcome === 'missed' && !iCalled ? (
@@ -2103,7 +2103,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                               })
                             }
                             disabled={callStatus !== 'idle'}
-                            className="px-2.5 py-1.5 rounded-xl bg-[var(--zono-active-nav-bg)] hover:bg-[#21C063] hover:text-[#0B141A] text-[#075E54] dark:text-[#21C063] text-[11px] font-bold transition-colors shrink-0 disabled:opacity-40"
+                            className="px-2.5 py-1.5 rounded-xl bg-[var(--zono-active-nav-bg)] hover:bg-[var(--zono-primary-green)] hover:text-[var(--zono-primary-green-ink)] text-zono-royalViolet text-[11px] font-bold transition-colors shrink-0 disabled:opacity-40"
                             title="Call back"
                           >
                             Call back
@@ -2132,7 +2132,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                       isMine ? 'items-end' : 'items-start'
                     } group rounded-2xl transition-colors ${
                       isSelectedForBulk
-                        ? 'bg-[#21C063]/15 ring-1 ring-inset ring-[#21C063]/40'
+                        ? 'bg-[#B76E79]/15 ring-1 ring-inset ring-[#B76E79]/40'
                         : ''
                     }`}
                   >
@@ -2155,9 +2155,9 @@ export function ChatView({ conversationId }: ChatViewProps) {
                             e.stopPropagation();
                             scrollToMessage(msg.reply_to_id!);
                           }}
-                          className={`w-full text-left mb-1.5 p-1.5 px-2.5 rounded-lg border-l-[3px] border-[#21C063] text-[11px] truncate ${
+                          className={`w-full text-left mb-1.5 p-1.5 px-2.5 rounded-lg border-l-[3px] border-[#B76E79] text-[11px] truncate ${
                             isMine
-                              ? 'bg-[#075E54]/10 dark:bg-black/25 text-[color:var(--zono-bubble-sent-text)]'
+                              ? 'bg-[#743B50]/10 dark:bg-black/25 text-[color:var(--zono-bubble-sent-text)]'
                               : 'bg-black/5 dark:bg-black/25 text-zono-muted'
                           }`}
                         >
@@ -2196,7 +2196,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                                   download={att.file_name}
                                   className={`flex items-center gap-2.5 p-2.5 rounded-xl border min-w-0 ${
                                     isMine
-                                      ? 'bg-[#075E54]/10 dark:bg-white/10 border-[#075E54]/15 dark:border-white/20 text-[color:var(--zono-bubble-sent-text)]'
+                                      ? 'bg-[#743B50]/10 dark:bg-white/10 border-[#743B50]/15 dark:border-white/20 text-[color:var(--zono-bubble-sent-text)]'
                                       : 'bg-zono-card border-zono-border text-zono-ink'
                                   }`}
                                 >
@@ -2289,7 +2289,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                             }
                             className={`px-2 py-0.5 rounded-full text-[11px] border shadow-sm flex items-center gap-1 ${
                               currentUser && users.includes(currentUser.id)
-                                ? 'bg-[var(--zono-active-nav-bg)] border-[#21C063] text-zono-ink'
+                                ? 'bg-[var(--zono-active-nav-bg)] border-[#B76E79] text-zono-ink'
                                 : 'bg-zono-surface border-zono-border text-zono-muted'
                             }`}
                           >
@@ -2456,9 +2456,9 @@ export function ChatView({ conversationId }: ChatViewProps) {
                   {effectiveActivity === 'recording_audio' ? 'is recording audio' : 'is typing'}
                 </span>
                 <span className="flex items-center gap-0.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#21C063] animate-bounce [animation-delay:0s]" />
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#21C063] animate-bounce [animation-delay:0.2s]" />
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#21C063] animate-bounce [animation-delay:0.4s]" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#B76E79] animate-bounce [animation-delay:0s]" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#B76E79] animate-bounce [animation-delay:0.2s]" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#B76E79] animate-bounce [animation-delay:0.4s]" />
                 </span>
               </div>
             )}
@@ -2476,7 +2476,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
               aria-label="Scroll to latest message"
             >
               {newMsgWhileUpCount > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-[#21C063] text-[#0B141A] text-[10px]">
+                <span className="px-1.5 py-0.5 rounded-full bg-[var(--zono-primary-green)] text-[var(--zono-primary-green-ink)] text-[10px]">
                   {newMsgWhileUpCount}
                 </span>
               )}
@@ -2492,14 +2492,14 @@ export function ChatView({ conversationId }: ChatViewProps) {
                   {stagedMedia.type === 'image' && stagedMedia.previewUrl ? (
                     <img src={stagedMedia.previewUrl} alt="Preview" className="w-full h-full object-cover" />
                   ) : (
-                    <FileText className="w-5 h-5 text-[#075E54] dark:text-[#21C063]" />
+                    <FileText className="w-5 h-5 text-zono-royalViolet" />
                   )}
                 </div>
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="text-xs font-semibold text-zono-ink truncate">{stagedMedia.file.name}</div>
                   {stagedMedia.uploading ? (
                     <div className="w-full h-1.5 rounded-full bg-zono-border overflow-hidden">
-                      <div className="h-full bg-[#21C063] transition-all" style={{ width: `${stagedMedia.progress}%` }} />
+                      <div className="h-full bg-[#743B50] dark:bg-[#B76E79] transition-all" style={{ width: `${stagedMedia.progress}%` }} />
                     </div>
                   ) : stagedMedia.error ? (
                     <div className="flex items-center gap-2 text-[11px] text-red-500">
@@ -2531,9 +2531,9 @@ export function ChatView({ conversationId }: ChatViewProps) {
             <div className="px-3 sm:px-4 py-2 bg-zono-surface border-t border-zono-border flex items-center justify-between text-xs text-zono-ink z-10 min-w-0 gap-2">
               <div className="flex items-center gap-2 min-w-0 flex-1">
                 {editingMsg ? (
-                  <Edit3 className="w-3.5 h-3.5 text-[#075E54] dark:text-[#21C063] shrink-0" />
+                  <Edit3 className="w-3.5 h-3.5 text-zono-royalViolet shrink-0" />
                 ) : (
-                  <Reply className="w-3.5 h-3.5 text-[#075E54] dark:text-[#21C063] shrink-0" />
+                  <Reply className="w-3.5 h-3.5 text-zono-royalViolet shrink-0" />
                 )}
                 <span className="truncate">
                   {editingMsg ? 'Editing: ' : 'Replying to: '}
@@ -2566,7 +2566,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                 <button
                   type="button"
                   onClick={() => handleSendGesture('heart')}
-                  className="px-3 py-1 rounded-full bg-[var(--zono-active-nav-bg)] border border-[#21C063]/35 text-xs font-bold text-[#075E54] dark:text-[#21C063]"
+                  className="px-3 py-1 rounded-full bg-[var(--zono-active-nav-bg)] border border-[#B76E79]/35 text-xs font-bold text-zono-royalViolet"
                 >
                   ❤️ Send Heart
                 </button>
@@ -2617,7 +2617,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
               className="hidden"
             />
 
-            <div className="flex-1 min-w-0 bg-zono-card rounded-[24px] border border-zono-border/70 px-2 py-0.5 flex items-end gap-0.5 shadow-sm focus-within:border-[#21C063]/60 transition-colors">
+            <div className="flex-1 min-w-0 bg-zono-card rounded-[24px] border border-zono-border/70 px-2 py-0.5 flex items-end gap-0.5 shadow-sm focus-within:border-[#B76E79]/60 transition-colors">
               <button
                 ref={emojiTriggerRef}
                 data-dismiss-trigger="chat-emoji-drawer"
@@ -2685,7 +2685,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
               <button
                 type="submit"
                 disabled={(!inputMessage.trim() && !stagedMedia) || isPartnerBlocked || stagedMedia?.uploading}
-                className="w-11 h-11 rounded-full bg-[#21C063] hover:bg-[#1DAA57] text-[#0B141A] flex items-center justify-center shadow-sm disabled:opacity-40 transition-transform active:scale-95 shrink-0"
+                className="w-11 h-11 rounded-full bg-[var(--zono-primary-green)] hover:bg-[var(--zono-primary-green-hover)] text-[var(--zono-primary-green-ink)] flex items-center justify-center shadow-sm disabled:opacity-40 transition-transform active:scale-95 shrink-0"
                 title={editingMsg ? 'Save Edit' : 'Send Message'}
               >
                 {stagedMedia?.uploading ? (
@@ -2700,8 +2700,8 @@ export function ChatView({ conversationId }: ChatViewProps) {
         )
       ) : (
         <div className="hidden md:flex flex-1 flex-col items-center justify-center p-8 text-center space-y-4 bg-zono-chatCanvas">
-          <div className="w-16 h-16 rounded-full bg-[var(--zono-active-nav-bg)] flex items-center justify-center text-[#075E54] dark:text-[#21C063] border border-[#21C063]/30">
-            <Heart className="w-8 h-8 fill-[#21C063]/20" />
+          <div className="w-16 h-16 rounded-full bg-[var(--zono-active-nav-bg)] flex items-center justify-center text-zono-royalViolet border border-[#B76E79]/30">
+            <Heart className="w-8 h-8 fill-[#B76E79]/20" />
           </div>
           <h2 className="text-xl font-bold text-zono-ink">Select a chat or start a new one</h2>
           <p className="text-xs text-zono-muted max-w-sm">

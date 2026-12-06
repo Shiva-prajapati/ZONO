@@ -132,7 +132,7 @@ export function Header() {
             >
               <Bell className="w-4 h-4" />
               {totalUnread > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 flex items-center justify-center rounded-full bg-[#21C063] text-[#0B141A] text-[10px] font-bold shadow">
+                <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 flex items-center justify-center rounded-full bg-[var(--zono-primary-green)] text-[var(--zono-primary-green-ink)] text-[10px] font-bold shadow">
                   {totalUnread > 9 ? '9+' : totalUnread}
                 </span>
               )}
@@ -180,7 +180,7 @@ export function Header() {
                             </div>
                           </div>
                         </div>
-                        <span className="px-2 py-0.5 rounded-full bg-[#21C063] text-[#0B141A] text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-[var(--zono-primary-green)] text-[var(--zono-primary-green-ink)] text-[10px] font-bold">
                           {conv.unread_count}
                         </span>
                       </Link>
@@ -327,7 +327,7 @@ export function Header() {
               <span>My Chats</span>
             </span>
             {totalUnread > 0 && (
-              <span className="px-2 py-0.5 text-[10px] font-bold bg-[#21C063] text-[#0B141A] rounded-full">
+              <span className="px-2 py-0.5 text-[10px] font-bold bg-[var(--zono-primary-green)] text-[var(--zono-primary-green-ink)] rounded-full">
                 {totalUnread}
               </span>
             )}

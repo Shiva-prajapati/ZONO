@@ -132,7 +132,7 @@ export function SixDigitPinPad({
               key={i}
               className={`w-4 h-4 rounded-full border-2 transition-all duration-100 ${
                 filled
-                  ? 'bg-[#6E845E] border-[#6E845E] scale-110'
+                  ? 'bg-[#743B50] dark:bg-[#B76E79] border-[#743B50] dark:border-[#B76E79] scale-110'
                   : 'bg-transparent border-[var(--uni-sage)]/60'
               }`}
             />
@@ -156,7 +156,7 @@ export function SixDigitPinPad({
             type="button"
             disabled={busy}
             onClick={() => handleDigit(num)}
-            className="h-14 rounded-2xl text-lg font-bold bg-[var(--uni-pill)] hover:bg-[#DFE5C8] dark:hover:bg-[#293B2F] text-[var(--uni-text)] active:scale-95 transition-transform tabular-nums"
+            className="h-14 rounded-2xl text-lg font-bold bg-[var(--uni-pill)] hover:bg-[var(--uni-eucalyptus)]/45 dark:hover:bg-[#383039] text-[var(--uni-text)] active:scale-95 transition-transform tabular-nums"
           >
             {num}
           </button>

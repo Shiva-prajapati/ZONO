@@ -1,43 +1,43 @@
 /* ============================================================================
    OUR UNIVERSE DESIGN TOKENS
-   Light Theme: Warm Ivory (#FFFFF0), Rich Cream (#FFFDD0),
-                Classic Sage Green (#9CAF88), Soft Eucalyptus (#B2AC88)
-   Dark Theme: Serene Deep Olive-Charcoal compatible variant
+   Light Theme: Warm Ivory (#FDF7F2), Blush Pink (#F4E4E7),
+                Soft Champagne (#EACFC2), Deep Rosewood (#743B50), Muted Rose (#B76E79)
+   Dark Theme: Charcoal-Black (#141216 / #1B181D / #211D23) with Romantic Accents
    ============================================================================ */
 .universe-scope {
-  --uni-bg: #FFFFF0;
-  --uni-bg-wash: #FAF7DF;
-  --uni-card: #FFFDF2;
-  --uni-card-cream: #FFFDD0;
-  --uni-sage: #9CAF88;
-  --uni-sage-deep: #556847;
-  --uni-eucalyptus: #B2AC88;
-  --uni-text: #2F3827;
-  --uni-muted: #6C735F;
-  --uni-border: #E5E0C5;
-  --uni-pill: #EDF0DE;
-  --uni-icon-bg: #E6ECD7;
-  --uni-shadow: 0 4px 18px rgba(74, 87, 61, 0.06);
-  --uni-shadow-sm: 0 2px 10px rgba(74, 87, 61, 0.045);
+  --uni-bg: #FDF7F2;
+  --uni-bg-wash: #F8EDE9;
+  --uni-card: #FFFCF9;
+  --uni-card-cream: #F4E4E7;
+  --uni-sage: #B76E79;
+  --uni-sage-deep: #743B50;
+  --uni-eucalyptus: #EACFC2;
+  --uni-text: #30242B;
+  --uni-muted: #7B636F;
+  --uni-border: #EACFC2;
+  --uni-pill: #F4E4E7;
+  --uni-icon-bg: #F4E4E7;
+  --uni-shadow: 0 4px 18px rgba(116, 59, 80, 0.07);
+  --uni-shadow-sm: 0 2px 10px rgba(48, 36, 43, 0.05);
   color: var(--uni-text);
   background: linear-gradient(180deg, var(--uni-bg) 0%, var(--uni-bg-wash) 100%);
 }
 
 html.theme-dark .universe-scope {
-  --uni-bg: #101713;
-  --uni-bg-wash: #141D17;
-  --uni-card: #18231C;
-  --uni-card-cream: #1E2B22;
-  --uni-sage: #9CAF88;
-  --uni-sage-deep: #B5C8A2;
-  --uni-eucalyptus: #B2AC88;
-  --uni-text: #F2F0E4;
-  --uni-muted: #9BA592;
-  --uni-border: #28362B;
-  --uni-pill: #202E24;
-  --uni-icon-bg: #233328;
-  --uni-shadow: 0 4px 20px rgba(0, 0, 0, 0.28);
-  --uni-shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.22);
+  --uni-bg: #141216;
+  --uni-bg-wash: #1B181D;
+  --uni-card: #211D23;
+  --uni-card-cream: #2B252D;
+  --uni-sage: #B76E79;
+  --uni-sage-deep: #D9A1AC;
+  --uni-eucalyptus: #743B50;
+  --uni-text: #F5EDEF;
+  --uni-muted: #B7AAB3;
+  --uni-border: #383039;
+  --uni-pill: #2B252D;
+  --uni-icon-bg: #2B252D;
+  --uni-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+  --uni-shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.24);
 }
 
 .uni-card {
@@ -47,22 +47,22 @@ html.theme-dark .universe-scope {
 }
 
 .uni-counter-pill {
-  background: linear-gradient(135deg, #F6F3DB 0%, #E3E7D1 100%);
+  background: linear-gradient(135deg, #FDF7F2 0%, #F4E4E7 100%);
   border: 1px solid var(--uni-border);
   box-shadow: var(--uni-shadow);
 }
 
 html.theme-dark .uni-counter-pill {
-  background: linear-gradient(135deg, #1A261E 0%, #223127 100%);
+  background: linear-gradient(135deg, #211D23 0%, #2B252D 100%);
 }
 
 .uni-btn-sage {
-  background-color: #6E845E;
-  color: #FFFFF0;
+  background-color: #743B50;
+  color: #FDF7F2;
   transition: transform 0.1s ease, background-color 0.15s ease;
 }
 .uni-btn-sage:hover {
-  background-color: #5E734F;
+  background-color: #5E2E40;
 }
 .uni-btn-sage:active {
   transform: scale(0.97);

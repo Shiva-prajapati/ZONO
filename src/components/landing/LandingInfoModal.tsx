@@ -61,7 +61,7 @@ export function LandingInfoModal({
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#DCF3E3] dark:bg-[#0B4D3B] text-[#073D2E] dark:text-[#00D563] flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-zono-surfaceLight text-zono-royalViolet flex items-center justify-center shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <h3 className="text-base font-bold">{info.title}</h3>
@@ -78,7 +78,7 @@ export function LandingInfoModal({
         <ul className="space-y-2.5 text-xs sm:text-sm text-zono-muted leading-relaxed">
           {info.points.map((pt, i) => (
             <li key={i} className="flex items-start gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#00D563] mt-2 shrink-0" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#743B50] dark:bg-[#B76E79] mt-2 shrink-0" />
               <span>{pt}</span>
             </li>
           ))}
@@ -86,7 +86,7 @@ export function LandingInfoModal({
         <button
           type="button"
           onClick={onClose}
-          className="w-full py-2.5 rounded-full bg-[#00D563] hover:bg-[#00BE57] text-[#062B22] font-bold text-xs sm:text-sm transition-colors"
+          className="w-full py-2.5 rounded-full neon-btn-primary font-bold text-xs sm:text-sm"
         >
           Got it
         </button>

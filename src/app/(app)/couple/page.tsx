@@ -277,7 +277,7 @@ export default function OurUniversePage() {
             className={`fixed top-16 right-4 left-4 sm:left-auto sm:w-80 z-50 px-4 py-3 rounded-2xl text-xs font-semibold shadow-lg ${
               toast.isError
                 ? 'bg-red-600 text-white'
-                : 'bg-[#4B6B46] text-[#FFFFF0]'
+                : 'bg-[#743B50] text-[#FDF7F2]'
             }`}
           >
             {toast.text}
@@ -287,7 +287,7 @@ export default function OurUniversePage() {
         <div className="max-w-xl mx-auto space-y-5">
           {/* Page Title */}
           <div className="text-center space-y-1.5 pt-1">
-            <div className="flex justify-center text-[#788D68]">
+            <div className="flex justify-center text-[var(--uni-sage-deep)]">
               <OurUniverseHeartIcon className="w-7 h-7" strokeWidth={1.7} />
             </div>
             <h1 className="font-serif text-[30px] sm:text-[34px] font-semibold tracking-tight text-[var(--uni-text)] leading-none">
@@ -309,7 +309,7 @@ export default function OurUniversePage() {
               href="/profile"
               className="flex flex-col items-center gap-2.5 group active:scale-95 transition-transform"
             >
-              <div className="p-1 rounded-full border-2 border-[#9CAF88]/85 shadow-sm bg-[var(--uni-card)]">
+              <div className="p-1 rounded-full border-2 border-[var(--uni-sage)]/85 shadow-sm bg-[var(--uni-card)]">
                 <ProfileAvatar
                   avatarUrl={currentUser?.avatar_url}
                   name={currentUser?.display_name || 'You'}
@@ -347,7 +347,7 @@ export default function OurUniversePage() {
                 href={`/profile/${partner.id}`}
                 className="flex flex-col items-center gap-2.5 group active:scale-95 transition-transform"
               >
-                <div className="p-1 rounded-full border-2 border-[#9CAF88]/85 shadow-sm bg-[var(--uni-card)]">
+                <div className="p-1 rounded-full border-2 border-[var(--uni-sage)]/85 shadow-sm bg-[var(--uni-card)]">
                   <ProfileAvatar
                     avatarUrl={partner.avatar_url}
                     name={partner.display_name}
@@ -366,7 +366,7 @@ export default function OurUniversePage() {
                 className="flex flex-col items-center gap-2.5 group active:scale-95 transition-transform"
                 data-testid="universe-empty-partner"
               >
-                <div className="w-20 h-20 rounded-full border-2 border-dashed border-[#9CAF88] bg-[var(--uni-card)] flex items-center justify-center text-[var(--uni-sage-deep)] shadow-sm">
+                <div className="w-20 h-20 rounded-full border-2 border-dashed border-[var(--uni-sage)] bg-[var(--uni-card)] flex items-center justify-center text-[var(--uni-sage-deep)] shadow-sm">
                   <UserPlus className="w-6 h-6 stroke-[1.75]" />
                 </div>
                 <span className="px-4 py-1 rounded-full uni-card text-xs sm:text-[13px] font-semibold text-[var(--uni-sage-deep)]">
@@ -513,8 +513,8 @@ export default function OurUniversePage() {
                 onClick={handleToggleChatLock}
                 className={`relative w-12 h-7 rounded-full transition-colors p-0.5 ${
                   chatLock.enabled
-                    ? 'bg-[#4B6B46]'
-                    : 'bg-[#D8DCC6] dark:bg-[#2F3D33]'
+                    ? 'bg-[#743B50] dark:bg-[#B76E79]'
+                    : 'bg-[#EACFC2] dark:bg-[#383039]'
                 }`}
               >
                 <span
@@ -555,7 +555,7 @@ export default function OurUniversePage() {
                   key={feat.href}
                   href={feat.href}
                   prefetch={true}
-                  className="uni-card rounded-[22px] p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 hover:border-[#9CAF88] active:scale-[0.97] transition-transform"
+                  className="uni-card rounded-[22px] p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 hover:border-[var(--uni-sage)] active:scale-[0.97] transition-transform"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="w-9 h-9 rounded-full bg-[var(--uni-icon-bg)] text-[var(--uni-sage-deep)] flex items-center justify-center shrink-0">
@@ -581,7 +581,7 @@ export default function OurUniversePage() {
             <div className="pt-1 flex justify-center">
               <Link
                 href={`/chat/${partnerConvId}`}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full uni-card text-xs font-semibold text-[var(--uni-sage-deep)] hover:border-[#9CAF88] active:scale-95 transition-transform"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full uni-card text-xs font-semibold text-[var(--uni-sage-deep)] hover:border-[var(--uni-sage)] active:scale-95 transition-transform"
               >
                 <MessageCircle className="w-3.5 h-3.5" />
                 <span>Open Private Chat with {partnerFirstName || 'Partner'}</span>
@@ -661,7 +661,7 @@ export default function OurUniversePage() {
                   value={partnerQuery}
                   onChange={(e) => setPartnerQuery(e.target.value)}
                   placeholder="Type name or 10-digit mobile number..."
-                  className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-[var(--uni-bg)] border border-[var(--uni-border)] text-sm text-[var(--uni-text)] focus:outline-none focus:border-[#9CAF88]"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-[var(--uni-bg)] border border-[var(--uni-border)] text-sm text-[var(--uni-text)] focus:outline-none focus:border-[var(--uni-sage)]"
                 />
               </div>
 

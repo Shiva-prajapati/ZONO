@@ -97,12 +97,12 @@ export function InstallGuideModal() {
 
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-2xl neon-btn-primary flex items-center justify-center shrink-0 shadow-sm">
-            <Smartphone className="w-6 h-6 text-[#062B22]" />
+            <Smartphone className="w-6 h-6 text-[var(--zono-primary-green-ink)]" />
           </div>
           <div>
             <h3 className="text-base font-bold text-zono-ink flex items-center gap-1.5">
               <span>Install ZONO</span>
-              <Sparkles className="w-4 h-4 text-[#00D563]" />
+              <Sparkles className="w-4 h-4 text-zono-royalViolet" />
             </h3>
             <p className="text-xs text-zono-muted">Your private space, just one tap away.</p>
           </div>

@@ -128,10 +128,10 @@ export function CallOverlay() {
           </button>
         </div>
       ) : (
-        <div className="fixed inset-0 z-[100] w-full max-w-full h-[100dvh] overflow-hidden flex flex-col justify-between select-none bg-[#0B141A] text-[#E9EDEF]">
+        <div className="fixed inset-0 z-[100] w-full max-w-full h-[100dvh] overflow-hidden flex flex-col justify-between select-none bg-[#141216] text-[#F5EDEF]">
           {/* Remote Fullscreen Video Layer */}
           {isVideoScreen && (
-            <div className="absolute inset-0 bg-[#0B141A]">
+            <div className="absolute inset-0 bg-[#141216]">
               <video
                 ref={remoteVideoRef}
                 data-zono-call-video
@@ -143,21 +143,21 @@ export function CallOverlay() {
                 }`}
               />
               {(!remoteStream || !partnerCameraOn) && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0B141A] px-6 text-center">
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#141216] px-6 text-center">
                   <div className="relative">
                     {showRingingPulse && (
-                      <span className="absolute -inset-4 rounded-full border-2 border-[#21C063]/40 animate-ping" />
+                      <span className="absolute -inset-4 rounded-full border-2 border-[#B76E79]/40 animate-ping" />
                     )}
                     <ProfileAvatar
                       avatarUrl={activeCall.partnerAvatar}
                       name={activeCall.partnerName}
                       size="2xl"
-                      className="shadow-xl border-2 border-[#21C063]/50"
+                      className="shadow-xl border-2 border-[#B76E79]/50"
                       borderGradient={false}
                     />
                   </div>
-                  <div className="mt-5 text-xl font-bold text-[#E9EDEF]">{activeCall.partnerName}</div>
-                  <div className="mt-1 text-xs text-[#8696A0]">
+                  <div className="mt-5 text-xl font-bold text-[#F5EDEF]">{activeCall.partnerName}</div>
+                  <div className="mt-1 text-xs text-[#B7AAB3]">
                     {callStatus === 'connected' ? 'Camera is off' : statusDisplay}
                   </div>
                 </div>
@@ -168,7 +168,7 @@ export function CallOverlay() {
           {/* Top Bar */}
           <div
             className={`relative z-20 w-full px-4 sm:px-6 pt-4 pb-6 safe-top flex items-center justify-between gap-3 ${
-              isVideoScreen ? 'bg-black/45 text-[#E9EDEF]' : 'bg-[#0B141A]'
+              isVideoScreen ? 'bg-black/45 text-[#F5EDEF]' : 'bg-[#141216]'
             }`}
           >
             <button
@@ -178,7 +178,7 @@ export function CallOverlay() {
               className={`p-2.5 rounded-full transition-colors ${
                 callStatus === 'incoming'
                   ? 'opacity-0 pointer-events-none'
-                  : 'bg-[#202C33] text-[#E9EDEF] hover:bg-[#2A3942]'
+                  : 'bg-[#211D23] text-[#F5EDEF] hover:bg-[#2B252D]'
               }`}
               title="Minimize call"
             >
@@ -186,13 +186,13 @@ export function CallOverlay() {
             </button>
 
             <div className="text-center min-w-0">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#8696A0]">
-                <Lock className="w-3 h-3 text-[#21C063]" />
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#B7AAB3]">
+                <Lock className="w-3 h-3 text-[#D9A1AC]" />
                 <span>ZONO Private Call</span>
               </div>
               {isVideoScreen && (
-                <div className="text-sm font-bold truncate mt-0.5 text-[#E9EDEF]">
-                  {activeCall.partnerName} · <span className="text-[#21C063]">{statusDisplay}</span>
+                <div className="text-sm font-bold truncate mt-0.5 text-[#F5EDEF]">
+                  {activeCall.partnerName} · <span className="text-[#D9A1AC]">{statusDisplay}</span>
                 </div>
               )}
             </div>
@@ -201,7 +201,7 @@ export function CallOverlay() {
               <button
                 type="button"
                 onClick={flipCamera}
-                className="p-2.5 rounded-full bg-[#202C33] text-[#E9EDEF] hover:bg-[#2A3942] transition-colors"
+                className="p-2.5 rounded-full bg-[#211D23] text-[#F5EDEF] hover:bg-[#2B252D] transition-colors"
                 title="Switch Front/Back Camera"
                 aria-label="Flip Camera"
               >
@@ -218,28 +218,28 @@ export function CallOverlay() {
               <div className="relative flex items-center justify-center">
                 {showRingingPulse && (
                   <>
-                    <span className="absolute -inset-6 rounded-full bg-[#21C063]/15 animate-ping" />
-                    <span className="absolute -inset-3 rounded-full border border-[#21C063]/35 animate-pulse" />
+                    <span className="absolute -inset-6 rounded-full bg-[#B76E79]/15 animate-ping" />
+                    <span className="absolute -inset-3 rounded-full border border-[#B76E79]/35 animate-pulse" />
                   </>
                 )}
                 <ProfileAvatar
                   avatarUrl={activeCall.partnerAvatar}
                   name={activeCall.partnerName}
                   size="2xl"
-                  className="shadow-xl border-2 border-[#21C063]/50"
+                  className="shadow-xl border-2 border-[#B76E79]/50"
                   borderGradient={false}
                 />
               </div>
 
-              <h2 className="mt-6 text-2xl sm:text-3xl font-bold tracking-tight text-[#E9EDEF] max-w-xs truncate">
+              <h2 className="mt-6 text-2xl sm:text-3xl font-bold tracking-tight text-[#F5EDEF] max-w-xs truncate">
                 {activeCall.partnerName}
               </h2>
 
-              <div className="mt-2 inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#202C33] border border-[#263238] text-xs sm:text-sm font-semibold text-[#E9EDEF]">
+              <div className="mt-2 inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#211D23] border border-[#383039] text-xs sm:text-sm font-semibold text-[#F5EDEF]">
                 {activeCall.callType === 'video' ? (
-                  <Video className="w-3.5 h-3.5 text-[#21C063]" />
+                  <Video className="w-3.5 h-3.5 text-[#D9A1AC]" />
                 ) : (
-                  <Phone className="w-3.5 h-3.5 text-[#21C063]" />
+                  <Phone className="w-3.5 h-3.5 text-[#D9A1AC]" />
                 )}
                 <span>{statusDisplay}</span>
               </div>
@@ -330,14 +330,14 @@ export function CallOverlay() {
                 </div>
               </div>
             ) : callStatus === 'ended' || callStatus === 'busy' ? null : (
-              <div className="w-full max-w-sm rounded-3xl px-4 py-3 bg-[#202C33]/95 border border-[#263238] shadow-xl flex items-center justify-around gap-2">
+              <div className="w-full max-w-sm rounded-3xl px-4 py-3 bg-[#211D23]/95 border border-[#383039] shadow-xl flex items-center justify-around gap-2">
                 <button
                   type="button"
                   onClick={toggleSpeaker}
                   className={`p-3.5 rounded-2xl transition-colors ${
                     isSpeakerOn
-                      ? 'bg-[#21C063] text-[#0B141A]'
-                      : 'bg-[#0B141A]/60 text-[#E9EDEF] hover:bg-[#2A3942]'
+                      ? 'bg-[#743B50] text-[#F5EDEF]'
+                      : 'bg-[#141216]/70 text-[#F5EDEF] hover:bg-[#2B252D]'
                   }`}
                   title={isSpeakerOn ? 'Speaker On' : 'Speaker Off'}
                   aria-label="Toggle Speaker"
@@ -350,8 +350,8 @@ export function CallOverlay() {
                   onClick={activeCall.callType === 'video' ? toggleCamera : switchToVideo}
                   className={`p-3.5 rounded-2xl transition-colors ${
                     isCameraOn
-                      ? 'bg-[#21C063] text-[#0B141A]'
-                      : 'bg-[#0B141A]/60 text-[#E9EDEF] hover:bg-[#2A3942]'
+                      ? 'bg-[#743B50] text-[#F5EDEF]'
+                      : 'bg-[#141216]/70 text-[#F5EDEF] hover:bg-[#2B252D]'
                   }`}
                   title={isCameraOn ? 'Turn Camera Off' : 'Turn Camera On'}
                   aria-label="Toggle Camera"
@@ -365,7 +365,7 @@ export function CallOverlay() {
                   className={`p-3.5 rounded-2xl transition-colors ${
                     isMicMuted
                       ? 'bg-amber-500/25 text-amber-400'
-                      : 'bg-[#0B141A]/60 text-[#E9EDEF] hover:bg-[#2A3942]'
+                      : 'bg-[#141216]/70 text-[#F5EDEF] hover:bg-[#2B252D]'
                   }`}
                   title={isMicMuted ? 'Unmute Microphone' : 'Mute Microphone'}
                   aria-label="Toggle Mute"

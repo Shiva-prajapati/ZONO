@@ -22,7 +22,7 @@ export function HighlightText({ text, query }: HighlightTextProps) {
         part.toLowerCase() === clean.toLowerCase() ? (
           <mark
             key={i}
-            className="bg-[#21C063]/25 text-[#075E54] dark:text-[#21C063] font-semibold rounded px-0.5"
+            className="bg-[#B76E79]/25 text-zono-royalViolet font-semibold rounded px-0.5"
           >
             {part}
           </mark>

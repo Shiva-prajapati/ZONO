@@ -194,7 +194,7 @@ export default function AccountManagementPage() {
         <div className="space-y-1">
           <h1 className="text-2xl font-bold text-zono-ink flex items-center gap-2">
             <span>Account &amp; Security</span>
-            <Lock className="w-5 h-5 text-[#21C063]" />
+            <Lock className="w-5 h-5 text-zono-royalViolet" />
           </h1>
           <p className="text-xs text-zono-muted">
             Manage your verified email address, password, active devices, or delete your account.
@@ -205,11 +205,11 @@ export default function AccountManagementPage() {
         <div className="rounded-3xl p-5 sm:p-6 bg-zono-surface border border-zono-border shadow-xl space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-zono-ink flex items-center gap-2">
-              <Mail className="w-4 h-4 text-[#21C063]" />
+              <Mail className="w-4 h-4 text-zono-royalViolet" />
               <span>Email Address</span>
             </h2>
             {emailVerified ? (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#DCEFE1] dark:bg-[#103D30] text-[#075E54] dark:text-[#21C063]">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-zono-surfaceLight text-zono-royalViolet">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>Verified</span>
               </span>
@@ -284,7 +284,7 @@ export default function AccountManagementPage() {
                     setEmailSuggestion(null);
                   }}
                   placeholder="name@example.com"
-                  className="w-full px-3.5 py-2.5 rounded-2xl bg-zono-card border border-zono-border text-sm text-zono-ink focus:outline-none focus:border-[#21C063]"
+                  className="w-full px-3.5 py-2.5 rounded-2xl bg-zono-card border border-zono-border text-sm text-zono-ink focus:outline-none focus:border-[#743B50] dark:focus:border-[#B76E79]"
                   required
                 />
                 {emailSuggestion && (
@@ -295,7 +295,7 @@ export default function AccountManagementPage() {
                       setEmailSuggestion(null);
                       setEmailError('');
                     }}
-                    className="mt-1.5 text-xs font-semibold text-[#075E54] dark:text-[#21C063] hover:underline"
+                    className="mt-1.5 text-xs font-semibold text-zono-royalViolet hover:underline"
                   >
                     Did you mean {emailSuggestion}? Tap to fix
                   </button>
@@ -311,7 +311,7 @@ export default function AccountManagementPage() {
                   value={emailCurrentPw}
                   onChange={(e) => setEmailCurrentPw(e.target.value)}
                   placeholder="Enter current password"
-                  className="w-full px-3.5 py-2.5 rounded-2xl bg-zono-card border border-zono-border text-sm text-zono-ink focus:outline-none focus:border-[#21C063]"
+                  className="w-full px-3.5 py-2.5 rounded-2xl bg-zono-card border border-zono-border text-sm text-zono-ink focus:outline-none focus:border-[#743B50] dark:focus:border-[#B76E79]"
                   required
                 />
               </div>
@@ -368,7 +368,7 @@ export default function AccountManagementPage() {
           className="rounded-3xl p-5 sm:p-6 bg-zono-surface border border-zono-border shadow-xl space-y-4"
         >
           <h2 className="text-sm font-bold text-zono-ink flex items-center gap-2">
-            <KeyRound className="w-4 h-4 text-[#21C063]" />
+            <KeyRound className="w-4 h-4 text-zono-royalViolet" />
             <span>Change Password</span>
           </h2>
           {passMsg && (
@@ -391,7 +391,7 @@ export default function AccountManagementPage() {
               onChange={(e) => setCurrentPassword(e.target.value)}
               placeholder="Current password"
               required
-              className="w-full px-4 py-2.5 rounded-xl bg-zono-card border border-zono-border text-xs text-zono-ink focus:outline-none focus:border-[#21C063]"
+              className="w-full px-4 py-2.5 rounded-xl bg-zono-card border border-zono-border text-xs text-zono-ink focus:outline-none focus:border-[#743B50] dark:focus:border-[#B76E79]"
             />
 
             <div className="flex flex-col sm:flex-row gap-3">
@@ -403,7 +403,7 @@ export default function AccountManagementPage() {
                   placeholder="New password (min 8 characters)"
                   minLength={8}
                   required
-                  className="w-full pl-4 pr-10 py-2.5 rounded-xl bg-zono-card border border-zono-border text-xs text-zono-ink focus:outline-none focus:border-[#21C063]"
+                  className="w-full pl-4 pr-10 py-2.5 rounded-xl bg-zono-card border border-zono-border text-xs text-zono-ink focus:outline-none focus:border-[#743B50] dark:focus:border-[#B76E79]"
                 />
                 <button
                   type="button"
@@ -428,13 +428,13 @@ export default function AccountManagementPage() {
         {/* Active Session */}
         <div className="rounded-3xl p-5 sm:p-6 bg-zono-surface border border-zono-border shadow-xl space-y-4">
           <h2 className="text-sm font-bold text-zono-ink flex items-center gap-2">
-            <Smartphone className="w-4 h-4 text-[#21C063]" />
+            <Smartphone className="w-4 h-4 text-zono-royalViolet" />
             <span>Current Active Session</span>
           </h2>
 
           <div className="p-4 rounded-2xl bg-zono-card border border-zono-border flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-zono-surfaceLight border border-zono-border flex items-center justify-center text-[#075E54] dark:text-[#21C063]">
+              <div className="w-10 h-10 rounded-xl bg-zono-surfaceLight border border-zono-border flex items-center justify-center text-zono-royalViolet">
                 {clientInfo.isMobile ? <Smartphone className="w-5 h-5" /> : <Laptop className="w-5 h-5" />}
               </div>
               <div>

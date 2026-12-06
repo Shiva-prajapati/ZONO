@@ -10,7 +10,7 @@ export default function NotFound() {
         <Logo size="lg" href="/" className="justify-center" />
 
         <div className="py-4">
-          <h1 className="text-7xl font-black tracking-tighter text-[#073D2E] dark:text-[#00D563]">
+          <h1 className="text-7xl font-black tracking-tighter text-zono-royalViolet">
             404
           </h1>
           <h2 className="text-xl font-bold text-zono-ink mt-2 flex items-center justify-center gap-1.5">

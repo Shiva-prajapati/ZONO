@@ -189,7 +189,7 @@ export default function UniverseMemoriesPage() {
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="w-full py-5 rounded-2xl border-2 border-dashed border-[#9CAF88] bg-[var(--uni-bg)] flex flex-col items-center justify-center gap-2 text-xs font-semibold text-[var(--uni-sage-deep)] active:scale-[0.99]"
+              className="w-full py-5 rounded-2xl border-2 border-dashed border-[var(--uni-sage)] bg-[var(--uni-bg)] flex flex-col items-center justify-center gap-2 text-xs font-semibold text-[var(--uni-sage-deep)] active:scale-[0.99]"
             >
               <ImagePlus className="w-6 h-6" />
               <span>{selectedFile ? selectedFile.name : 'Choose Photo or Video (Private)'}</span>
@@ -240,7 +240,7 @@ export default function UniverseMemoriesPage() {
 
         {memories.length === 0 ? (
           <div className="rounded-3xl p-10 uni-card text-center space-y-3">
-            <ImagePlus className="w-10 h-10 text-[#9CAF88] mx-auto" />
+            <ImagePlus className="w-10 h-10 text-[var(--uni-sage)] mx-auto" />
             <h2 className="font-serif text-xl font-semibold text-[var(--uni-text)]">No Memories Saved Yet</h2>
             <p className="text-xs text-[var(--uni-muted)] max-w-sm mx-auto leading-relaxed">
               Capture your favourite photos, videos, and stories together in private signed storage.
@@ -252,7 +252,7 @@ export default function UniverseMemoriesPage() {
               <div
                 key={m.id}
                 onClick={() => setViewing(m)}
-                className="rounded-3xl overflow-hidden uni-card cursor-pointer hover:border-[#9CAF88] active:scale-[0.99] transition-transform"
+                className="rounded-3xl overflow-hidden uni-card cursor-pointer hover:border-[var(--uni-sage)] active:scale-[0.99] transition-transform"
               >
                 <div className="relative h-52 bg-[var(--uni-pill)] flex items-center justify-center overflow-hidden">
                   {m.signedUrl ? (

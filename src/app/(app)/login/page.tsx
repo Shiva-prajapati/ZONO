@@ -177,7 +177,7 @@ export default function LoginPage() {
         </form>
 
         <div className="mt-6 text-center text-xs text-zono-muted flex items-center justify-center gap-1">
-          <Shield className="w-3.5 h-3.5 text-[#00D563]" />
+          <Shield className="w-3.5 h-3.5 text-zono-royalViolet" />
           <span>Your privacy is our priority</span>
         </div>
       </div>

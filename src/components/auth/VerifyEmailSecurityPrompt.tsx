@@ -128,7 +128,7 @@ export function VerifyEmailSecurityPrompt({
         ) : (
           <>
             <div className="text-center space-y-1.5 pr-4">
-              <div className="w-12 h-12 mx-auto rounded-2xl bg-[#DCEFE1] dark:bg-[#103D30] flex items-center justify-center text-[#075E54] dark:text-[#21C063]">
+              <div className="w-12 h-12 mx-auto rounded-2xl bg-zono-surfaceLight flex items-center justify-center text-zono-royalViolet">
                 <ShieldCheck className="w-6 h-6" />
               </div>
               <h2 className="text-lg font-bold text-zono-ink">Secure Your Account</h2>
@@ -159,7 +159,7 @@ export function VerifyEmailSecurityPrompt({
                       setSuggestion(null);
                     }}
                     placeholder="you@example.com"
-                    className="w-full pl-10 pr-3.5 py-2.5 rounded-2xl bg-zono-card border border-zono-border text-sm text-zono-ink focus:outline-none focus:border-[#21C063]"
+                    className="w-full pl-10 pr-3.5 py-2.5 rounded-2xl bg-zono-card border border-zono-border text-sm text-zono-ink focus:outline-none focus:border-[#743B50] dark:focus:border-[#B76E79]"
                     required
                   />
                 </div>
@@ -171,7 +171,7 @@ export function VerifyEmailSecurityPrompt({
                       setSuggestion(null);
                       setError('');
                     }}
-                    className="mt-1.5 text-xs font-semibold text-[#075E54] dark:text-[#21C063] hover:underline"
+                    className="mt-1.5 text-xs font-semibold text-zono-royalViolet hover:underline"
                   >
                     Did you mean {suggestion}? Tap to fix
                   </button>
@@ -189,7 +189,7 @@ export function VerifyEmailSecurityPrompt({
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
                     placeholder="Enter your ZONO password"
-                    className="w-full pl-10 pr-9 py-2.5 rounded-2xl bg-zono-card border border-zono-border text-sm text-zono-ink focus:outline-none focus:border-[#21C063]"
+                    className="w-full pl-10 pr-9 py-2.5 rounded-2xl bg-zono-card border border-zono-border text-sm text-zono-ink focus:outline-none focus:border-[#743B50] dark:focus:border-[#B76E79]"
                     required
                   />
                   <button

@@ -129,9 +129,9 @@ export const WALLPAPER_PRESETS: WallpaperPreset[] = [
     name: 'Classic ZONO Doodle',
     subtitle: 'Subtle hearts, chat bubbles & stars',
     tone: 'adaptive',
-    previewSwatch: 'linear-gradient(135deg, #EFEAE2 0%, #D9F2DF 100%)',
+    previewSwatch: 'linear-gradient(135deg, #FDF7F2 0%, #F4E4E7 100%)',
     getStyle: (isDark) => ({
-      backgroundColor: isDark ? '#0B141A' : '#EFEAE2',
+      backgroundColor: isDark ? '#141216' : '#FDF7F2',
       backgroundImage: isDark ? ZONO_DOODLE_DARK : ZONO_DOODLE_LIGHT,
       backgroundSize: '180px 180px',
     }),

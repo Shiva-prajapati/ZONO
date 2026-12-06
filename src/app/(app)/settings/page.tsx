@@ -40,7 +40,7 @@ export default function SettingsPage() {
       description: 'Preview 12 backdrops or upload your own custom wallpaper',
       href: '/chat/wallpapers',
       icon: Palette,
-      color: 'text-[#073D2E] dark:text-[#00D563] bg-[#DCF3E3] dark:bg-[#0B4D3B]',
+      color: 'text-zono-royalViolet bg-zono-surfaceLight',
     },
     {
       title: 'Notifications & Sounds',

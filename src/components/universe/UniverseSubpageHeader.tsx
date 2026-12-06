@@ -44,7 +44,7 @@ export function UniverseSubpageShell({
 
         {loading ? (
           <div className="py-16 flex flex-col items-center justify-center gap-3">
-            <div className="w-8 h-8 rounded-full border-2 border-[#6E845E] border-t-transparent animate-spin" />
+            <div className="w-8 h-8 rounded-full border-2 border-[#743B50] dark:border-[#D9A1AC] border-t-transparent animate-spin" />
             <span className="text-xs font-medium text-[var(--uni-muted)]">Loading Our Universe...</span>
           </div>
         ) : connected === false ? (

@@ -36,7 +36,7 @@ function applyThemeToDocument(resolved: 'light' | 'dark') {
 
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
-    metaTheme.setAttribute('content', resolved === 'dark' ? '#0B141A' : '#FAF7F0');
+    metaTheme.setAttribute('content', resolved === 'dark' ? '#141216' : '#FDF7F2');
   }
 }
 
