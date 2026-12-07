@@ -33,6 +33,14 @@ export interface BrevoSendResult {
   userMessage?: string;
 }
 
+export interface BrevoEventRecord {
+  email: string;
+  event: string;
+  messageId?: string;
+  date?: string;
+  reason?: string;
+}
+
 export function getZonoSiteUrl(): string {
   const raw =
     process.env.NEXT_PUBLIC_SITE_URL ||
@@ -350,6 +358,8 @@ export function buildZonoEmailPayload(params: {
   };
 }
 
+let emailLogsTableUnavailable = false;
+
 export async function logEmailDelivery(entry: {
   purpose: string;
   recipientEmail: string;
@@ -358,25 +368,45 @@ export async function logEmailDelivery(entry: {
   errorMessage?: string | null;
   campaignId?: string | null;
 }) {
-  const row = {
+  await logEmailDeliveryBatch([entry]);
+}
+
+export async function logEmailDeliveryBatch(
+  entries: Array<{
+    purpose: string;
+    recipientEmail: string;
+    messageId?: string | null;
+    status: string;
+    errorMessage?: string | null;
+    campaignId?: string | null;
+  }>
+) {
+  if (!entries.length) return;
+  const nowIso = new Date().toISOString();
+  const rows = entries.map((entry) => ({
     purpose: entry.purpose,
     recipient_email: entry.recipientEmail,
     message_id: entry.messageId || null,
     status: entry.status,
     error_message: entry.errorMessage || null,
     campaign_id: entry.campaignId || null,
-    created_at: new Date().toISOString(),
-  };
+    created_at: nowIso,
+  }));
 
-  try {
-    const { error } = await supabaseAdmin.from('email_delivery_logs').insert(row);
-    if (!error) return;
-  } catch {}
+  if (!emailLogsTableUnavailable) {
+    try {
+      const { error } = await supabaseAdmin.from('email_delivery_logs').insert(rows);
+      if (!error) return;
+      if (error.code === 'PGRST205' || error.code === '42P01') {
+        emailLogsTableUnavailable = true;
+      }
+    } catch {}
+  }
 
   try {
     const { data } = await supabaseAdmin.storage.from(LOGS_BUCKET).download(EMAIL_LOGS_OBJECT);
     const existing = data ? (JSON.parse(await data.text()) as any[]) : [];
-    const next = [row, ...existing].slice(0, 500);
+    const next = [...rows, ...existing].slice(0, 500);
     await supabaseAdmin.storage
       .from(LOGS_BUCKET)
       .upload(EMAIL_LOGS_OBJECT, Buffer.from(JSON.stringify(next), 'utf8'), {
@@ -388,14 +418,19 @@ export async function logEmailDelivery(entry: {
 }
 
 export async function listEmailDeliveryLogs(limit = 300): Promise<any[]> {
-  try {
-    const { data, error } = await supabaseAdmin
-      .from('email_delivery_logs')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(limit);
-    if (!error && Array.isArray(data) && data.length > 0) return data;
-  } catch {}
+  if (!emailLogsTableUnavailable) {
+    try {
+      const { data, error } = await supabaseAdmin
+        .from('email_delivery_logs')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(limit);
+      if (!error && Array.isArray(data) && data.length > 0) return data;
+      if (error && (error.code === 'PGRST205' || error.code === '42P01')) {
+        emailLogsTableUnavailable = true;
+      }
+    } catch {}
+  }
 
   try {
     const { data } = await supabaseAdmin.storage.from(LOGS_BUCKET).download(EMAIL_LOGS_OBJECT);
@@ -407,21 +442,67 @@ export async function listEmailDeliveryLogs(limit = 300): Promise<any[]> {
   }
 }
 
+export async function fetchRecentBrevoEvents(limit = 60): Promise<BrevoEventRecord[]> {
+  const apiKey = process.env.BREVO_API_KEY?.trim();
+  if (!apiKey) return [];
+
+  return new Promise((resolve) => {
+    const req = https.request(
+      `https://api.brevo.com/v3/smtp/statistics/events?limit=${Math.min(100, Math.max(10, limit))}&sort=desc`,
+      {
+        method: 'GET',
+        family: 4,
+        timeout: 4500,
+        headers: {
+          'api-key': apiKey,
+          accept: 'application/json',
+        },
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => {
+          if ((res.statusCode || 500) >= 200 && (res.statusCode || 500) < 300) {
+            try {
+              const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+              resolve(Array.isArray(parsed?.events) ? parsed.events : []);
+              return;
+            } catch {}
+          }
+          resolve([]);
+        });
+      }
+    );
+    req.on('timeout', () => {
+      req.destroy();
+      resolve([]);
+    });
+    req.on('error', () => resolve([]));
+    req.end();
+  });
+}
+
 function mapBrevoErrorMessage(status: number, bodyText: string): string {
   const lower = bodyText.toLowerCase();
+  let apiMsg = '';
+  try {
+    const parsed = JSON.parse(bodyText);
+    if (parsed?.message) apiMsg = String(parsed.message);
+  } catch {}
+
   if (status === 401 || lower.includes('key not found') || lower.includes('unauthorized')) {
-    return 'Email service authentication error. Please try again later.';
+    return 'Brevo API authentication failed (check BREVO_API_KEY on server).';
   }
   if (status === 403 || lower.includes('permission_denied') || lower.includes('sender')) {
-    return 'Sender authorization error on email service. Please contact support.';
+    return apiMsg || 'Sender email is not authorized or verified in Brevo.';
   }
   if (status === 429 || lower.includes('limit') || lower.includes('credit') || lower.includes('quota')) {
-    return 'Email delivery limit temporarily reached. Please wait a moment and try again.';
+    return apiMsg || 'Brevo free email daily quota or rate limit reached. Try again later.';
   }
   if (status === 400 || lower.includes('invalid') || lower.includes('bounce')) {
-    return 'This email address could not receive our message. Please check the spelling.';
+    return apiMsg || 'Brevo rejected this recipient or payload as invalid.';
   }
-  return 'Unable to send email right now. Please try again shortly.';
+  return apiMsg || `Email provider returned HTTP ${status}.`;
 }
 
 async function sendRawBrevoRequest(params: {
@@ -433,6 +514,7 @@ async function sendRawBrevoRequest(params: {
   purpose: string;
   campaignId?: string;
   headers?: Record<string, string>;
+  skipLog?: boolean;
 }): Promise<BrevoSendResult> {
   const apiKey = process.env.BREVO_API_KEY?.trim();
   const senderEmail = process.env.BREVO_SENDER_EMAIL?.trim() || 'zonosecurity@gmail.com';
@@ -512,13 +594,15 @@ async function sendRawBrevoRequest(params: {
           parsed = JSON.parse(body);
         } catch {}
         const messageId = parsed?.messageId || null;
-        await logEmailDelivery({
-          purpose: params.purpose,
-          recipientEmail: params.toEmail,
-          messageId,
-          status: 'accepted',
-          campaignId: params.campaignId,
-        });
+        if (!params.skipLog) {
+          await logEmailDelivery({
+            purpose: params.purpose,
+            recipientEmail: params.toEmail,
+            messageId,
+            status: 'accepted',
+            campaignId: params.campaignId,
+          });
+        }
         return { ok: true, messageId: messageId || undefined, statusCode: status };
       }
 
@@ -537,13 +621,15 @@ async function sendRawBrevoRequest(params: {
     }
   }
 
-  await logEmailDelivery({
-    purpose: params.purpose,
-    recipientEmail: params.toEmail,
-    status: `failed_${status}`,
-    errorMessage: body.slice(0, 300),
-    campaignId: params.campaignId,
-  });
+  if (!params.skipLog) {
+    await logEmailDelivery({
+      purpose: params.purpose,
+      recipientEmail: params.toEmail,
+      status: `failed_${status}`,
+      errorMessage: body.slice(0, 300),
+      campaignId: params.campaignId,
+    });
+  }
 
   return {
     ok: false,
@@ -585,6 +671,7 @@ export async function sendZonoOfficialCampaignEmail(params: {
   unsubscribeUrl?: string;
   isPromotional?: boolean;
   campaignId?: string;
+  skipLog?: boolean;
 }): Promise<BrevoSendResult> {
   const siteUrl = getZonoSiteUrl();
   const tokenizedSubject = applyTemplateTokens(params.subject, { fullName: params.toName });
@@ -621,5 +708,6 @@ export async function sendZonoOfficialCampaignEmail(params: {
     purpose: 'admin_campaign',
     campaignId: params.campaignId,
     headers,
+    skipLog: params.skipLog,
   });
 }

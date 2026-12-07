@@ -3,10 +3,12 @@ import { unstable_noStore as noStore } from 'next/cache';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { listManagedUserAccounts, AdminUserAccountRecord } from '@/lib/admin-users';
 import {
+  fetchRecentBrevoEvents,
   getEmailAuthReadiness,
   getZonoSiteUrl,
   listEmailDeliveryLogs,
   logEmailDelivery,
+  logEmailDeliveryBatch,
   sendZonoOfficialCampaignEmail,
 } from '@/lib/brevo-email';
 import {
@@ -16,7 +18,6 @@ import {
   validateSafeCtaUrl,
 } from '@/lib/email-templates';
 import { sendPushNotificationToUser } from '@/lib/web-push';
-import { getSmsConfigStatus, normalizeIndianPhoneForSms, sendMsg91DltSms } from '@/lib/sms-provider';
 
 const ADMIN_PRIVATE_BUCKET = 'zono-admin-private';
 const CAMPAIGNS_OBJECT = 'communication-campaigns.json';
@@ -265,17 +266,66 @@ export async function getCommunicationOverview(params?: {
   search?: string;
 }) {
   noStore();
-  const [users, pushSubsRes, userSettingsRes, emailLogs, campaigns, drafts, suppressions, officialNotifs] =
-    await Promise.all([
-      listManagedUserAccounts(),
-      supabaseAdmin.from('push_subscriptions').select('user_id').limit(10000),
-      supabaseAdmin.from('user_settings').select('user_id, notifications_enabled').limit(10000),
-      listEmailDeliveryLogs(500),
-      readVaultJson<CommunicationCampaign[]>(CAMPAIGNS_OBJECT, []),
-      readVaultJson<CommunicationDraft[]>(DRAFTS_OBJECT, []),
-      listSuppressionRecords(),
-      readVaultJson<OfficialNotificationRecord[]>(OFFICIAL_NOTIFS_OBJECT, []),
-    ]);
+  const [
+    users,
+    pushSubsRes,
+    userSettingsRes,
+    emailLogs,
+    campaigns,
+    drafts,
+    suppressions,
+    officialNotifs,
+    brevoEvents,
+  ] = await Promise.all([
+    listManagedUserAccounts(),
+    supabaseAdmin.from('push_subscriptions').select('user_id').limit(10000),
+    supabaseAdmin.from('user_settings').select('user_id, notifications_enabled').limit(10000),
+    listEmailDeliveryLogs(500),
+    readVaultJson<CommunicationCampaign[]>(CAMPAIGNS_OBJECT, []),
+    readVaultJson<CommunicationDraft[]>(DRAFTS_OBJECT, []),
+    listSuppressionRecords(),
+    readVaultJson<OfficialNotificationRecord[]>(OFFICIAL_NOTIFS_OBJECT, []),
+    fetchRecentBrevoEvents(80).catch(() => []),
+  ]);
+
+  // Build authoritative event lookup by Brevo messageId so Accepted vs Delivered vs Bounced is truthful
+  const brevoStatusByMsgId = new Map<string, { status: 'delivered' | 'bounced' | 'failed'; reason?: string; date?: string }>();
+  for (const ev of brevoEvents) {
+    const mid = ev?.messageId ? String(ev.messageId).trim() : '';
+    const evtName = String(ev?.event || '').toLowerCase();
+    if (!mid || !evtName) continue;
+    const prev = brevoStatusByMsgId.get(mid);
+    if (evtName === 'hard_bounce' || evtName === 'soft_bounce' || evtName === 'invalid_email' || evtName === 'spam') {
+      brevoStatusByMsgId.set(mid, { status: 'bounced', reason: ev.reason || evtName, date: ev.date });
+    } else if (evtName === 'blocked' || evtName === 'error') {
+      brevoStatusByMsgId.set(mid, { status: 'failed', reason: ev.reason || evtName, date: ev.date });
+    } else if (evtName === 'delivered' && prev?.status !== 'bounced' && prev?.status !== 'failed') {
+      brevoStatusByMsgId.set(mid, { status: 'delivered', date: ev.date });
+    }
+  }
+
+  let campaignsDirty = false;
+  for (const camp of campaigns) {
+    if (camp.channel !== 'email' || !Array.isArray(camp.queue)) continue;
+    let changed = false;
+    for (const q of camp.queue) {
+      if (!q.messageId) continue;
+      const evState = brevoStatusByMsgId.get(q.messageId);
+      if (evState && q.status !== evState.status) {
+        q.status = evState.status;
+        if (evState.status === 'delivered') q.deliveredAt = evState.date || new Date().toISOString();
+        if (evState.reason) q.error = evState.reason;
+        changed = true;
+      }
+    }
+    if (changed) {
+      campaignsDirty = true;
+      recomputeCampaignCounts(camp);
+    }
+  }
+  if (campaignsDirty) {
+    writeVaultJson(CAMPAIGNS_OBJECT, campaigns).catch(() => {});
+  }
 
   // Enrich announcements opt-in from auth app_metadata in bulk auth lookup
   const optOutSet = new Set<string>();
@@ -324,18 +374,30 @@ export async function getCommunicationOverview(params?: {
   const activeUsers = enrichedUsers.filter((u) => u.status === 'active');
   const verifiedEmailUsers = activeUsers.filter((u) => u.emailVerified && u.email);
   const unverifiedEmailUsers = activeUsers.filter((u) => !u.emailVerified);
-  const verifiedMobileUsers = activeUsers.filter((u) => Boolean(normalizeIndianPhoneForSms(u.phone)));
   const pushEligibleUsers = activeUsers.filter((u) => u.pushEligible);
   const optedInPromotionalUsers = verifiedEmailUsers.filter((u) => u.promotionalOptIn && !u.suppressed);
 
-  let successfulDeliveries = 0;
+  let acceptedDeliveries = 0;
+  let confirmedDelivered = 0;
   let failedDeliveries = 0;
+  let bouncedDeliveries = 0;
   for (const l of emailLogs) {
-    const st = String(l.status || '').toLowerCase();
-    if (st === 'accepted' || st === 'delivered') successfulDeliveries++;
-    else if (st.startsWith('failed') || st.includes('bounce') || st === 'spam') failedDeliveries++;
+    const mid = l.message_id ? String(l.message_id).trim() : '';
+    const liveEv = mid ? brevoStatusByMsgId.get(mid) : undefined;
+    const st = liveEv?.status || String(l.status || '').toLowerCase();
+    if (st === 'delivered') {
+      confirmedDelivered++;
+    } else if (st === 'accepted') {
+      acceptedDeliveries++;
+    } else if (st === 'bounced' || st.includes('bounce')) {
+      bouncedDeliveries++;
+    } else if (st.startsWith('failed') || st === 'spam' || st === 'error' || st === 'blocked') {
+      failedDeliveries++;
+    }
   }
-  const pendingMessages = campaigns.reduce((acc, c) => acc + (c.pendingCount || 0), 0);
+  const pendingMessages = campaigns
+    .filter((c) => c.channel !== 'sms')
+    .reduce((acc, c) => acc + (c.pendingCount || 0), 0);
 
   const q = (params?.search || '').trim().toLowerCase();
   const filter = params?.filter || 'all';
@@ -355,33 +417,37 @@ export async function getCommunicationOverview(params?: {
     );
   });
 
+  const cleanDrafts = drafts.filter((d) => d.channel === 'email' || d.channel === 'notification');
+  const cleanCampaigns = campaigns.filter((c) => c.channel === 'email' || c.channel === 'notification');
+
   return {
     stats: {
       totalUsers: activeUsers.length,
       verifiedEmailUsers: verifiedEmailUsers.length,
       unverifiedEmailUsers: unverifiedEmailUsers.length,
-      verifiedMobileUsers: verifiedMobileUsers.length,
       pushEligibleUsers: pushEligibleUsers.length,
       optedInPromotionalUsers: optedInPromotionalUsers.length,
       totalEmailsSent: emailLogs.length,
-      successfulDeliveries,
-      failedDeliveries,
+      acceptedDeliveries,
+      confirmedDelivered,
+      successfulDeliveries: acceptedDeliveries + confirmedDelivered,
+      failedDeliveries: failedDeliveries + bouncedDeliveries,
+      bouncedDeliveries,
       pendingMessages,
-      totalCampaigns: campaigns.length,
+      totalCampaigns: cleanCampaigns.length,
       totalInAppAnnouncements: officialNotifs.length,
     },
     recipients: filteredRecipients.slice(0, 200),
     templates: OFFICIAL_EMAIL_TEMPLATES,
-    campaigns: campaigns.slice(0, 40),
-    drafts: drafts.slice(0, 25),
+    campaigns: cleanCampaigns.slice(0, 40),
+    drafts: cleanDrafts.slice(0, 25),
     emailReadiness: getEmailAuthReadiness(),
-    smsStatus: getSmsConfigStatus(),
   };
 }
 
 export interface CommunicationDraft {
   id: string;
-  channel: 'email' | 'notification' | 'sms';
+  channel: 'email' | 'notification';
   templateId?: string;
   subject: string;
   bodyHtml: string;
@@ -396,7 +462,7 @@ export async function saveCommunicationDraft(draft: Omit<CommunicationDraft, 'id
   const id = draft.id || crypto.randomUUID();
   const entry: CommunicationDraft = {
     id,
-    channel: draft.channel,
+    channel: draft.channel === 'notification' ? 'notification' : 'email',
     templateId: draft.templateId,
     subject: draft.subject.slice(0, 180),
     bodyHtml: sanitizeEmailHtml(draft.bodyHtml).slice(0, 15000),
@@ -423,7 +489,10 @@ export interface CampaignQueueItem {
   displayName: string;
   email: string | null;
   phone: string;
-  status: 'pending' | 'sent' | 'failed' | 'skipped';
+  status: 'pending' | 'processing' | 'accepted' | 'delivered' | 'bounced' | 'sent' | 'failed' | 'skipped';
+  messageId?: string | null;
+  sentAt?: string;
+  deliveredAt?: string;
   error?: string;
 }
 
@@ -444,15 +513,42 @@ export interface CommunicationCampaign {
   status: 'processing' | 'completed' | 'failed';
   totalRecipients: number;
   sentCount: number;
+  acceptedCount?: number;
+  deliveredCount?: number;
+  bouncedCount?: number;
   failedCount: number;
   skippedCount: number;
   pendingCount: number;
   queue: CampaignQueueItem[];
 }
 
+function recomputeCampaignCounts(campaign: CommunicationCampaign) {
+  const delivered = campaign.queue.filter((q) => q.status === 'delivered').length;
+  const accepted = campaign.queue.filter((q) => q.status === 'accepted' || q.status === 'sent').length;
+  const bounced = campaign.queue.filter((q) => q.status === 'bounced').length;
+  const failed = campaign.queue.filter((q) => q.status === 'failed' || q.status === 'bounced').length;
+  const skipped = campaign.queue.filter((q) => q.status === 'skipped').length;
+  const pending = campaign.queue.filter((q) => q.status === 'pending' || q.status === 'processing').length;
+
+  campaign.deliveredCount = delivered;
+  campaign.acceptedCount = accepted;
+  campaign.bouncedCount = bounced;
+  campaign.sentCount = accepted + delivered;
+  campaign.failedCount = failed;
+  campaign.skippedCount = skipped;
+  campaign.pendingCount = pending;
+  campaign.updatedAt = new Date().toISOString();
+  campaign.status =
+    pending > 0
+      ? 'processing'
+      : campaign.sentCount === 0 && failed > 0
+      ? 'failed'
+      : 'completed';
+}
+
 export async function createAndStartCampaign(params: {
   adminId: string;
-  channel: 'email' | 'notification' | 'sms';
+  channel: 'email' | 'notification';
   category: string;
   targetSegment: RecipientTargetSegment;
   selectedUserIds?: string[];
@@ -461,24 +557,39 @@ export async function createAndStartCampaign(params: {
   ctaText?: string;
   ctaUrl?: string;
   isPromotional?: boolean;
-  confirmPaidSms?: boolean;
   notificationChannels?: { inApp?: boolean; push?: boolean };
 }): Promise<{ ok: boolean; error?: string; status?: number; campaign?: CommunicationCampaign }> {
-  const overview = await getCommunicationOverview({ filter: 'all' });
-  const allRecipients = overview.recipients;
-  // Re-fetch full list without slice cap when building targets
-  const usersFull = await listManagedUserAccounts();
-  const suppressions = await listSuppressionRecords();
+  const [usersFull, suppressions, pushSubsRes, userSettingsRes, existingCampaigns, authUsersData] =
+    await Promise.all([
+      listManagedUserAccounts(),
+      listSuppressionRecords(),
+      params.targetSegment === 'push_eligible'
+        ? supabaseAdmin.from('push_subscriptions').select('user_id').limit(10000)
+        : Promise.resolve({ data: [] as any[] }),
+      params.targetSegment === 'push_eligible'
+        ? supabaseAdmin.from('user_settings').select('user_id, notifications_enabled').limit(10000)
+        : Promise.resolve({ data: [] as any[] }),
+      readVaultJson<CommunicationCampaign[]>(CAMPAIGNS_OBJECT, []),
+      supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 }).catch(() => ({ data: { users: [] } })),
+    ]);
+
   const supMap = new Map<string, EmailSuppressionRecord>();
   suppressions.forEach((s) => supMap.set(s.email, s));
 
   const optOutSet = new Set<string>();
-  try {
-    const { data: authList } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-    for (const u of authList?.users || []) {
-      if ((u.app_metadata as any)?.comm_prefs?.announcements === false) optOutSet.add(u.id);
+  for (const u of authUsersData?.data?.users || []) {
+    if ((u.app_metadata as any)?.comm_prefs?.announcements === false) optOutSet.add(u.id);
+  }
+
+  const pushEligibleSet = new Set<string>();
+  if (params.targetSegment === 'push_eligible') {
+    const disabledSet = new Set<string>(
+      (userSettingsRes.data || []).filter((s: any) => s.notifications_enabled === false).map((s: any) => s.user_id)
+    );
+    for (const sub of pushSubsRes.data || []) {
+      if (sub.user_id && !disabledSet.has(sub.user_id)) pushEligibleSet.add(sub.user_id);
     }
-  } catch {}
+  }
 
   const selectedSet = new Set(params.selectedUserIds || []);
   const cleanSubject = params.subject.trim().slice(0, 180);
@@ -493,22 +604,9 @@ export async function createAndStartCampaign(params: {
     return { ok: false, status: 400, error: 'Subject/title and message body are required.' };
   }
 
-  if (params.channel === 'sms') {
-    const smsStat = getSmsConfigStatus();
-    if (!smsStat.configured) {
-      return { ok: false, status: 400, error: 'SMS Not Configured' };
-    }
-    if (!params.confirmPaidSms) {
-      return {
-        ok: false,
-        status: 400,
-        error: 'Administrator confirmation of estimated SMS cost is required before sending SMS.',
-      };
-    }
-  }
-
   // Deduplicate strictly by userId + target channel eligibility
   const dedupedTargets = new Map<string, CampaignQueueItem>();
+  const seenEmails = new Set<string>();
   for (const u of usersFull) {
     if (u.status !== 'active') continue;
     if (params.targetSegment === 'selected' && !selectedSet.has(u.id)) continue;
@@ -518,32 +616,19 @@ export async function createAndStartCampaign(params: {
       if (!u.email_verified || !emNorm || optOutSet.has(u.id) || supMap.has(emNorm)) continue;
     }
     if (params.targetSegment === 'unverified_reminders' && u.email_verified) continue;
-    if (params.targetSegment === 'push_eligible') {
-      const rec = allRecipients.find((r) => r.id === u.id);
-      if (rec && !rec.pushEligible) continue;
-    }
+    if (params.targetSegment === 'push_eligible' && !pushEligibleSet.has(u.id)) continue;
 
     if (params.channel === 'email') {
       const em = (u.email || '').trim().toLowerCase();
       if (!u.email_verified || !em) continue;
       if (params.isPromotional && (optOutSet.has(u.id) || supMap.has(em))) continue;
-      if (Array.from(dedupedTargets.values()).some((q) => q.email === em)) continue;
+      if (seenEmails.has(em)) continue;
+      seenEmails.add(em);
       dedupedTargets.set(u.id, {
         userId: u.id,
         displayName: u.display_name,
         email: em,
         phone: u.phone,
-        status: 'pending',
-      });
-    } else if (params.channel === 'sms') {
-      const normalized = normalizeIndianPhoneForSms(u.phone);
-      if (!normalized) continue;
-      if (Array.from(dedupedTargets.values()).some((q) => q.phone === normalized)) continue;
-      dedupedTargets.set(u.id, {
-        userId: u.id,
-        displayName: u.display_name,
-        email: u.email,
-        phone: normalized,
         status: 'pending',
       });
     } else {
@@ -562,7 +647,10 @@ export async function createAndStartCampaign(params: {
     return {
       ok: false,
       status: 400,
-      error: 'No eligible recipients matched the selected segment and channel rules.',
+      error:
+        params.channel === 'email'
+          ? 'No eligible recipients with verified emails matched the selected segment.'
+          : 'No eligible recipients matched the selected segment.',
     };
   }
 
@@ -572,6 +660,7 @@ export async function createAndStartCampaign(params: {
       JSON.stringify({
         channel: params.channel,
         subject: cleanSubject,
+        bodyHtml: cleanBodyHtml,
         segment: params.targetSegment,
         ids: queue.map((q) => q.userId).sort(),
       })
@@ -579,17 +668,16 @@ export async function createAndStartCampaign(params: {
     .digest('hex')
     .slice(0, 24);
 
-  const existingCampaigns = await readVaultJson<CommunicationCampaign[]>(CAMPAIGNS_OBJECT, []);
   const dup = existingCampaigns.find(
     (c) =>
       c.fingerprint === fingerprint &&
-      Date.now() - new Date(c.createdAt).getTime() < 30_000
+      Date.now() - new Date(c.createdAt).getTime() < 12_000
   );
   if (dup) {
     return {
       ok: false,
       status: 409,
-      error: 'Duplicate campaign submission blocked. Wait 30 seconds before sending the exact same campaign.',
+      error: 'Duplicate submission blocked. Wait a few seconds before sending the exact same message.',
     };
   }
 
@@ -611,6 +699,9 @@ export async function createAndStartCampaign(params: {
     status: 'processing',
     totalRecipients: queue.length,
     sentCount: 0,
+    acceptedCount: 0,
+    deliveredCount: 0,
+    bouncedCount: 0,
     failedCount: 0,
     skippedCount: 0,
     pendingCount: queue.length,
@@ -627,22 +718,15 @@ export async function createAndStartCampaign(params: {
       message: applyTemplateTokens(cleanBodyHtml.replace(/<[^>]+>/g, ''), { fullName: '' }),
       category: params.category || 'general',
       ctaPath: relativePath.startsWith('/') ? relativePath : '/dashboard',
-      targetAll:
-        params.targetSegment === 'all_verified' ||
-        params.targetSegment === 'opted_in_announcements' ||
-        params.targetSegment === 'push_eligible'
-          ? false
-          : params.targetSegment === 'unverified_reminders'
-          ? false
-          : false,
+      targetAll: false,
       targetUserIds: queue.map((q) => q.userId),
     });
   }
 
   await writeVaultJson(CAMPAIGNS_OBJECT, [campaign, ...existingCampaigns].slice(0, 60));
 
-  // Process first batch cleanly within serverless timeout
-  const updated = await processCampaignBatch(campaign.id, 12, {
+  // Process first Vercel-Free-safe batch immediately
+  const updated = await processCampaignBatch(campaign.id, 6, {
     sendPush: params.notificationChannels?.push !== false,
   });
 
@@ -651,9 +735,10 @@ export async function createAndStartCampaign(params: {
 
 export async function processCampaignBatch(
   campaignId: string,
-  batchSize = 12,
+  batchSize = 6,
   opts?: { sendPush?: boolean }
 ): Promise<CommunicationCampaign | null> {
+  const startedAt = Date.now();
   const campaigns = await readVaultJson<CommunicationCampaign[]>(CAMPAIGNS_OBJECT, []);
   const idx = campaigns.findIndex((c) => c.id === campaignId);
   if (idx === -1) return null;
@@ -666,38 +751,94 @@ export async function processCampaignBatch(
     .slice(0, batchSize);
 
   if (pendingIndices.length === 0) {
-    campaign.status = campaign.sentCount > 0 || campaign.skippedCount === campaign.totalRecipients ? 'completed' : 'failed';
+    recomputeCampaignCounts(campaign);
     return campaign;
   }
 
-  for (const qi of pendingIndices) {
-    const item = campaign.queue[qi];
-    if (campaign.channel === 'email') {
-      if (!item.email) {
-        item.status = 'skipped';
-        item.error = 'No verified email';
-        continue;
+  if (campaign.channel === 'email') {
+    // Mark selected items processing cleanly without wasting extra Storage round trips
+    for (const qi of pendingIndices) {
+      campaign.queue[qi].status = 'processing';
+    }
+
+    const logBatch: Array<{
+      purpose: string;
+      recipientEmail: string;
+      messageId?: string | null;
+      status: string;
+      errorMessage?: string | null;
+      campaignId?: string | null;
+    }> = [];
+
+    // Send with safe concurrency of 3 + strict 6.5s deadline guard so Vercel Free never hits 10s timeout
+    for (let offset = 0; offset < pendingIndices.length; offset += 3) {
+      if (Date.now() - startedAt > 6500) {
+        // Revert unprocessed items back to pending for next batch call
+        for (const remIdx of pendingIndices.slice(offset)) {
+          if (campaign.queue[remIdx].status === 'processing') {
+            campaign.queue[remIdx].status = 'pending';
+          }
+        }
+        break;
       }
-      const unsubToken = createUnsubscribeToken(item.userId, item.email);
-      const res = await sendZonoOfficialCampaignEmail({
-        toEmail: item.email,
-        toName: item.displayName,
-        subject: campaign.subject,
-        rawBodyHtml: campaign.bodyHtml,
-        ctaText: campaign.ctaText,
-        ctaUrl: campaign.ctaUrl || `${siteUrl}/dashboard`,
-        unsubscribeUrl: `${siteUrl}/api/communication/unsubscribe?token=${encodeURIComponent(unsubToken)}`,
-        isPromotional: campaign.isPromotional,
-        campaignId: campaign.id,
-      });
-      if (res.ok) {
-        item.status = 'sent';
-      } else {
-        item.status = 'failed';
-        item.error = res.error?.slice(0, 140) || `HTTP ${res.statusCode}`;
-      }
-      await new Promise((r) => setTimeout(r, 95));
-    } else if (campaign.channel === 'notification') {
+
+      const chunk = pendingIndices.slice(offset, offset + 3);
+      await Promise.all(
+        chunk.map(async (qi) => {
+          const item = campaign.queue[qi];
+          if (!item.email) {
+            item.status = 'skipped';
+            item.error = 'No verified email';
+            return;
+          }
+
+          const unsubToken = createUnsubscribeToken(item.userId, item.email);
+          const res = await sendZonoOfficialCampaignEmail({
+            toEmail: item.email,
+            toName: item.displayName,
+            subject: campaign.subject,
+            rawBodyHtml: campaign.bodyHtml,
+            ctaText: campaign.ctaText,
+            ctaUrl: campaign.ctaUrl || `${siteUrl}/dashboard`,
+            unsubscribeUrl: `${siteUrl}/api/communication/unsubscribe?token=${encodeURIComponent(unsubToken)}`,
+            isPromotional: campaign.isPromotional,
+            campaignId: campaign.id,
+            skipLog: true,
+          });
+
+          if (res.ok) {
+            item.status = 'accepted';
+            item.messageId = res.messageId || null;
+            item.sentAt = new Date().toISOString();
+            item.error = undefined;
+            logBatch.push({
+              purpose: 'admin_campaign',
+              recipientEmail: item.email,
+              messageId: res.messageId || null,
+              status: 'accepted',
+              campaignId: campaign.id,
+            });
+          } else {
+            item.status = 'failed';
+            item.error = res.userMessage || res.error?.slice(0, 180) || `HTTP ${res.statusCode}`;
+            logBatch.push({
+              purpose: 'admin_campaign',
+              recipientEmail: item.email,
+              status: `failed_${res.statusCode}`,
+              errorMessage: (res.userMessage || res.error || '').slice(0, 300),
+              campaignId: campaign.id,
+            });
+          }
+        })
+      );
+    }
+
+    if (logBatch.length > 0) {
+      await logEmailDeliveryBatch(logBatch);
+    }
+  } else if (campaign.channel === 'notification') {
+    for (const qi of pendingIndices) {
+      const item = campaign.queue[qi];
       if (opts?.sendPush === false) {
         item.status = 'sent';
         continue;
@@ -716,44 +857,16 @@ export async function processCampaignBatch(
         url: relUrl.startsWith('/') ? relUrl : '/dashboard',
         tag: `zono-official-${campaign.id}`,
       });
-      // In-app notification was already queued above; track push outcome truthfully
       if (pushRes.sent > 0 || pushRes.failed === 0) {
         item.status = 'sent';
       } else {
         item.status = 'failed';
         item.error = pushRes.errors?.[0] || 'Push delivery failed';
       }
-    } else if (campaign.channel === 'sms') {
-      const firstName = item.displayName.split(/\s+/)[0] || 'User';
-      const plainText = applyTemplateTokens(campaign.bodyHtml.replace(/<[^>]+>/g, ''), {
-        fullName: item.displayName,
-      });
-      const smsRes = await sendMsg91DltSms({
-        mobileWithCountryCode: item.phone,
-        firstName,
-        messageText: plainText,
-      });
-      if (smsRes.ok) {
-        item.status = 'sent';
-      } else {
-        item.status = 'failed';
-        item.error = smsRes.error || 'SMS send error';
-      }
     }
   }
 
-  campaign.sentCount = campaign.queue.filter((q) => q.status === 'sent').length;
-  campaign.failedCount = campaign.queue.filter((q) => q.status === 'failed').length;
-  campaign.skippedCount = campaign.queue.filter((q) => q.status === 'skipped').length;
-  campaign.pendingCount = campaign.queue.filter((q) => q.status === 'pending').length;
-  campaign.updatedAt = new Date().toISOString();
-  campaign.status =
-    campaign.pendingCount > 0
-      ? 'processing'
-      : campaign.failedCount === campaign.totalRecipients
-      ? 'failed'
-      : 'completed';
-
+  recomputeCampaignCounts(campaign);
   campaigns[idx] = campaign;
   await writeVaultJson(CAMPAIGNS_OBJECT, campaigns);
   return campaign;

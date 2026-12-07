@@ -16,7 +16,7 @@ export async function POST(
 
   try {
     const id = params.id;
-    const updated = await processCampaignBatch(id, 12);
+    const updated = await processCampaignBatch(id, 6);
     if (!updated) {
       return NextResponse.json({ error: 'Campaign not found.' }, { status: 404 });
     }

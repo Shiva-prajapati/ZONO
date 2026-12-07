@@ -14,9 +14,11 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json().catch(() => ({}));
-    const channel = ['email', 'notification', 'sms'].includes(body.channel)
-      ? (body.channel as 'email' | 'notification' | 'sms')
-      : 'email';
+    if (body.channel && !['email', 'notification'].includes(body.channel)) {
+      return NextResponse.json({ error: 'Unsupported communication channel.' }, { status: 400 });
+    }
+    const channel: 'email' | 'notification' =
+      body.channel === 'notification' ? 'notification' : 'email';
     const targetSegment = [
       'all_verified',
       'opted_in_announcements',
@@ -47,7 +49,6 @@ export async function POST(request: Request) {
       ctaText: String(body.ctaText || ''),
       ctaUrl: String(body.ctaUrl || ''),
       isPromotional: Boolean(body.isPromotional),
-      confirmPaidSms: Boolean(body.confirmPaidSms),
       notificationChannels: body.notificationChannels,
     });
 

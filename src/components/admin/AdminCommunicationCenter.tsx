@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Mail,
   Bell,
-  MessageSquare,
   Send,
   Users,
   MailCheck,
@@ -12,7 +11,6 @@ import {
   Smartphone,
   CheckCircle2,
   XCircle,
-  Clock,
   FileEdit,
   Eye,
   Monitor,
@@ -22,12 +20,11 @@ import {
   RefreshCw,
   Trash2,
   FlaskConical,
-  AlertTriangle,
   Copy,
 } from 'lucide-react';
 import { authFetch } from '@/lib/api-fetch';
 
-type ChannelMode = 'email' | 'notification' | 'sms' | 'history';
+type ChannelMode = 'email' | 'notification' | 'history';
 type TargetSegment =
   | 'all_verified'
   | 'opted_in_announcements'
@@ -82,14 +79,8 @@ export function AdminCommunicationCenter() {
   const [sendInApp, setSendInApp] = useState(true);
   const [sendWebPush, setSendWebPush] = useState(true);
 
-  // SMS Composer State
-  const [smsBody, setSmsBody] = useState(
-    'Your little world on ZONO is waiting for you! Verify your email in Account Settings.'
-  );
-
   // Confirm modal + active send progress
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [confirmPaidSmsCheck, setConfirmPaidSmsCheck] = useState(false);
   const [sendingCampaign, setSendingCampaign] = useState(false);
   const [showAuthDetails, setShowAuthDetails] = useState(false);
 
@@ -132,7 +123,6 @@ export function AdminCommunicationCenter() {
   const allRecipients: any[] = overview?.recipients || [];
   const stats = overview?.stats || {};
   const emailReadiness = overview?.emailReadiness || {};
-  const smsStatus = overview?.smsStatus || { configured: false, statusText: 'SMS Not Configured' };
   const campaigns: any[] = overview?.campaigns || [];
   const drafts: any[] = overview?.drafts || [];
 
@@ -159,14 +149,10 @@ export function AdminCommunicationCenter() {
       const selSet = new Set(selectedUserIds);
       const list = allRecipients.filter((r) => selSet.has(r.id));
       if (channel === 'email') return list.filter((r) => r.emailVerified && r.email && (!isPromotional || (r.promotionalOptIn && !r.suppressed))).length;
-      if (channel === 'sms') return list.filter((r) => Boolean(r.phone)).length;
       return list.length;
     }
     if (channel === 'email') {
       return visibleRecipients.filter((r) => r.emailVerified && r.email && (!isPromotional || (r.promotionalOptIn && !r.suppressed))).length;
-    }
-    if (channel === 'sms') {
-      return visibleRecipients.filter((r) => Boolean(r.phone)).length;
     }
     return visibleRecipients.length;
   }, [targetSegment, selectedUserIds, allRecipients, visibleRecipients, channel, isPromotional]);
@@ -236,7 +222,7 @@ export function AdminCommunicationCenter() {
           channel: channel === 'history' ? 'email' : channel,
           templateId: selectedTemplateId,
           subject: channel === 'notification' ? notifTitle : emailSubject,
-          bodyHtml: channel === 'notification' ? notifBody : channel === 'sms' ? smsBody : emailBodyHtml,
+          bodyHtml: channel === 'notification' ? notifBody : emailBodyHtml,
           ctaText: emailCtaText,
           ctaUrl: channel === 'notification' ? notifDestPath : emailCtaUrl,
           isPromotional,
@@ -277,31 +263,38 @@ export function AdminCommunicationCenter() {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Test email delivery failed.');
-      setStatusBanner({ type: 'ok', text: `Test email sent cleanly to ${testEmailAddr.trim()}.` });
+      setStatusBanner({
+        type: 'ok',
+        text: `Email sent successfully to ${testEmailAddr.trim()} (Accepted by Brevo${
+          json.messageId ? ` · ID: ${json.messageId}` : ''
+        }).`,
+      });
       await loadOverview();
     } catch (err: any) {
-      setStatusBanner({ type: 'err', text: err?.message || 'Test send error.' });
+      setStatusBanner({ type: 'err', text: err?.message || 'Test email delivery failed.' });
     } finally {
       setSendingTest(false);
     }
   };
 
-  const processRemainingBatches = async (campaignId: string) => {
-    let pending = 1;
+  const processRemainingBatches = async (campaignId: string, initialCampaign: any) => {
+    let latestCampaign = initialCampaign;
+    let pending = initialCampaign?.pendingCount || 0;
     let guard = 0;
-    while (pending > 0 && guard < 25) {
+    while (pending > 0 && guard < 40) {
       guard++;
       const res = await authFetch(`/api/admin/communication/campaigns/${campaignId}/process`, {
         method: 'POST',
       });
       if (!res.ok) break;
       const json = await res.json();
+      if (json.campaign) latestCampaign = json.campaign;
       pending = json.campaign?.pendingCount || 0;
     }
+    return latestCampaign;
   };
 
   const handleExecuteSend = async () => {
-    if (channel === 'sms' && (!smsStatus.configured || !confirmPaidSmsCheck)) return;
     setSendingCampaign(true);
     setStatusBanner(null);
     try {
@@ -311,18 +304,11 @@ export function AdminCommunicationCenter() {
         category: sendChannel === 'notification' ? notifCategory : selectedTemplateId,
         targetSegment,
         selectedUserIds,
-        subject:
-          sendChannel === 'email'
-            ? emailSubject
-            : sendChannel === 'notification'
-            ? notifTitle
-            : 'ZONO Account SMS Reminder',
-        bodyHtml:
-          sendChannel === 'email' ? emailBodyHtml : sendChannel === 'notification' ? notifBody : smsBody,
+        subject: sendChannel === 'email' ? emailSubject : notifTitle,
+        bodyHtml: sendChannel === 'email' ? emailBodyHtml : notifBody,
         ctaText: sendChannel === 'email' ? emailCtaText : '',
         ctaUrl: sendChannel === 'email' ? emailCtaUrl : notifDestPath,
         isPromotional: sendChannel === 'email' ? isPromotional : false,
-        confirmPaidSms: sendChannel === 'sms' ? confirmPaidSmsCheck : false,
         notificationChannels: { inApp: sendInApp, push: sendWebPush },
         confirmed: true,
       };
@@ -334,17 +320,33 @@ export function AdminCommunicationCenter() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Campaign dispatch failed.');
 
-      const camp = json.campaign;
-      if (camp?.pendingCount > 0) {
-        await processRemainingBatches(camp.id);
+      let finalCamp = json.campaign;
+      if (finalCamp?.pendingCount > 0) {
+        finalCamp = await processRemainingBatches(finalCamp.id, finalCamp);
       }
 
       setConfirmOpen(false);
-      setConfirmPaidSmsCheck(false);
-      setStatusBanner({
-        type: 'ok',
-        text: `Campaign queued & processed (${camp.sentCount} sent, ${camp.failedCount} failed).`,
-      });
+
+      const firstErr = (finalCamp?.queue || []).find((q: any) => q.error)?.error;
+      if (finalCamp?.failedCount > 0 && (finalCamp?.sentCount || 0) === 0) {
+        setStatusBanner({
+          type: 'err',
+          text: `Failed sending ${sendChannel === 'email' ? 'email' : 'notification'} to ${finalCamp.failedCount} recipient(s): ${firstErr || 'Delivery rejected by provider.'}`,
+        });
+      } else if (finalCamp?.failedCount > 0) {
+        setStatusBanner({
+          type: 'err',
+          text: `${finalCamp.sentCount} accepted, ${finalCamp.failedCount} failed${firstErr ? ` (${firstErr})` : ''}.`,
+        });
+      } else {
+        setStatusBanner({
+          type: 'ok',
+          text:
+            sendChannel === 'email'
+              ? `Email sent successfully to ${finalCamp?.sentCount || 1} recipient(s) (Accepted by Brevo).`
+              : `Official notification sent successfully to ${finalCamp?.sentCount || 1} recipient(s).`,
+        });
+      }
       await loadOverview();
     } catch (err: any) {
       setStatusBanner({ type: 'err', text: err?.message || 'Failed sending campaign.' });
@@ -375,12 +377,20 @@ export function AdminCommunicationCenter() {
         <div
           className="rounded-xl border px-4 py-2.5 text-xs font-semibold flex items-center justify-between gap-2"
           style={{
-            backgroundColor: statusBanner.type === 'ok' ? 'var(--adm-nav-active)' : 'rgba(220, 53, 69, 0.14)',
-            borderColor: statusBanner.type === 'ok' ? 'var(--adm-accent)' : 'var(--adm-danger)',
-            color: statusBanner.type === 'ok' ? 'var(--adm-accent)' : '#ef4444',
+            backgroundColor:
+              statusBanner.type === 'ok' ? 'rgba(33, 192, 99, 0.16)' : 'rgba(220, 53, 69, 0.14)',
+            borderColor: statusBanner.type === 'ok' ? '#21C063' : 'var(--adm-danger)',
+            color: statusBanner.type === 'ok' ? '#21C063' : '#ef4444',
           }}
         >
-          <span>{statusBanner.text}</span>
+          <span className="flex items-center gap-2">
+            {statusBanner.type === 'ok' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            ) : (
+              <XCircle className="w-4 h-4 shrink-0" />
+            )}
+            <span>{statusBanner.text}</span>
+          </span>
           <button type="button" onClick={() => setStatusBanner(null)} className="opacity-70 hover:opacity-100">
             ×
           </button>
@@ -393,12 +403,12 @@ export function AdminCommunicationCenter() {
           { label: 'Total Users', value: stats.totalUsers ?? 0, icon: Users },
           { label: 'Verified Emails', value: stats.verifiedEmailUsers ?? 0, icon: MailCheck },
           { label: 'Unverified Emails', value: stats.unverifiedEmailUsers ?? 0, icon: MailWarning },
-          { label: 'Verified Mobiles', value: stats.verifiedMobileUsers ?? 0, icon: Smartphone },
+          { label: 'Opted-In Emails', value: stats.optedInPromotionalUsers ?? 0, icon: Sparkles },
           { label: 'Push Eligible', value: stats.pushEligibleUsers ?? 0, icon: Bell },
           { label: 'Emails Sent', value: stats.totalEmailsSent ?? 0, icon: Mail },
-          { label: 'Successful', value: stats.successfulDeliveries ?? 0, icon: CheckCircle2 },
-          { label: 'Failed', value: stats.failedDeliveries ?? 0, icon: XCircle },
-          { label: 'Pending', value: stats.pendingMessages ?? 0, icon: Clock },
+          { label: 'Accepted (Brevo)', value: stats.acceptedDeliveries ?? 0, icon: Send },
+          { label: 'Delivered', value: stats.confirmedDelivered ?? 0, icon: CheckCircle2 },
+          { label: 'Failed / Bounced', value: stats.failedDeliveries ?? 0, icon: XCircle },
           { label: 'Campaigns', value: stats.totalCampaigns ?? 0, icon: History },
         ].map((card) => {
           const Icon = card.icon;
@@ -425,7 +435,7 @@ export function AdminCommunicationCenter() {
         })}
       </section>
 
-      {/* 2. Email Authentication / Gmail Inbox BIMI & SMS Configuration Readout */}
+      {/* 2. Email Authentication / Gmail Inbox BIMI Readout */}
       <section
         className="rounded-2xl border p-4 space-y-3"
         style={{ backgroundColor: 'var(--adm-card)', borderColor: 'var(--adm-border)' }}
@@ -433,7 +443,7 @@ export function AdminCommunicationCenter() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4" style={{ color: 'var(--adm-accent)' }} />
-            <h3 className="text-sm font-bold">Sender Authentication, Gmail Inbox Logo (BIMI) &amp; SMS Gateway</h3>
+            <h3 className="text-sm font-bold">Sender Authentication &amp; Gmail Inbox Logo (BIMI)</h3>
           </div>
           <button
             type="button"
@@ -445,9 +455,9 @@ export function AdminCommunicationCenter() {
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+        <div className="text-xs">
           <div className="rounded-xl border p-3 space-y-1" style={{ borderColor: 'var(--adm-border)', backgroundColor: 'var(--adm-input)' }}>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-bold">Sender: {emailReadiness.senderName || 'ZONO'} &lt;{emailReadiness.senderEmail}&gt;</span>
               <span
                 className="px-2 py-0.5 rounded-full text-[10px] font-bold"
@@ -461,24 +471,6 @@ export function AdminCommunicationCenter() {
             </div>
             <p className="text-[11px] leading-relaxed" style={{ color: 'var(--adm-muted)' }}>
               {emailReadiness.limitationReason}
-            </p>
-          </div>
-
-          <div className="rounded-xl border p-3 space-y-1" style={{ borderColor: 'var(--adm-border)', backgroundColor: 'var(--adm-input)' }}>
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-bold">SMS Provider: {smsStatus.provider}</span>
-              <span
-                className="px-2 py-0.5 rounded-full text-[10px] font-bold"
-                style={{
-                  backgroundColor: smsStatus.configured ? 'rgba(33,192,99,0.16)' : 'rgba(239,68,68,0.14)',
-                  color: smsStatus.configured ? '#21C063' : '#f87171',
-                }}
-              >
-                {smsStatus.statusText}
-              </span>
-            </div>
-            <p className="text-[11px] leading-relaxed" style={{ color: 'var(--adm-muted)' }}>
-              {smsStatus.requirementsNotice}
             </p>
           </div>
         </div>
@@ -518,7 +510,6 @@ export function AdminCommunicationCenter() {
           [
             { id: 'email', label: 'Official Emails', icon: Mail },
             { id: 'notification', label: 'Official Notifications', icon: Bell },
-            { id: 'sms', label: 'SMS Reminders (Unverified)', icon: MessageSquare },
             { id: 'history', label: `Campaigns & Drafts (${campaigns.length})`, icon: History },
           ] as const
         ).map((tab) => {
@@ -580,15 +571,27 @@ export function AdminCommunicationCenter() {
                     </div>
                     <div className="flex flex-wrap gap-3 text-[11px]" style={{ color: 'var(--adm-muted)' }}>
                       <span>Target: {c.totalRecipients}</span>
-                      <span className="text-emerald-500 font-semibold">Sent: {c.sentCount}</span>
+                      {c.channel === 'email' ? (
+                        <>
+                          <span className="text-sky-400 font-semibold">Accepted: {c.acceptedCount ?? 0}</span>
+                          <span className="text-emerald-500 font-semibold">Delivered: {c.deliveredCount ?? 0}</span>
+                        </>
+                      ) : (
+                        <span className="text-emerald-500 font-semibold">Sent: {c.sentCount}</span>
+                      )}
                       <span className="text-red-400 font-semibold">Failed: {c.failedCount}</span>
                       <span>Pending: {c.pendingCount}</span>
                     </div>
+                    {c.failedCount > 0 && Array.isArray(c.queue) && (
+                      <div className="text-[10.5px] text-red-400 truncate">
+                        {c.queue.find((q: any) => q.error)?.error || 'Some recipients failed.'}
+                      </div>
+                    )}
                     {c.pendingCount > 0 && (
                       <button
                         type="button"
                         onClick={async () => {
-                          await processRemainingBatches(c.id);
+                          await processRemainingBatches(c.id, c);
                           await loadOverview();
                         }}
                         className="px-2.5 py-1 rounded-lg text-[11px] font-bold"
@@ -634,9 +637,6 @@ export function AdminCommunicationCenter() {
                             setNotifTitle(d.subject);
                             setNotifBody(d.bodyHtml.replace(/<[^>]+>/g, ''));
                             setNotifDestPath(d.ctaUrl || '/dashboard');
-                          } else if (d.channel === 'sms') {
-                            setChannel('sms');
-                            setSmsBody(d.bodyHtml.replace(/<[^>]+>/g, ''));
                           } else {
                             setChannel('email');
                             setEmailSubject(d.subject);
@@ -1126,54 +1126,6 @@ export function AdminCommunicationCenter() {
                 </div>
               </>
             )}
-
-            {channel === 'sms' && (
-              <>
-                <h4 className="text-sm font-bold">2. Verified Mobile Account Reminders (MSG91 DLT)</h4>
-                {!smsStatus.configured ? (
-                  <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4 space-y-2 text-xs">
-                    <div className="font-bold text-amber-400 flex items-center gap-2">
-                      <AlertTriangle className="w-4 h-4" />
-                      <span>SMS Not Configured</span>
-                    </div>
-                    <p style={{ color: 'var(--adm-muted)' }}>
-                      No paid SMS provider credentials are currently set on the server (`MSG91_AUTH_KEY`, `MSG91_SENDER_ID`, `MSG91_DLT_TE_ID`). ZONO never simulates SMS sending without an authenticated gateway.
-                    </p>
-                    <p style={{ color: 'var(--adm-muted)' }}>
-                      Tip: Switch to <strong>Official Notifications</strong> above and select <strong>Unverified Email Users</strong> to reach them free via Web Push &amp; In-App notifications!
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    <textarea
-                      rows={4}
-                      value={smsBody}
-                      onChange={(e) => setSmsBody(e.target.value)}
-                      className="w-full rounded-xl border p-3 text-xs outline-none"
-                      style={{ backgroundColor: 'var(--adm-input)', borderColor: 'var(--adm-border)', color: 'var(--adm-text)' }}
-                    />
-                    <div className="text-xs flex items-center justify-between" style={{ color: 'var(--adm-muted)' }}>
-                      <span>Verified Indian Mobiles Selected: <strong>{matchedCount}</strong></span>
-                      <span>
-                        Estimated Cost: <strong>₹{(matchedCount * (smsStatus.estimatedCostPerSmsInr || 0.25)).toFixed(2)}</strong>
-                      </span>
-                    </div>
-                    <div className="flex justify-end">
-                      <button
-                        type="button"
-                        disabled={matchedCount === 0}
-                        onClick={() => setConfirmOpen(true)}
-                        className="px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-45"
-                        style={{ backgroundColor: 'var(--adm-btn-bg)', color: 'var(--adm-btn-fg)' }}
-                      >
-                        <Send className="w-3.5 h-3.5" />
-                        Review &amp; Confirm Paid SMS ({matchedCount})
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
           </section>
         </div>
       )}
@@ -1195,42 +1147,22 @@ export function AdminCommunicationCenter() {
               <div><strong>Eligible Recipients:</strong> {matchedCount}</div>
               <div>
                 <strong>Subject / Title:</strong>{' '}
-                {channel === 'email' ? emailSubject : channel === 'notification' ? notifTitle : 'SMS Account Reminder'}
+                {channel === 'email' ? emailSubject : notifTitle}
               </div>
               <div className="pt-1 border-t text-[11px]" style={{ borderColor: 'var(--adm-border)', color: 'var(--adm-muted)' }}>
-                {(channel === 'email' ? emailBodyHtml : channel === 'notification' ? notifBody : smsBody)
+                {(channel === 'email' ? emailBodyHtml : notifBody)
                   .replace(/<[^>]+>/g, ' ')
                   .trim()
                   .slice(0, 160)}
                 ...
               </div>
-              {channel === 'sms' && (
-                <div className="pt-1 font-bold text-amber-400">
-                  Estimated Paid SMS Charge: ₹{(matchedCount * (smsStatus.estimatedCostPerSmsInr || 0.25)).toFixed(2)}
-                </div>
-              )}
             </div>
-
-            {channel === 'sms' && (
-              <label className="flex items-start gap-2 text-xs cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={confirmPaidSmsCheck}
-                  onChange={(e) => setConfirmPaidSmsCheck(e.target.checked)}
-                  className="mt-0.5 accent-[#8E2C4D]"
-                />
-                <span>I confirm sending paid DLT SMS to {matchedCount} verified Indian mobile numbers.</span>
-              </label>
-            )}
 
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 disabled={sendingCampaign}
-                onClick={() => {
-                  setConfirmOpen(false);
-                  setConfirmPaidSmsCheck(false);
-                }}
+                onClick={() => setConfirmOpen(false)}
                 className="px-4 py-2 rounded-xl border text-xs font-semibold"
                 style={{ borderColor: 'var(--adm-border)', backgroundColor: 'var(--adm-input)' }}
               >
@@ -1238,7 +1170,7 @@ export function AdminCommunicationCenter() {
               </button>
               <button
                 type="button"
-                disabled={sendingCampaign || (channel === 'sms' && !confirmPaidSmsCheck)}
+                disabled={sendingCampaign}
                 onClick={handleExecuteSend}
                 className="px-4 py-2 rounded-xl text-xs font-bold disabled:opacity-45"
                 style={{ backgroundColor: 'var(--adm-btn-bg)', color: 'var(--adm-btn-fg)' }}

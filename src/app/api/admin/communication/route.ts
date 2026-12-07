@@ -72,7 +72,7 @@ export async function POST(request: Request) {
     if (action === 'save_draft') {
       const draft = await saveCommunicationDraft({
         id: body.id ? String(body.id) : undefined,
-        channel: ['email', 'notification', 'sms'].includes(body.channel) ? body.channel : 'email',
+        channel: body.channel === 'notification' ? 'notification' : 'email',
         templateId: body.templateId ? String(body.templateId) : undefined,
         subject: String(body.subject || ''),
         bodyHtml: String(body.bodyHtml || ''),
@@ -118,10 +118,15 @@ export async function POST(request: Request) {
         adminId: adminUser.id,
         action: 'ADMIN_TEST_EMAIL_SENT',
         targetLabel: testEmail,
-        details: { subject, messageId: res.messageId },
+        details: { subject, messageId: res.messageId || null },
         ipAddress: ip,
       });
-      return NextResponse.json({ success: true, messageId: res.messageId });
+
+      return NextResponse.json({
+        success: true,
+        messageId: res.messageId || null,
+        status: 'accepted',
+      });
     }
 
     return NextResponse.json({ error: 'Unsupported action' }, { status: 400 });
