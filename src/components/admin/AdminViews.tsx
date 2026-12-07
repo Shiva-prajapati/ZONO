@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import {
   History,
   Activity,
@@ -15,10 +16,16 @@ import {
   CheckCircle2,
   Lock,
   QrCode,
+  Mail,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAdminTheme, AdminThemePref } from './AdminThemeContext';
 import { formatAdminDate, formatPhoneDisplay } from './AdminModals';
+
+const AdminCommunicationCenter = dynamic(
+  () => import('./AdminCommunicationCenter').then((m) => m.AdminCommunicationCenter),
+  { ssr: false }
+);
 
 export interface DeletedAccountItem {
   id: string;
@@ -281,6 +288,7 @@ export function AdminSettingsView({
   onRevokeOtherSessions: () => Promise<void>;
 }) {
   const { theme, setAdminTheme } = useAdminTheme();
+  const [settingsSubTab, setSettingsSubTab] = useState<'security' | 'communication'>('security');
 
   const [displayName, setDisplayName] = useState(account?.displayName || 'ZONO Super Admin');
   const [nameSaved, setNameSaved] = useState(false);
@@ -395,7 +403,42 @@ export function AdminSettingsView({
 
   return (
     <div className="space-y-4">
-      {/* Appearance Customization (Independent from Messaging App Theme) */}
+      {/* Settings Sub-Navigation: Security & Appearance vs Communication Center */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setSettingsSubTab('security')}
+          className="px-4 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-2 transition-colors"
+          style={{
+            backgroundColor: settingsSubTab === 'security' ? 'var(--adm-btn-bg)' : 'var(--adm-card)',
+            borderColor: settingsSubTab === 'security' ? 'var(--adm-btn-bg)' : 'var(--adm-border)',
+            color: settingsSubTab === 'security' ? 'var(--adm-btn-fg)' : 'var(--adm-text)',
+          }}
+        >
+          <Settings className="w-3.5 h-3.5" />
+          <span>Security &amp; Appearance</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSettingsSubTab('communication')}
+          className="px-4 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-2 transition-colors"
+          style={{
+            backgroundColor: settingsSubTab === 'communication' ? 'var(--adm-btn-bg)' : 'var(--adm-card)',
+            borderColor: settingsSubTab === 'communication' ? 'var(--adm-btn-bg)' : 'var(--adm-border)',
+            color: settingsSubTab === 'communication' ? 'var(--adm-btn-fg)' : 'var(--adm-text)',
+          }}
+        >
+          <Mail className="w-3.5 h-3.5" />
+          <span>Communication Center</span>
+        </button>
+      </div>
+
+      {settingsSubTab === 'communication' ? (
+        <AdminCommunicationCenter />
+      ) : (
+        <>
+          {/* Appearance Customization (Independent from Messaging App Theme) */}
       <section
         className="rounded-2xl border p-4 sm:p-5"
         style={{ backgroundColor: 'var(--adm-card)', borderColor: 'var(--adm-border)' }}
@@ -699,6 +742,8 @@ export function AdminSettingsView({
           Last Sign-In: {formatAdminDate(account?.lastSignInAt)}
         </p>
       </section>
+        </>
+      )}
     </div>
   );
 }

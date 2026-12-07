@@ -12,17 +12,16 @@ import {
   ArrowRight,
   CheckCircle2,
   XCircle,
-  Shield,
+  ShieldCheck,
   Bell,
   Volume2,
-  Sun,
-  Moon,
+  Heart,
+  Smartphone,
+  ChevronDown,
 } from 'lucide-react';
-import { Logo } from '@/components/ui/Logo';
-import { InstallAppButton } from '@/components/pwa/InstallAppButton';
+import { AuthSunsetShell, AuthDownloadAppButton } from '@/components/auth/AuthSunsetShell';
 import { OtpVerificationCard } from '@/components/auth/OtpVerificationCard';
 import { useAuth } from '@/lib/auth-context';
-import { useTheme } from '@/lib/theme-context';
 import { validateEmailAddressFormat, validateUserPassword } from '@/lib/email-validation';
 import {
   getWebPushSupport,
@@ -36,7 +35,6 @@ const NOTIF_PROMPTED_KEY = 'zono_notif_prompted_v1';
 export default function RegisterPage() {
   const router = useRouter();
   const { loginWithPassword, updateSettings, checkPhoneAvailable } = useAuth();
-  const { resolvedTheme, setTheme } = useTheme();
 
   // Strictly the 4 required registration fields
   const [fullName, setFullName] = useState('');
@@ -228,43 +226,27 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-[100dvh] w-full max-w-full overflow-x-clip bg-zono-midnight text-zono-softWhite flex flex-col justify-center items-center p-3 sm:p-4 py-8 relative safe-top safe-bottom">
-      <button
-        type="button"
-        onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-        className="fixed top-3.5 right-3.5 sm:top-4 sm:right-4 z-20 p-2.5 rounded-full bg-zono-card border border-zono-border text-zono-muted hover:text-zono-royalViolet shadow-md"
-        aria-label="Toggle theme"
-      >
-        {resolvedTheme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-      </button>
-
-      <div className="mb-5 text-center z-10 max-w-full px-2">
-        <Logo size="lg" href="/" />
-        <p className="mt-2 text-xs text-zono-muted tracking-widest uppercase">
-          A little world, just for two.
-        </p>
-      </div>
-
+    <AuthSunsetShell activeTab="register">
       {step === 'notif' ? (
-        <div className="w-full max-w-md rounded-3xl p-6 sm:p-8 bg-zono-surface border border-zono-border shadow-xl glow-card relative z-10 text-center space-y-5">
-          <div className="mx-auto w-16 h-16 rounded-2xl bg-zono-surfaceLight flex items-center justify-center">
-            <Bell className="w-8 h-8 text-zono-royalViolet" />
+        <div className="text-center space-y-5">
+          <div className="mx-auto w-14 h-14 rounded-2xl bg-white/65 dark:bg-[#241E28] border border-white/80 dark:border-white/15 flex items-center justify-center shadow-sm">
+            <Bell className="w-7 h-7 text-[#9E2A50] dark:text-[#E2A5B5]" />
           </div>
 
           <div className="space-y-1.5">
-            <h2 className="text-xl font-bold text-zono-ink">Stay Connected Instantly</h2>
-            <p className="text-xs text-zono-muted leading-relaxed">
+            <h2 className="text-xl font-bold text-[#351320] dark:text-[#F5EDEF]">Stay Connected Instantly</h2>
+            <p className="text-xs text-[#6B4050] dark:text-[#BFAAB5] leading-relaxed">
               Enable ZONO alerts so new private messages and incoming calls reach you immediately.
             </p>
           </div>
 
-          <div className="flex items-center justify-center gap-2 text-xs font-medium text-zono-muted bg-zono-card px-3.5 py-2.5 rounded-2xl border border-zono-border">
-            <Volume2 className="w-4 h-4 text-zono-royalViolet shrink-0" />
+          <div className="flex items-center justify-center gap-2 text-xs font-medium text-[#5B2F40] dark:text-[#D5C3CB] bg-white/55 dark:bg-[#231D27] px-3.5 py-2.5 rounded-full border border-white/80 dark:border-white/15">
+            <Volume2 className="w-4 h-4 text-[#9E2A50] dark:text-[#E2A5B5] shrink-0" />
             <span>Official ZONO alert tone &amp; sender badge enabled</span>
           </div>
 
           {notifNotice && (
-            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-500 text-xs">
+            <div className="p-3 rounded-2xl bg-amber-500/12 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs">
               {notifNotice}
             </div>
           )}
@@ -274,7 +256,8 @@ export default function RegisterPage() {
               type="button"
               onClick={handleEnableNotifications}
               disabled={enablingNotifs}
-              className="w-full neon-btn-primary py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 shadow-sm disabled:opacity-50"
+              className="w-full py-3.5 rounded-full text-white font-bold text-sm flex items-center justify-center gap-2 shadow-[0_10px_24px_-4px_rgba(104,19,48,0.48)] hover:brightness-105 transition-all motion-reduce:transition-none disabled:opacity-50"
+              style={{ background: 'linear-gradient(180deg, #A32D54 0%, #6D1432 100%)' }}
             >
               <Bell className="w-4 h-4" />
               <span>{enablingNotifs ? 'Activating Notifications...' : 'Enable Notifications'}</span>
@@ -284,15 +267,16 @@ export default function RegisterPage() {
               type="button"
               onClick={handleMaybeLater}
               disabled={enablingNotifs}
-              className="w-full py-2.5 rounded-2xl bg-zono-card border border-zono-border text-xs font-semibold text-zono-muted hover:text-zono-ink transition-colors"
+              className="w-full py-2.5 rounded-full bg-white/55 dark:bg-[#241E28] border border-white/80 dark:border-white/15 text-xs font-semibold text-[#5B2F40] dark:text-[#D5C3CB] hover:bg-white/75 transition-colors"
             >
               Maybe Later
             </button>
           </div>
         </div>
       ) : step === 'otp' ? (
-        <div className="relative z-10 w-full flex justify-center">
+        <div className="w-full flex justify-center">
           <OtpVerificationCard
+            compact={true}
             title="Verify Your Email"
             maskedEmail={maskedEmail}
             resendAvailableAt={resendAvailableAt}
@@ -335,44 +319,37 @@ export default function RegisterPage() {
           />
         </div>
       ) : (
-        <div className="w-full max-w-md rounded-3xl p-5 sm:p-8 bg-zono-surface border border-zono-border shadow-xl glow-card relative z-10">
-          {/* Login / Register Toggle */}
-          <div className="flex p-1 rounded-2xl bg-zono-card border border-zono-border mb-5">
-            <Link
-              href="/login"
-              className="flex-1 text-center py-2 text-xs font-semibold rounded-xl text-zono-muted hover:text-zono-ink transition-all"
-            >
-              Log In
-            </Link>
-            <div className="flex-1 text-center py-2 text-xs font-bold rounded-xl neon-btn-primary shadow-sm">
-              Create Account
-            </div>
-          </div>
-
-          <div className="mb-4 text-center sm:hidden">
-            <InstallAppButton variant="soft" label="Install ZONO App" />
+        <>
+          <div className="text-center space-y-1 mb-5">
+            <h2 className="text-xl font-bold text-[#351320] dark:text-[#F5EDEF] flex items-center justify-center gap-1.5">
+              <span>Create Account</span>
+              <Heart className="w-4 h-4 text-[#9E2A50] dark:text-[#E2A5B5]" />
+            </h2>
+            <p className="text-xs text-[#6B4050] dark:text-[#BFAAB5]">
+              Start your private space for two
+            </p>
           </div>
 
           {error && (
-            <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-xs text-center">
+            <div className="mb-4 p-3 rounded-2xl bg-red-500/12 border border-red-500/30 text-red-700 dark:text-red-300 text-xs text-center font-medium">
               {error}
             </div>
           )}
 
-          <form onSubmit={handleStartRegistration} className="space-y-4">
+          <form onSubmit={handleStartRegistration} className="space-y-3.5">
             {/* 1. Full Name */}
             <div>
-              <label className="block text-xs font-medium text-zono-muted mb-1 ml-1">
+              <label className="block text-xs font-semibold text-[#3B1826] dark:text-[#E5D3DB] mb-1.5 ml-1">
                 Full Name
               </label>
               <div className="relative flex items-center">
-                <User className="absolute left-3.5 w-4 h-4 text-zono-muted" />
+                <User className="absolute left-3.5 w-4 h-4 text-[#8E6A77] dark:text-[#B7AAB3] pointer-events-none" />
                 <input
                   type="text"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Enter your full name"
-                  className="w-full pl-10 pr-4 py-2.5 bg-zono-card text-zono-ink text-sm rounded-2xl border border-zono-border focus:outline-none focus:border-[#743B50] dark:focus:border-[#B76E79] transition-all"
+                  className="w-full pl-10 pr-4 py-2.5 bg-white/62 dark:bg-[#231D27]/90 text-[#301822] dark:text-[#F5EDEF] placeholder:text-[#8E6A77] dark:placeholder:text-[#9D8E97] text-sm rounded-full border border-white/85 dark:border-white/15 shadow-[inset_0_1px_3px_rgba(104,35,61,0.06)] focus:outline-none focus:bg-white/88 dark:focus:bg-[#2B2330] focus:border-[#9E2A50]/65 dark:focus:border-[#D9A1AC]/65 transition-all"
                   required
                 />
               </div>
@@ -380,47 +357,53 @@ export default function RegisterPage() {
 
             {/* 2. Mobile Number */}
             <div>
-              <div className="flex items-center justify-between mb-1 ml-1">
-                <label className="text-xs font-medium text-zono-muted">Mobile Number</label>
+              <div className="flex items-center justify-between mb-1.5 px-1">
+                <label className="text-xs font-semibold text-[#3B1826] dark:text-[#E5D3DB]">
+                  Mobile Number
+                </label>
                 {phoneStatus === 'valid' && (
-                  <span className="text-[11px] font-semibold text-[#21C063] flex items-center gap-1">
+                  <span className="text-[11px] font-semibold text-emerald-700 dark:text-[#21C063] flex items-center gap-1">
                     <CheckCircle2 className="w-3 h-3" />
                     <span>Available</span>
                   </span>
                 )}
                 {phoneStatus === 'taken' && (
-                  <span className="text-[11px] font-semibold text-red-500 flex items-center gap-1">
+                  <span className="text-[11px] font-semibold text-red-600 dark:text-red-400 flex items-center gap-1">
                     <XCircle className="w-3 h-3" />
                     <span>Already registered</span>
                   </span>
                 )}
               </div>
               <div className="flex items-center gap-2 w-full">
-                <div className="px-3 py-2.5 rounded-2xl bg-zono-card border border-zono-border text-sm font-semibold text-zono-ink shrink-0">
-                  +91
+                <div className="flex items-center gap-1 px-3 py-2.5 rounded-full bg-white/62 dark:bg-[#231D27]/90 border border-white/85 dark:border-white/15 text-xs font-bold text-[#351320] dark:text-[#F5EDEF] shadow-[inset_0_1px_2px_rgba(104,35,61,0.06)] shrink-0 select-none">
+                  <span>+91</span>
+                  <ChevronDown className="w-3.5 h-3.5 opacity-60" />
                 </div>
-                <input
-                  type="tel"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  value={phoneDigits}
-                  onChange={handlePhoneChange}
-                  onKeyDown={handlePhoneKeyDown}
-                  placeholder="10-digit mobile number"
-                  maxLength={10}
-                  className="flex-1 min-w-0 w-full px-3.5 py-2.5 bg-zono-card text-zono-ink text-sm rounded-2xl border border-zono-border focus:outline-none focus:border-[#743B50] dark:focus:border-[#B76E79] tracking-wider transition-all"
-                  required
-                />
+                <div className="relative flex-1 min-w-0 flex items-center">
+                  <Smartphone className="absolute left-3.5 w-4 h-4 text-[#8E6A77] dark:text-[#B7AAB3] pointer-events-none" />
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    value={phoneDigits}
+                    onChange={handlePhoneChange}
+                    onKeyDown={handlePhoneKeyDown}
+                    placeholder="Enter your mobile number"
+                    maxLength={10}
+                    className="w-full pl-9 pr-3.5 py-2.5 bg-white/62 dark:bg-[#231D27]/90 text-[#301822] dark:text-[#F5EDEF] placeholder:text-[#8E6A77] dark:placeholder:text-[#9D8E97] text-sm rounded-full border border-white/85 dark:border-white/15 shadow-[inset_0_1px_3px_rgba(104,35,61,0.06)] focus:outline-none focus:bg-white/88 dark:focus:bg-[#2B2330] focus:border-[#9E2A50]/65 dark:focus:border-[#D9A1AC]/65 transition-all"
+                    required
+                  />
+                </div>
               </div>
             </div>
 
             {/* 3. Email Address */}
             <div>
-              <label className="block text-xs font-medium text-zono-muted mb-1 ml-1">
+              <label className="block text-xs font-semibold text-[#3B1826] dark:text-[#E5D3DB] mb-1.5 ml-1">
                 Email Address
               </label>
               <div className="relative flex items-center">
-                <Mail className="absolute left-3.5 w-4 h-4 text-zono-muted" />
+                <Mail className="absolute left-3.5 w-4 h-4 text-[#8E6A77] dark:text-[#B7AAB3] pointer-events-none" />
                 <input
                   type="email"
                   value={email}
@@ -430,7 +413,7 @@ export default function RegisterPage() {
                     setEmailSuggestion(null);
                   }}
                   placeholder="name@example.com"
-                  className="w-full pl-10 pr-4 py-2.5 bg-zono-card text-zono-ink text-sm rounded-2xl border border-zono-border focus:outline-none focus:border-[#743B50] dark:focus:border-[#B76E79] transition-all"
+                  className="w-full pl-10 pr-4 py-2.5 bg-white/62 dark:bg-[#231D27]/90 text-[#301822] dark:text-[#F5EDEF] placeholder:text-[#8E6A77] dark:placeholder:text-[#9D8E97] text-sm rounded-full border border-white/85 dark:border-white/15 shadow-[inset_0_1px_3px_rgba(104,35,61,0.06)] focus:outline-none focus:bg-white/88 dark:focus:bg-[#2B2330] focus:border-[#9E2A50]/65 dark:focus:border-[#D9A1AC]/65 transition-all"
                   required
                 />
               </div>
@@ -442,7 +425,7 @@ export default function RegisterPage() {
                     setEmailSuggestion(null);
                     setError('');
                   }}
-                  className="mt-1.5 text-xs font-semibold text-zono-royalViolet hover:underline ml-1"
+                  className="mt-1.5 text-xs font-semibold text-[#9E2A50] dark:text-[#E2A5B5] hover:underline ml-2"
                 >
                   Did you mean {emailSuggestion}? Tap to fix
                 </button>
@@ -451,23 +434,23 @@ export default function RegisterPage() {
 
             {/* 4. Password */}
             <div>
-              <label className="block text-xs font-medium text-zono-muted mb-1 ml-1">
+              <label className="block text-xs font-semibold text-[#3B1826] dark:text-[#E5D3DB] mb-1.5 ml-1">
                 Password (min 8 characters)
               </label>
               <div className="relative flex items-center">
-                <Lock className="absolute left-3.5 w-4 h-4 text-zono-muted" />
+                <Lock className="absolute left-3.5 w-4 h-4 text-[#8E6A77] dark:text-[#B7AAB3] pointer-events-none" />
                 <input
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Create a strong password"
-                  className="w-full pl-10 pr-10 py-2.5 bg-zono-card text-zono-ink text-sm rounded-2xl border border-zono-border focus:outline-none focus:border-[#743B50] dark:focus:border-[#B76E79] transition-all"
+                  className="w-full pl-10 pr-10 py-2.5 bg-white/62 dark:bg-[#231D27]/90 text-[#301822] dark:text-[#F5EDEF] placeholder:text-[#8E6A77] dark:placeholder:text-[#9D8E97] text-sm rounded-full border border-white/85 dark:border-white/15 shadow-[inset_0_1px_3px_rgba(104,35,61,0.06)] focus:outline-none focus:bg-white/88 dark:focus:bg-[#2B2330] focus:border-[#9E2A50]/65 dark:focus:border-[#D9A1AC]/65 transition-all"
                   required
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 text-zono-muted hover:text-zono-ink"
+                  className="absolute right-3.5 text-[#8E6A77] dark:text-[#B7AAB3] hover:text-[#351320] dark:hover:text-white"
                   aria-label="Toggle password visibility"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -476,17 +459,17 @@ export default function RegisterPage() {
             </div>
 
             {password && (
-              <div className="space-y-1 px-1">
-                <div className="flex items-center justify-between text-[11px] text-zono-muted">
+              <div className="space-y-1 px-1.5">
+                <div className="flex items-center justify-between text-[11px] text-[#6B4050] dark:text-[#BFAAB5]">
                   <span>Password Strength</span>
                   <span className="font-semibold">{passwordStrength.text}</span>
                 </div>
-                <div className="h-1.5 w-full bg-zono-midnight rounded-full overflow-hidden flex gap-1">
+                <div className="h-1.5 w-full bg-white/50 dark:bg-[#241E28] rounded-full overflow-hidden flex gap-1">
                   {[1, 2, 3, 4].map((stepNum) => (
                     <div
                       key={stepNum}
                       className={`flex-1 h-full rounded-full transition-colors ${
-                        stepNum <= passwordStrength.score ? passwordStrength.color : 'bg-zono-card'
+                        stepNum <= passwordStrength.score ? passwordStrength.color : 'bg-white/40 dark:bg-white/10'
                       }`}
                     />
                   ))}
@@ -497,19 +480,24 @@ export default function RegisterPage() {
             <button
               type="submit"
               disabled={loading || phoneStatus === 'taken'}
-              className="w-full neon-btn-primary py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 mt-2"
+              className="w-full py-3.5 rounded-full text-white font-bold text-sm flex items-center justify-center gap-2 shadow-[0_10px_24px_-4px_rgba(104,19,48,0.48)] hover:brightness-105 active:scale-[0.99] transition-all motion-reduce:transition-none disabled:opacity-50 mt-2"
+              style={{ background: 'linear-gradient(180deg, #A32D54 0%, #6D1432 100%)' }}
             >
               <span>{loading ? 'Sending Verification Code...' : 'Register & Verify Email'}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
 
-          <div className="mt-4 text-center text-xs text-zono-muted flex items-center justify-center gap-1">
-            <Shield className="w-3.5 h-3.5 text-zono-royalViolet" />
+          <div className="mt-4 text-center text-xs text-[#6B4050] dark:text-[#BFAAB5] flex items-center justify-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#9E2A50] dark:text-[#E2A5B5]" />
             <span>Verified email protects your private account</span>
           </div>
-        </div>
+
+          <div className="mt-4">
+            <AuthDownloadAppButton />
+          </div>
+        </>
       )}
-    </div>
+    </AuthSunsetShell>
   );
 }

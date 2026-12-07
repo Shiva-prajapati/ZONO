@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny-ps" viewBox="0 0 512 512" width="512" height="512">
+  <title>ZONO</title>
+  <rect x="0" y="0" width="512" height="512" fill="#8E1E42" />
+  <path d="M 148 158 C 166 138 200 132 272 132 L 368 132 L 372 144 L 210 340 L 274 340 C 334 340 364 330 384 306 L 390 312 C 374 352 344 380 280 380 L 138 380 L 134 368 L 296 172 L 222 172 C 184 172 166 182 154 206 L 146 202 Z" fill="#FDF7F2" />
+  <path d="M 380 250 C 362 230 330 234 324 260 C 320 282 340 304 380 328 C 420 304 440 282 436 260 C 430 234 398 230 380 250 Z" fill="none" stroke="#FDF7F2" stroke-width="14" stroke-linejoin="round" stroke-linecap="round" />
+</svg>

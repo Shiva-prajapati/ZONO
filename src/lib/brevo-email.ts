@@ -1,6 +1,12 @@
 import dns from 'node:dns';
 import https from 'node:https';
 import { supabaseAdmin } from '@/lib/supabase-admin';
+import {
+  applyTemplateTokens,
+  htmlToPlainText,
+  sanitizeEmailHtml,
+  validateSafeCtaUrl,
+} from '@/lib/email-templates';
 
 try {
   dns.setDefaultResultOrder('ipv4first');
@@ -15,7 +21,9 @@ export type EmailPurpose =
   | 'forgot_password'
   | 'email_change'
   | 'password_changed'
-  | 'email_changed_notice';
+  | 'email_changed_notice'
+  | 'welcome'
+  | 'admin_campaign';
 
 export interface BrevoSendResult {
   ok: boolean;
@@ -25,14 +33,14 @@ export interface BrevoSendResult {
   userMessage?: string;
 }
 
-function getSiteUrl(): string {
+export function getZonoSiteUrl(): string {
   const raw =
     process.env.NEXT_PUBLIC_SITE_URL ||
     (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://zono-eight.vercel.app');
   return raw.startsWith('http') ? raw.replace(/\/+$/, '') : `https://${raw.replace(/\/+$/, '')}`;
 }
 
-function escapeHtml(str: string): string {
+export function escapeEmailHtml(str: string): string {
   return String(str || '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -40,36 +48,102 @@ function escapeHtml(str: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function buildBrandedHtml(params: {
-  title: string;
-  greetingName?: string;
-  lead: string;
-  otp?: string;
-  note: string;
-  footerNote: string;
-}): string {
-  const siteUrl = getSiteUrl();
-  const logoUrl = `${siteUrl}/icon-v2-192.png`;
-  const greeting = params.greetingName
-    ? `Hi ${escapeHtml(params.greetingName)},`
-    : 'Hello,';
+export function getEmailAuthReadiness() {
+  const siteUrl = getZonoSiteUrl();
+  const senderEmail = (process.env.BREVO_SENDER_EMAIL?.trim() || 'zonosecurity@gmail.com').toLowerCase();
+  const senderName = process.env.BREVO_SENDER_NAME?.trim() || 'ZONO';
+  const senderDomain = senderEmail.split('@')[1] || '';
+  const isFreeMailbox = ['gmail.com', 'googlemail.com', 'yahoo.com', 'outlook.com', 'hotmail.com'].includes(
+    senderDomain
+  );
+  const bimiSvgUrl = `${siteUrl}/bimi/zono-bimi.svg`;
+  const vmcCertUrl = process.env.BIMI_VMC_CERT_URL?.trim() || '';
+  const dmarcPolicy = process.env.EMAIL_DMARC_POLICY?.trim() || 'none';
+  const spfReady = process.env.EMAIL_SPF_VERIFIED === 'true';
+  const dkimReady = process.env.EMAIL_DKIM_VERIFIED === 'true';
+  const dmarcEnforced = ['quarantine', 'reject'].includes(dmarcPolicy.toLowerCase());
+  const canDisplayGmailAvatar = Boolean(!isFreeMailbox && spfReady && dkimReady && dmarcEnforced && vmcCertUrl);
 
-  const otpSection = params.otp
-    ? `
-      <div style="margin: 24px 0; text-align: center;">
-        <div style="display: inline-block; background-color: #073D2E; border: 1px solid #21C063; border-radius: 16px; padding: 18px 28px;">
-          <div style="font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #94E2B5; margin-bottom: 6px; font-weight: 700;">
-            One-Time Verification Code
+  return {
+    senderName,
+    senderEmail,
+    senderDomain,
+    isFreeMailbox,
+    canDisplayGmailAvatar,
+    bimiSvgUrl,
+    hasBrevoApiKey: Boolean(process.env.BREVO_API_KEY?.trim()),
+    hasWebhookSecret: Boolean(process.env.BREVO_WEBHOOK_SECRET?.trim()),
+    spfReady: !isFreeMailbox && spfReady,
+    dkimReady: !isFreeMailbox && dkimReady,
+    dmarcEnforced: !isFreeMailbox && dmarcEnforced,
+    hasVmcOrCmc: Boolean(vmcCertUrl),
+    recommendedDnsRecords: {
+      spf: 'v=spf1 include:spf.brevo.com ~all',
+      dmarc: `v=DMARC1; p=quarantine; pct=100; rua=mailto:dmarc@${isFreeMailbox ? 'yourdomain.com' : senderDomain}`,
+      bimi: vmcCertUrl
+        ? `default._bimi.${isFreeMailbox ? 'yourdomain.com' : senderDomain} TXT "v=BIMI1; l=${bimiSvgUrl}; a=${vmcCertUrl};"`
+        : `default._bimi.${isFreeMailbox ? 'yourdomain.com' : senderDomain} TXT "v=BIMI1; l=${bimiSvgUrl}; a=https://yourdomain.com/bimi/vmc.pem;"`,
+    },
+    limitationReason: isFreeMailbox
+      ? 'Emails currently send from zonosecurity@gmail.com. Gmail BIMI inbox sender avatars only work with an authenticated custom domain (SPF + DKIM + DMARC p=quarantine/reject + BIMI TXT + VMC/CMC certificate), never @gmail.com senders.'
+      : !canDisplayGmailAvatar
+      ? 'Custom domain detected; complete SPF, DKIM, enforcing DMARC (quarantine/reject), BIMI DNS TXT, and a VMC/CMC certificate for Gmail inbox avatar display.'
+      : 'Custom domain + BIMI configured cleanly.',
+  };
+}
+
+export function buildRosewoodEmailFrame(params: {
+  heading: string;
+  bodyInnerHtml: string;
+  otp?: string;
+  securityNote?: string;
+  ctaText?: string;
+  ctaUrl?: string;
+  footerLabel?: string;
+  unsubscribeUrl?: string;
+}): string {
+  const siteUrl = getZonoSiteUrl();
+  const logoUrl = `${siteUrl}/icon-v2-192.png`;
+  const safeCtaUrl = validateSafeCtaUrl(params.ctaUrl, siteUrl);
+
+  const otpBlock = params.otp
+    ? `<div style="margin:24px 0;text-align:center;">
+        <div style="display:inline-block;background:linear-gradient(135deg,#6A1B38 0%,#9A2B51 100%);border:1px solid #B76E79;border-radius:18px;padding:18px 30px;box-shadow:0 8px 20px rgba(106,27,56,0.18);">
+          <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#F8DCE2;margin-bottom:6px;font-weight:700;">
+            Verification Code
           </div>
-          <div style="font-family: 'Courier New', Courier, monospace; font-size: 34px; font-weight: 800; letter-spacing: 8px; color: #F7F4ED; line-height: 1.1;">
-            ${escapeHtml(params.otp)}
+          <div style="font-family:'Courier New',Courier,monospace;font-size:34px;font-weight:800;letter-spacing:8px;color:#FDF7F2;line-height:1.1;">
+            ${escapeEmailHtml(params.otp)}
           </div>
         </div>
-        <p style="margin: 12px 0 0; font-size: 12px; color: #586862; font-weight: 600;">
-          This code expires in <strong>5 minutes</strong>.
+        <p style="margin:12px 0 0;font-size:12px;color:#7B636F;font-weight:600;">
+          Expires in <strong>5 minutes</strong> · Keep this code strictly private.
         </p>
-      </div>
-    `
+      </div>`
+    : '';
+
+  const ctaBlock =
+    params.ctaText && safeCtaUrl
+      ? `<div style="margin:26px 0 18px;text-align:center;">
+          <a href="${escapeEmailHtml(safeCtaUrl)}" target="_blank" rel="noopener noreferrer"
+             style="display:inline-block;padding:13px 30px;border-radius:9999px;background:linear-gradient(180deg,#9E2A50 0%,#6D1432 100%);background-color:#743B50;color:#FDF7F2;font-size:14px;font-weight:700;text-decoration:none;letter-spacing:0.3px;box-shadow:0 6px 16px rgba(109,20,50,0.28);">
+            ${escapeEmailHtml(params.ctaText)}
+          </a>
+        </div>`
+      : '';
+
+  const noteBlock = params.securityNote
+    ? `<div style="margin-top:22px;padding:14px 16px;background-color:#F4E4E7;border-left:3px solid #8E2C4D;border-radius:10px;font-size:12px;color:#4D2434;line-height:1.55;">
+        <strong>Security Notice:</strong> ${escapeEmailHtml(params.securityNote)}
+      </div>`
+    : '';
+
+  const unsubBlock = params.unsubscribeUrl
+    ? `<div style="margin-top:8px;">
+        <a href="${escapeEmailHtml(params.unsubscribeUrl)}" style="color:#8E6A77;text-decoration:underline;font-size:11px;">
+          Unsubscribe from ZONO updates &amp; announcements
+        </a>
+      </div>`
     : '';
 
   return `<!DOCTYPE html>
@@ -77,43 +151,39 @@ function buildBrandedHtml(params: {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${escapeHtml(params.title)}</title>
+  <title>${escapeEmailHtml(params.heading)}</title>
 </head>
-<body style="margin: 0; padding: 0; background-color: #F7F4ED; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #182420;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #F7F4ED; padding: 28px 14px;">
+<body style="margin:0;padding:0;background-color:#FDF7F2;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#30242B;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#FDF7F2;padding:24px 12px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width: 520px; background-color: #FFFCF7; border: 1px solid #E3E0D8; border-radius: 20px; overflow: hidden;">
-          <!-- Header -->
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background-color:#FFFCF9;border:1px solid #EACFC2;border-radius:24px;overflow:hidden;box-shadow:0 12px 32px rgba(95,45,64,0.09);">
+          <!-- Official Rosewood ZONO Header -->
           <tr>
-            <td style="background-color: #071A14; padding: 20px 24px; text-align: center; border-bottom: 2px solid #21C063;">
-              <img src="${logoUrl}" alt="ZONO" width="44" height="44" style="display: inline-block; border-radius: 12px; vertical-align: middle; margin-right: 10px;" />
-              <span style="font-size: 22px; font-weight: 900; letter-spacing: 2px; color: #F7F4ED; vertical-align: middle;">ZONO</span>
+            <td style="background:linear-gradient(135deg,#5F2D40 0%,#8E2C4D 100%);background-color:#743B50;padding:24px 24px 20px;text-align:center;">
+              <img src="${logoUrl}" alt="ZONO" width="48" height="48" style="display:block;margin:0 auto 10px;border-radius:12px;border:1px solid rgba(255,255,255,0.28);" />
+              <div style="font-size:22px;font-weight:900;letter-spacing:3px;color:#FDF7F2;line-height:1.1;">ZONO</div>
+              <div style="margin-top:4px;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#F4D8DF;">A Little World, Just For Two. ♡</div>
             </td>
           </tr>
-          <!-- Body -->
+          <!-- Main Body -->
           <tr>
-            <td style="padding: 28px 26px;">
-              <h1 style="margin: 0 0 12px; font-size: 20px; font-weight: 800; color: #073D2E; line-height: 1.3;">
-                ${escapeHtml(params.title)}
-              </h1>
-              <p style="margin: 0 0 12px; font-size: 14px; color: #182420; line-height: 1.6;">
-                ${greeting}
-              </p>
-              <p style="margin: 0; font-size: 14px; color: #182420; line-height: 1.6;">
-                ${escapeHtml(params.lead)}
-              </p>
-              ${otpSection}
-              <div style="margin-top: 20px; padding: 14px 16px; background-color: #EFEAE2; border-left: 3px solid #21C063; border-radius: 10px; font-size: 12px; color: #182420; line-height: 1.5;">
-                <strong>Security Notice:</strong> ${escapeHtml(params.note)} Never share this code with anyone, including anyone claiming to be from ZONO.
+            <td style="padding:28px 24px 24px;font-size:14.5px;line-height:1.68;color:#30242B;">
+              ${params.bodyInnerHtml}
+              ${otpBlock}
+              ${ctaBlock}
+              ${noteBlock}
+            </td>
+          </tr>
+          <!-- Official Footer -->
+          <tr>
+            <td style="background-color:#F8EDE9;padding:18px 24px;border-top:1px solid #EACFC2;text-align:center;font-size:11.5px;color:#7B636F;line-height:1.6;">
+              <div style="font-weight:700;color:#743B50;">Two Hearts. One Universe. ♡</div>
+              <div style="margin-top:4px;">
+                ${escapeEmailHtml(params.footerLabel || 'Official ZONO Communication')} ·
+                <a href="${escapeEmailHtml(siteUrl)}" style="color:#8E2C4D;text-decoration:none;font-weight:600;">zono-eight.vercel.app</a>
               </div>
-            </td>
-          </tr>
-          <!-- Footer -->
-          <tr>
-            <td style="background-color: #FAF7F0; padding: 16px 24px; border-top: 1px solid #E3E0D8; text-align: center; font-size: 11px; color: #66736D;">
-              ${escapeHtml(params.footerNote)}<br />
-              ZONO Private Messaging · Automated security notification
+              ${unsubBlock}
             </td>
           </tr>
         </table>
@@ -124,27 +194,82 @@ function buildBrandedHtml(params: {
 </html>`;
 }
 
+export function buildWelcomeFeatureCardsHtml(): string {
+  const features = [
+    ['Our Universe', 'Create your own special space together and make beautiful memories.'],
+    ['Private Conversations', 'Stay connected with the person who matters most.'],
+    ['Voice & Video Calls', "Feel closer, even when you're miles apart."],
+    ['Beautiful Chat Themes', 'Personalize your conversations with beautiful romantic themes.'],
+    ['Chat Lock', 'Add an extra layer of privacy to your conversations.'],
+    ['Instant Messaging', 'Share your thoughts, feelings and everyday moments in real time.'],
+  ];
+  return features
+    .map(
+      ([title, desc]) =>
+        `<div style="margin-bottom:10px;padding:12px 14px;background-color:#FDF7F2;border:1px solid #EACFC2;border-radius:14px;">
+          <div style="font-size:13.5px;font-weight:700;color:#5F2D40;">${escapeEmailHtml(title)}</div>
+          <div style="margin-top:2px;font-size:13px;color:#5A434D;line-height:1.5;">${escapeEmailHtml(desc)}</div>
+        </div>`
+    )
+    .join('');
+}
+
 export function buildZonoEmailPayload(params: {
   purpose: EmailPurpose;
   recipientName?: string;
   otp?: string;
 }): { subject: string; htmlContent: string; textContent: string } {
   const { purpose, recipientName, otp } = params;
-  const greeting = recipientName ? `Hi ${recipientName},\n\n` : '';
+  const siteUrl = getZonoSiteUrl();
+  const firstName = (recipientName || '').trim().split(/\s+/)[0] || 'there';
+  const greetingLine = recipientName ? `Hi ${escapeEmailHtml(firstName)},` : 'Hello,';
+  const textGreeting = recipientName ? `Hi ${firstName},\n\n` : 'Hello,\n\n';
+
+  if (purpose === 'welcome') {
+    const subject = 'Welcome to ZONO — Your Little World for Two ♡';
+    const bodyInnerHtml = `
+      <p style="margin:0 0 12px;font-weight:600;">Hi ${escapeEmailHtml(firstName)},</p>
+      <p style="margin:0 0 10px;font-size:18px;font-weight:800;color:#743B50;">Welcome to ZONO! ♡</p>
+      <p style="margin:0 0 10px;">We&apos;re so happy to have you here.</p>
+      <p style="margin:0 0 18px;">ZONO is your little world for meaningful conversations, beautiful connections and unforgettable moments with someone special.</p>
+      <p style="margin:0 0 12px;font-weight:700;color:#5F2D40;">Discover everything waiting for you:</p>
+      ${buildWelcomeFeatureCardsHtml()}
+      <p style="margin:18px 0 0;font-weight:600;color:#5F2D40;">Your little world is waiting for you.</p>
+      <p style="margin:14px 0 0;">We hope you enjoy every moment of your journey with us.</p>
+      <p style="margin:14px 0 0;font-weight:700;color:#743B50;">Two Hearts. One Universe. ♡</p>
+      <p style="margin:10px 0 0;">With love,<br/><strong>Team ZONO</strong></p>
+    `;
+    const textContent = `Hi ${firstName},\n\nWelcome to ZONO! ♡\n\nWe're so happy to have you here.\nZONO is your little world for meaningful conversations, beautiful connections and unforgettable moments with someone special.\n\nDiscover everything waiting for you:\n- Our Universe: Create your own special space together and make beautiful memories.\n- Private Conversations: Stay connected with the person who matters most.\n- Voice & Video Calls: Feel closer, even when you're miles apart.\n- Beautiful Chat Themes: Personalize your conversations with beautiful romantic themes.\n- Chat Lock: Add an extra layer of privacy to your conversations.\n- Instant Messaging: Share your thoughts, feelings and everyday moments in real time.\n\nYour little world is waiting for you.\nExplore ZONO: ${siteUrl}/dashboard\n\nWe hope you enjoy every moment of your journey with us.\n\nTwo Hearts. One Universe. ♡\nWith love,\nTeam ZONO`;
+
+    return {
+      subject,
+      htmlContent: buildRosewoodEmailFrame({
+        heading: subject,
+        bodyInnerHtml,
+        ctaText: 'Explore ZONO',
+        ctaUrl: `${siteUrl}/dashboard`,
+        footerLabel: 'Official Welcome from Team ZONO',
+      }),
+      textContent,
+    };
+  }
 
   if (purpose === 'register') {
     const subject = 'ZONO — Verify Your Email';
     return {
       subject,
-      htmlContent: buildBrandedHtml({
-        title: 'Verify Your Email Address',
-        greetingName: recipientName,
-        lead: 'Enter the 6-digit verification code below to verify your email and activate your private ZONO account.',
+      htmlContent: buildRosewoodEmailFrame({
+        heading: 'Verify Your Email Address',
+        bodyInnerHtml: `
+          <h1 style="margin:0 0 12px;font-size:20px;font-weight:800;color:#5F2D40;">Verify Your Email Address</h1>
+          <p style="margin:0 0 10px;">${greetingLine}</p>
+          <p style="margin:0;">Enter the 6-digit verification code below to verify your email and activate your private ZONO account.</p>
+        `,
         otp,
-        note: 'If you did not create a ZONO account, please ignore this email.',
-        footerNote: 'Thank you for choosing ZONO.',
+        securityNote: 'If you did not create a ZONO account, please ignore this email. Never share this code with anyone.',
+        footerLabel: 'Thank you for choosing ZONO',
       }),
-      textContent: `${greeting}Your ZONO registration verification code is: ${otp}\n\nThis code expires in 5 minutes. Never share this code with anyone.\nIf you did not try to register on ZONO, ignore this email.`,
+      textContent: `${textGreeting}Your ZONO registration verification code is: ${otp}\n\nThis code expires in 5 minutes. Never share this code with anyone.\nIf you did not try to register on ZONO, ignore this email.`,
     };
   }
 
@@ -152,15 +277,18 @@ export function buildZonoEmailPayload(params: {
     const subject = 'ZONO — Reset Your Password';
     return {
       subject,
-      htmlContent: buildBrandedHtml({
-        title: 'Reset Your ZONO Password',
-        greetingName: recipientName,
-        lead: 'Use the 6-digit security code below to verify your identity and set a new password for your ZONO account.',
+      htmlContent: buildRosewoodEmailFrame({
+        heading: 'Reset Your ZONO Password',
+        bodyInnerHtml: `
+          <h1 style="margin:0 0 12px;font-size:20px;font-weight:800;color:#5F2D40;">Reset Your ZONO Password</h1>
+          <p style="margin:0 0 10px;">${greetingLine}</p>
+          <p style="margin:0;">Use the 6-digit security code below to verify your identity and set a new password for your ZONO account.</p>
+        `,
         otp,
-        note: 'If you did not request a password reset, someone may have entered your mobile number. Your account remains safe unless this code is shared.',
-        footerNote: 'ZONO Account Recovery',
+        securityNote: 'If you did not request a password reset, your account remains safe unless this code is shared.',
+        footerLabel: 'ZONO Account Recovery',
       }),
-      textContent: `${greeting}Your ZONO password reset code is: ${otp}\n\nThis code expires in 5 minutes. Never share this code with anyone.\nIf you did not request a password reset, please ignore this message.`,
+      textContent: `${textGreeting}Your ZONO password reset code is: ${otp}\n\nThis code expires in 5 minutes. Never share this code with anyone.\nIf you did not request a password reset, please ignore this message.`,
     };
   }
 
@@ -168,15 +296,18 @@ export function buildZonoEmailPayload(params: {
     const subject = 'ZONO — Verify Your New Email';
     return {
       subject,
-      htmlContent: buildBrandedHtml({
-        title: 'Verify Your Email Address',
-        greetingName: recipientName,
-        lead: 'Enter the 6-digit code below inside your ZONO settings to verify and link this email address to your account.',
+      htmlContent: buildRosewoodEmailFrame({
+        heading: 'Verify Your Email Address',
+        bodyInnerHtml: `
+          <h1 style="margin:0 0 12px;font-size:20px;font-weight:800;color:#5F2D40;">Verify Your Email Address</h1>
+          <p style="margin:0 0 10px;">${greetingLine}</p>
+          <p style="margin:0;">Enter the 6-digit code below inside your ZONO settings to verify and link this email address to your account.</p>
+        `,
         otp,
-        note: 'If you did not initiate an email verification or update in ZONO Settings, secure your account immediately by changing your password.',
-        footerNote: 'ZONO Account Security',
+        securityNote: 'If you did not initiate an email verification in ZONO Settings, secure your account immediately by changing your password.',
+        footerLabel: 'ZONO Account Security',
       }),
-      textContent: `${greeting}Your ZONO email verification code is: ${otp}\n\nThis code expires in 5 minutes. Never share this code with anyone.`,
+      textContent: `${textGreeting}Your ZONO email verification code is: ${otp}\n\nThis code expires in 5 minutes. Never share this code with anyone.`,
     };
   }
 
@@ -184,38 +315,48 @@ export function buildZonoEmailPayload(params: {
     const subject = 'ZONO — Security Notice: Email Address Changed';
     return {
       subject,
-      htmlContent: buildBrandedHtml({
-        title: 'Your Recovery Email Was Updated',
-        greetingName: recipientName,
-        lead: 'Your verified recovery email address on ZONO was recently updated to a new verified email address.',
-        note: 'If you made this change, no further action is needed. If you did not authorize this update, log into ZONO immediately and update your password.',
-        footerNote: 'ZONO Security Alert',
+      htmlContent: buildRosewoodEmailFrame({
+        heading: 'Your Recovery Email Was Updated',
+        bodyInnerHtml: `
+          <h1 style="margin:0 0 12px;font-size:20px;font-weight:800;color:#5F2D40;">Your Recovery Email Was Updated</h1>
+          <p style="margin:0 0 10px;">${greetingLine}</p>
+          <p style="margin:0;">Your verified recovery email address on ZONO was recently updated to a new verified email address.</p>
+        `,
+        securityNote: 'If you made this change, no action is needed. If you did not authorize this update, log into ZONO immediately and change your password.',
+        ctaText: 'Review Account Security',
+        ctaUrl: `${siteUrl}/settings/account`,
+        footerLabel: 'ZONO Security Alert',
       }),
-      textContent: `${greeting}Your verified ZONO email address was updated. If you did not make this change, sign in and change your password immediately.`,
+      textContent: `${textGreeting}Your verified ZONO email address was updated. If you did not make this change, sign in and change your password immediately.`,
     };
   }
 
-  // password_changed
   const subject = 'ZONO — Your Password Has Been Changed';
   return {
     subject,
-    htmlContent: buildBrandedHtml({
-      title: 'Your ZONO Password Has Been Changed',
-      greetingName: recipientName,
-      lead: 'Your ZONO account password was changed successfully, and active sessions across your devices were signed out for protection.',
-      note: 'If you did not authorize this password change, contact ZONO support and regain access immediately.',
-      footerNote: 'ZONO Security Alert',
+    htmlContent: buildRosewoodEmailFrame({
+      heading: 'Your ZONO Password Has Been Changed',
+      bodyInnerHtml: `
+        <h1 style="margin:0 0 12px;font-size:20px;font-weight:800;color:#5F2D40;">Your ZONO Password Has Been Changed</h1>
+        <p style="margin:0 0 10px;">${greetingLine}</p>
+        <p style="margin:0;">Your ZONO account password was changed successfully, and active sessions across your devices were signed out for protection.</p>
+      `,
+      securityNote: 'If you did not authorize this password change, contact ZONO support and regain access immediately.',
+      ctaText: 'Sign In to ZONO',
+      ctaUrl: `${siteUrl}/login`,
+      footerLabel: 'ZONO Security Alert',
     }),
-    textContent: `${greeting}Your ZONO password was changed successfully and existing sessions across devices were signed out.\nIf you did not make this change, regain access immediately.`,
+    textContent: `${textGreeting}Your ZONO password was changed successfully and existing sessions across devices were signed out.\nIf you did not make this change, regain access immediately.`,
   };
 }
 
-async function logEmailDelivery(entry: {
+export async function logEmailDelivery(entry: {
   purpose: string;
   recipientEmail: string;
   messageId?: string | null;
   status: string;
   errorMessage?: string | null;
+  campaignId?: string | null;
 }) {
   const row = {
     purpose: entry.purpose,
@@ -223,6 +364,7 @@ async function logEmailDelivery(entry: {
     message_id: entry.messageId || null,
     status: entry.status,
     error_message: entry.errorMessage || null,
+    campaign_id: entry.campaignId || null,
     created_at: new Date().toISOString(),
   };
 
@@ -234,7 +376,7 @@ async function logEmailDelivery(entry: {
   try {
     const { data } = await supabaseAdmin.storage.from(LOGS_BUCKET).download(EMAIL_LOGS_OBJECT);
     const existing = data ? (JSON.parse(await data.text()) as any[]) : [];
-    const next = [row, ...existing].slice(0, 300);
+    const next = [row, ...existing].slice(0, 500);
     await supabaseAdmin.storage
       .from(LOGS_BUCKET)
       .upload(EMAIL_LOGS_OBJECT, Buffer.from(JSON.stringify(next), 'utf8'), {
@@ -243,6 +385,26 @@ async function logEmailDelivery(entry: {
         cacheControl: '0',
       });
   } catch {}
+}
+
+export async function listEmailDeliveryLogs(limit = 300): Promise<any[]> {
+  try {
+    const { data, error } = await supabaseAdmin
+      .from('email_delivery_logs')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(limit);
+    if (!error && Array.isArray(data) && data.length > 0) return data;
+  } catch {}
+
+  try {
+    const { data } = await supabaseAdmin.storage.from(LOGS_BUCKET).download(EMAIL_LOGS_OBJECT);
+    if (!data) return [];
+    const list = JSON.parse(await data.text()) as any[];
+    return Array.isArray(list) ? list.slice(0, limit) : [];
+  } catch {
+    return [];
+  }
 }
 
 function mapBrevoErrorMessage(status: number, bodyText: string): string {
@@ -259,18 +421,18 @@ function mapBrevoErrorMessage(status: number, bodyText: string): string {
   if (status === 400 || lower.includes('invalid') || lower.includes('bounce')) {
     return 'This email address could not receive our message. Please check the spelling.';
   }
-  return 'Unable to send verification email right now. Please try again shortly.';
+  return 'Unable to send email right now. Please try again shortly.';
 }
 
-/**
- * Sends a transactional email via Brevo HTTP v3 API without simulating success.
- * Retries carefully once only on transient 429/5xx/network errors.
- */
-export async function sendBrevoTransactionalEmail(params: {
+async function sendRawBrevoRequest(params: {
   toEmail: string;
   toName?: string;
-  purpose: EmailPurpose;
-  otp?: string;
+  subject: string;
+  htmlContent: string;
+  textContent: string;
+  purpose: string;
+  campaignId?: string;
+  headers?: Record<string, string>;
 }): Promise<BrevoSendResult> {
   const apiKey = process.env.BREVO_API_KEY?.trim();
   const senderEmail = process.env.BREVO_SENDER_EMAIL?.trim() || 'zonosecurity@gmail.com';
@@ -281,23 +443,23 @@ export async function sendBrevoTransactionalEmail(params: {
       ok: false,
       statusCode: 500,
       error: 'Missing BREVO_API_KEY configuration',
-      userMessage: 'Email verification service is temporarily unavailable.',
+      userMessage: 'Email service is temporarily unavailable.',
     };
   }
 
-  const { subject, htmlContent, textContent } = buildZonoEmailPayload({
-    purpose: params.purpose,
-    recipientName: params.toName,
-    otp: params.otp,
-  });
-
-  const payload = JSON.stringify({
+  const bodyObj: Record<string, any> = {
     sender: { name: senderName, email: senderEmail },
     to: [{ email: params.toEmail, name: params.toName || 'ZONO User' }],
-    subject,
-    htmlContent,
-    textContent,
-  });
+    subject: params.subject,
+    htmlContent: params.htmlContent,
+    textContent: params.textContent,
+    tags: [params.purpose],
+  };
+  if (params.headers && Object.keys(params.headers).length > 0) {
+    bodyObj.headers = params.headers;
+  }
+
+  const payload = JSON.stringify(bodyObj);
 
   const attemptSend = (): Promise<{ status: number; body: string }> => {
     return new Promise((resolve, reject) => {
@@ -355,13 +517,13 @@ export async function sendBrevoTransactionalEmail(params: {
           recipientEmail: params.toEmail,
           messageId,
           status: 'accepted',
+          campaignId: params.campaignId,
         });
         return { ok: true, messageId: messageId || undefined, statusCode: status };
       }
 
-      // Only retry transient server/rate-limit errors; never retry auth/validation failures
       if (attempt === 0 && (status >= 500 || status === 429)) {
-        await new Promise((r) => setTimeout(r, 400));
+        await new Promise((r) => setTimeout(r, 450));
         continue;
       }
       break;
@@ -369,7 +531,7 @@ export async function sendBrevoTransactionalEmail(params: {
       status = 503;
       body = err?.message || 'Network timeout calling Brevo';
       if (attempt === 0) {
-        await new Promise((r) => setTimeout(r, 400));
+        await new Promise((r) => setTimeout(r, 450));
         continue;
       }
     }
@@ -380,6 +542,7 @@ export async function sendBrevoTransactionalEmail(params: {
     recipientEmail: params.toEmail,
     status: `failed_${status}`,
     errorMessage: body.slice(0, 300),
+    campaignId: params.campaignId,
   });
 
   return {
@@ -388,4 +551,75 @@ export async function sendBrevoTransactionalEmail(params: {
     error: body,
     userMessage: mapBrevoErrorMessage(status, body),
   };
+}
+
+export async function sendBrevoTransactionalEmail(params: {
+  toEmail: string;
+  toName?: string;
+  purpose: Exclude<EmailPurpose, 'admin_campaign'>;
+  otp?: string;
+}): Promise<BrevoSendResult> {
+  const { subject, htmlContent, textContent } = buildZonoEmailPayload({
+    purpose: params.purpose,
+    recipientName: params.toName,
+    otp: params.otp,
+  });
+
+  return sendRawBrevoRequest({
+    toEmail: params.toEmail,
+    toName: params.toName,
+    subject,
+    htmlContent,
+    textContent,
+    purpose: params.purpose,
+  });
+}
+
+export async function sendZonoOfficialCampaignEmail(params: {
+  toEmail: string;
+  toName?: string;
+  subject: string;
+  rawBodyHtml: string;
+  ctaText?: string;
+  ctaUrl?: string;
+  unsubscribeUrl?: string;
+  isPromotional?: boolean;
+  campaignId?: string;
+}): Promise<BrevoSendResult> {
+  const siteUrl = getZonoSiteUrl();
+  const tokenizedSubject = applyTemplateTokens(params.subject, { fullName: params.toName });
+  const tokenizedBody = applyTemplateTokens(params.rawBodyHtml, { fullName: params.toName });
+  const sanitizedBody = sanitizeEmailHtml(tokenizedBody);
+  const safeCtaUrl = validateSafeCtaUrl(params.ctaUrl, siteUrl) || undefined;
+  const htmlContent = buildRosewoodEmailFrame({
+    heading: tokenizedSubject,
+    bodyInnerHtml: sanitizedBody,
+    ctaText: params.ctaText?.trim() || undefined,
+    ctaUrl: safeCtaUrl,
+    footerLabel: 'Official ZONO Communication',
+    unsubscribeUrl: params.isPromotional ? params.unsubscribeUrl : undefined,
+  });
+  const plainCta = params.ctaText && safeCtaUrl ? `\n\n${params.ctaText}: ${safeCtaUrl}` : '';
+  const plainUnsub =
+    params.isPromotional && params.unsubscribeUrl
+      ? `\n\nUnsubscribe from ZONO updates: ${params.unsubscribeUrl}`
+      : '';
+  const textContent = `${htmlToPlainText(sanitizedBody)}${plainCta}\n\nTwo Hearts. One Universe. ♡\nTeam ZONO${plainUnsub}`;
+
+  const headers: Record<string, string> = {};
+  if (params.isPromotional && params.unsubscribeUrl) {
+    headers['List-Unsubscribe'] = `<${params.unsubscribeUrl}>`;
+    headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
+  }
+
+  return sendRawBrevoRequest({
+    toEmail: params.toEmail,
+    toName: params.toName,
+    subject: tokenizedSubject,
+    htmlContent,
+    textContent,
+    purpose: 'admin_campaign',
+    campaignId: params.campaignId,
+    headers,
+  });
 }

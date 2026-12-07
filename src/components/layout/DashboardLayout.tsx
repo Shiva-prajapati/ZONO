@@ -1,15 +1,16 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import '@/styles/chat.css';
 import { usePathname, useRouter } from 'next/navigation';
-import { Home, Search, MessageCircle, User } from 'lucide-react';
+import { Home, Search, MessageCircle, User, X } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { Header } from '@/components/layout/Header';
 import { OurUniverseHeartIcon } from '@/components/universe/UniverseIcons';
 import { useAuth } from '@/lib/auth-context';
+import { authFetch } from '@/lib/api-fetch';
 import { useConversations } from '@/lib/use-chat-queries';
 import { bindAudioUnlockOnce } from '@/lib/notification-sound';
 import { syncGrantedPushSubscription } from '@/lib/push-client';
@@ -42,6 +43,29 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     soundEnabled: settings.sound_enabled,
     vibrationEnabled: settings.vibration_enabled,
   });
+
+  const [officialAlert, setOfficialAlert] = useState<{
+    id: string;
+    title: string;
+    message: string;
+    ctaPath: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (isLoading || !currentUser?.id || userRole !== 'user') return;
+    let active = true;
+    authFetch('/api/notifications/official')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active || !data?.notifications) return;
+        const firstUnread = data.notifications.find((n: any) => !n.read);
+        setOfficialAlert(firstUnread || null);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isLoading, currentUser?.id, userRole]);
 
   const totalUnread = conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0);
 
@@ -207,6 +231,46 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             );
           })}
         </nav>
+      )}
+
+      {/* Official ZONO Admin Announcement Banner (in-app delivery without modifying personal chat alerts) */}
+      {!isInActiveChat && officialAlert && (
+        <div className="fixed top-3 inset-x-3 sm:left-auto sm:right-4 sm:w-80 z-40 rounded-2xl bg-zono-surface/95 border border-[#743B50]/35 dark:border-[#B76E79]/40 backdrop-blur-xl shadow-xl p-3 flex items-start gap-2.5 safe-top">
+          <img src="/icon-v2-192.png" alt="ZONO" className="w-9 h-9 rounded-xl shrink-0" />
+          <div
+            onClick={() => {
+              const target = officialAlert.ctaPath || '/dashboard';
+              const id = officialAlert.id;
+              setOfficialAlert(null);
+              authFetch('/api/notifications/official', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ notificationId: id }),
+              }).catch(() => {});
+              router.push(target);
+            }}
+            className="flex-1 min-w-0 cursor-pointer"
+          >
+            <div className="text-xs font-bold text-zono-ink truncate">{officialAlert.title}</div>
+            <p className="text-[11px] text-zono-muted line-clamp-2 mt-0.5">{officialAlert.message}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const id = officialAlert.id;
+              setOfficialAlert(null);
+              authFetch('/api/notifications/official', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ notificationId: id, dismiss: true }),
+              }).catch(() => {});
+            }}
+            className="p-1 rounded-full text-zono-muted hover:text-zono-ink shrink-0"
+            aria-label="Dismiss announcement"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
       )}
 
       {/* Security prompt for existing users without a verified recovery email */}

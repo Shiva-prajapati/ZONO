@@ -2,9 +2,10 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Bell, Volume2, Smartphone, EyeOff, CheckCircle, AlertCircle, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Bell, Volume2, Smartphone, EyeOff, CheckCircle, AlertCircle, RefreshCw, Mail } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useAuth } from '@/lib/auth-context';
+import { authFetch } from '@/lib/api-fetch';
 import {
   getWebPushSupport,
   PushSupportState,
@@ -22,6 +23,18 @@ export default function NotificationSettingsPage() {
   const [supportState, setSupportState] = useState<PushSupportState>('supported');
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [subscribing, setSubscribing] = useState(false);
+  const [emailAnnouncements, setEmailAnnouncements] = useState(true);
+
+  useEffect(() => {
+    authFetch('/api/account/communication-preferences')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && typeof d.announcements === 'boolean') {
+          setEmailAnnouncements(d.announcements);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     let permStatusObj: PermissionStatus | null = null;
@@ -293,6 +306,36 @@ export default function NotificationSettingsPage() {
                 type="checkbox"
                 checked={settings.vibration_enabled}
                 onChange={(e) => updateSettings({ vibration_enabled: e.target.checked })}
+                className="sr-only peer"
+              />
+              <div className="w-11 h-6 bg-[#EACFC2] dark:bg-[#383039] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#743B50] dark:peer-checked:bg-[#B76E79]"></div>
+            </label>
+          </div>
+
+          {/* Product Announcements & Official Updates Opt-In */}
+          <div className="flex items-center justify-between gap-4 pt-6">
+            <div className="space-y-0.5">
+              <div className="font-bold text-sm text-zono-ink flex items-center gap-2">
+                <Mail className="w-4 h-4 text-zono-neonPink" />
+                <span>Product Updates &amp; Announcements</span>
+              </div>
+              <p className="text-xs text-zono-muted">
+                Receive occasional ZONO feature updates and Our Universe announcements by email. Essential security &amp; OTP emails remain active.
+              </p>
+            </div>
+            <label className="relative inline-flex items-center cursor-pointer shrink-0">
+              <input
+                type="checkbox"
+                checked={emailAnnouncements}
+                onChange={async (e) => {
+                  const next = e.target.checked;
+                  setEmailAnnouncements(next);
+                  await authFetch('/api/account/communication-preferences', {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ announcements: next }),
+                  }).catch(() => {});
+                }}
                 className="sr-only peer"
               />
               <div className="w-11 h-6 bg-[#EACFC2] dark:bg-[#383039] rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#743B50] dark:peer-checked:bg-[#B76E79]"></div>

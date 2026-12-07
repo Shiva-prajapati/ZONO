@@ -8,6 +8,7 @@ import {
   verifyAndConsumeOtp,
 } from '@/lib/otp-service';
 import { broadcastAdminSync, pushAdminAlert } from '@/lib/admin-store';
+import { sendBrevoTransactionalEmail } from '@/lib/brevo-email';
 
 export const dynamic = 'force-dynamic';
 
@@ -147,6 +148,33 @@ export async function POST(request: Request) {
         message: `${fullName} registered and verified their email.`,
       }).catch(() => null),
     ]);
+
+    // Automatic single Welcome email strictly for newly verified accounts (never blocks registration)
+    try {
+      const alreadySent = Boolean((created.user.app_metadata as any)?.welcome_email_sent_at);
+      if (!alreadySent && verifiedEmail) {
+        const welcomeRes = await sendBrevoTransactionalEmail({
+          toEmail: verifiedEmail,
+          toName: fullName,
+          purpose: 'welcome',
+        });
+        if (welcomeRes.ok) {
+          await supabaseAdmin.auth.admin
+            .updateUserById(userId, {
+              app_metadata: {
+                ...(created.user.app_metadata || {}),
+                role: 'user',
+                suspended: false,
+                email_verified: true,
+                verified_email: verifiedEmail,
+                email_verified_at: nowIso,
+                welcome_email_sent_at: new Date().toISOString(),
+              },
+            })
+            .catch(() => null);
+        }
+      }
+    } catch {}
 
     return NextResponse.json({
       success: true,
