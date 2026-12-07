@@ -5,8 +5,9 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Home,
+  Phone,
+  CircleDot,
   Search,
-  MessageCircle,
   User,
   Settings,
   LogOut,
@@ -27,9 +28,10 @@ export function Sidebar() {
   const totalUnread = conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0);
 
   const navItems = [
-    { label: 'Home', href: '/dashboard', icon: Home },
-    { label: 'My Chats', href: '/chat', icon: MessageCircle, badge: totalUnread },
+    { label: 'Home', href: '/dashboard', icon: Home, badge: totalUnread },
+    { label: 'Calls', href: '/calls', icon: Phone },
     { label: 'Our Universe', href: '/couple', icon: OurUniverseHeartIcon },
+    { label: 'Moments', href: '/moments', icon: CircleDot },
     { label: 'Search People', href: '/search', icon: Search },
     { label: 'My Profile', href: '/profile', icon: User },
     { label: 'Settings', href: '/settings', icon: Settings },

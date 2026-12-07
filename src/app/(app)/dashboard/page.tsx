@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -24,6 +25,7 @@ import {
   Settings,
   SlidersHorizontal,
   SquarePlus,
+  Trash2,
   User,
   Video,
   X,
@@ -40,11 +42,17 @@ import { usePresence } from '@/lib/presence-context';
 import { useConversations, useSearchAll } from '@/lib/use-chat-queries';
 import { useDismissibleMenu } from '@/lib/use-dismissible';
 import { chatService } from '@/lib/chat-service';
+import { authFetch } from '@/lib/api-fetch';
 import { queryKeys } from '@/lib/query-provider';
-import { idbGet } from '@/lib/local-cache';
+import { evictConversationCache, idbGet, idbSet } from '@/lib/local-cache';
 import { formatMessagePreview, parseCallLogMessage } from '@/lib/call-config';
 import { normalizeSearchInput } from '@/lib/presence-utils';
 import { Profile } from '@/types/database';
+
+const ConfirmDialog = dynamic(
+  () => import('@/components/ui/ConfirmDialog').then((m) => m.ConfirmDialog),
+  { ssr: false }
+);
 
 type FilterTab = 'all' | 'unread' | 'favourites';
 
@@ -124,6 +132,83 @@ export default function DashboardPage() {
 
   const [showNotifPanel, setShowNotifPanel] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
+
+  // Per-user non-destructive conversation clearing & long-press multi-select
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedConvIds, setSelectedConvIds] = useState<string[]>([]);
+  const [contextMenuConv, setContextMenuConv] = useState<{ id: string; name: string } | null>(null);
+  const [confirmClearIds, setConfirmClearIds] = useState<string[]>([]);
+  const [clearingChats, setClearingChats] = useState(false);
+  const [clearFeedback, setClearFeedback] = useState<string | null>(null);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
+  const suppressNextClickRef = useRef(false);
+
+  const cancelLongPress = useCallback(() => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    pointerStartRef.current = null;
+  }, []);
+
+  useEffect(() => () => cancelLongPress(), [cancelLongPress]);
+
+  const toggleSelectConversation = useCallback((convId: string) => {
+    setSelectedConvIds((prev) =>
+      prev.includes(convId) ? prev.filter((id) => id !== convId) : [...prev, convId]
+    );
+  }, []);
+
+  const exitSelectionMode = useCallback(() => {
+    setSelectionMode(false);
+    setSelectedConvIds([]);
+  }, []);
+
+  const executeClearConversations = useCallback(async () => {
+    const ids = [...confirmClearIds];
+    if (ids.length === 0 || !currentUser?.id || clearingChats) return;
+    setClearingChats(true);
+    try {
+      const res = await authFetch('/api/conversations/clear', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ conversationIds: ids }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        setClearFeedback(err.error || 'Could not clear conversation.');
+        return;
+      }
+
+      const clearedSet = new Set(ids);
+      const convKey = queryKeys.conversations(currentUser.id);
+      const prevConvs = queryClient.getQueryData<any[]>(convKey) || conversations;
+      const nextConvs = prevConvs.map((c: any) =>
+        clearedSet.has(c.id) ? { ...c, last_message: null, unread_count: 0 } : c
+      );
+      queryClient.setQueryData(convKey, nextConvs);
+      idbSet(currentUser.id, 'conversations', nextConvs).catch(() => {});
+
+      for (const id of ids) {
+        evictConversationCache(currentUser.id, id);
+        queryClient.removeQueries({ queryKey: queryKeys.messages(id) });
+      }
+      queryClient.invalidateQueries({ queryKey: convKey });
+
+      setConfirmClearIds([]);
+      setContextMenuConv(null);
+      exitSelectionMode();
+      setClearFeedback(
+        ids.length > 1
+          ? `Cleared ${ids.length} conversations from your account`
+          : 'Conversation cleared from your account'
+      );
+      setTimeout(() => setClearFeedback(null), 2800);
+    } finally {
+      setClearingChats(false);
+    }
+  }, [clearingChats, confirmClearIds, conversations, currentUser?.id, exitSelectionMode, queryClient]);
 
   const notifRef = useRef<HTMLDivElement | null>(null);
   const notifTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -507,6 +592,38 @@ export default function DashboardPage() {
 
         {/* Rounded Main Body Sheet matching Reference — sits cleanly above header edge with zero clipping */}
         <div className="relative z-10 -mt-5 flex-1 flex flex-col w-full rounded-t-[28px] bg-gradient-to-b from-[#FDF7F2] via-[#FBF1EE] to-[#F4E4E7] dark:bg-none dark:bg-[#141216] pt-4 pb-6">
+          {clearFeedback && (
+            <div className="mx-4 mb-2.5 px-3.5 py-2 rounded-2xl bg-[#743B50] text-[#FDF7F2] text-xs font-medium text-center shadow-sm">
+              {clearFeedback}
+            </div>
+          )}
+
+          {selectionMode && (
+            <div className="mx-4 mb-3 px-3.5 py-2 rounded-2xl bg-[#743B50] text-[#FDF7F2] flex items-center justify-between gap-2 shadow-md">
+              <span className="text-xs font-semibold">
+                {selectedConvIds.length} selected
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={selectedConvIds.length === 0}
+                  onClick={() => setConfirmClearIds([...selectedConvIds])}
+                  className="px-3 py-1.5 rounded-full bg-[#FDF7F2] text-[#743B50] text-xs font-bold flex items-center gap-1 disabled:opacity-45 active:scale-95 transition-transform"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Clear Selected</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={exitSelectionMode}
+                  className="px-2.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-xs font-medium"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Rounded Filter Pills: All | Unread | Favourites (16px above, 14px below) */}
           <div className="w-full pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-3.5 flex items-center gap-2 flex-wrap">
             <button
@@ -585,6 +702,8 @@ export default function DashboardPage() {
                 const att = lastMsg?.attachments?.[0];
                 const cleanPreview = formatMessagePreview(lastMsg?.content);
 
+                const isSelected = selectionMode && selectedConvIds.includes(conv.id);
+
                 return (
                   <Link
                     key={conv.id}
@@ -592,8 +711,53 @@ export default function DashboardPage() {
                     prefetch={true}
                     onMouseEnter={() => prefetchChat(conv.id, conv.is_chat_locked)}
                     onTouchStart={() => prefetchChat(conv.id, conv.is_chat_locked)}
+                    onPointerDown={(e) => {
+                      if (selectionMode || e.button === 2) return;
+                      cancelLongPress();
+                      suppressNextClickRef.current = false;
+                      pointerStartRef.current = { x: e.clientX, y: e.clientY };
+                      longPressTimerRef.current = setTimeout(() => {
+                        suppressNextClickRef.current = true;
+                        setContextMenuConv({ id: conv.id, name });
+                        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+                          try {
+                            navigator.vibrate(14);
+                          } catch {}
+                        }
+                      }, 420);
+                    }}
+                    onPointerMove={(e) => {
+                      if (!pointerStartRef.current || !longPressTimerRef.current) return;
+                      const dx = Math.abs(e.clientX - pointerStartRef.current.x);
+                      const dy = Math.abs(e.clientY - pointerStartRef.current.y);
+                      if (dx > 8 || dy > 8) cancelLongPress();
+                    }}
+                    onPointerUp={() => cancelLongPress()}
+                    onPointerCancel={() => cancelLongPress()}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      cancelLongPress();
+                      if (!selectionMode) {
+                        setContextMenuConv({ id: conv.id, name });
+                      }
+                    }}
+                    onClick={(e) => {
+                      if (suppressNextClickRef.current) {
+                        e.preventDefault();
+                        suppressNextClickRef.current = false;
+                        return;
+                      }
+                      if (selectionMode) {
+                        e.preventDefault();
+                        toggleSelectConversation(conv.id);
+                      }
+                    }}
                     style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 74px' }}
-                    className="w-full rounded-[20px] px-3.5 py-2.5 flex items-center gap-3 bg-gradient-to-r from-[#FFFAF7] to-[#F4E4E7]/90 dark:bg-none dark:bg-[#211D23] border border-[#EACFC2]/90 dark:border-[#383039] shadow-[0_2px_10px_rgba(116,59,80,0.06)] hover:shadow-[0_4px_14px_rgba(116,59,80,0.11)] dark:hover:bg-[#2B252D] active:scale-[0.985] transition-all"
+                    className={`w-full rounded-[20px] px-3.5 py-2.5 flex items-center gap-3 select-none transition-all active:scale-[0.985] ${
+                      isSelected
+                        ? 'bg-[#F4E4E7] dark:bg-[#2F2129] border-2 border-[#743B50] dark:border-[#D9A1AC] shadow-[0_4px_14px_rgba(116,59,80,0.16)]'
+                        : 'bg-gradient-to-r from-[#FFFAF7] to-[#F4E4E7]/90 dark:bg-none dark:bg-[#211D23] border border-[#EACFC2]/90 dark:border-[#383039] shadow-[0_2px_10px_rgba(116,59,80,0.06)] hover:shadow-[0_4px_14px_rgba(116,59,80,0.11)] dark:hover:bg-[#2B252D]'
+                    }`}
                   >
                     <div className="relative shrink-0">
                       <ProfileAvatar
@@ -843,6 +1007,85 @@ export default function DashboardPage() {
         >
           <SquarePlus className="w-6 h-6 stroke-[1.9]" />
         </Link>
+
+        {/* Single Conversation Long-Press Context Menu */}
+        {contextMenuConv && (
+          <div
+            className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-4"
+            onClick={() => setContextMenuConv(null)}
+          >
+            <div
+              className="w-full max-w-sm rounded-3xl bg-[#FFFCF9] dark:bg-[#211D23] border border-[#EACFC2] dark:border-[#383039] p-4 shadow-2xl space-y-2"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-2 pb-2 border-b border-[#EACFC2]/70 dark:border-[#383039]">
+                <p className="text-xs font-medium text-zono-muted uppercase tracking-wider">Conversation Options</p>
+                <p className="text-base font-semibold text-zono-ink truncate mt-0.5">{contextMenuConv.name}</p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const id = contextMenuConv.id;
+                  setContextMenuConv(null);
+                  setConfirmClearIds([id]);
+                }}
+                className="w-full px-3.5 py-3 rounded-2xl flex items-center gap-3 text-sm font-semibold text-[#C93B52] hover:bg-[#F4E4E7] dark:hover:bg-[#2B252D] transition-colors"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>Clear Conversation</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const id = contextMenuConv.id;
+                  setContextMenuConv(null);
+                  setSelectionMode(true);
+                  setSelectedConvIds([id]);
+                }}
+                className="w-full px-3.5 py-3 rounded-2xl flex items-center gap-3 text-sm font-semibold text-zono-ink hover:bg-[#F4E4E7] dark:hover:bg-[#2B252D] transition-colors"
+              >
+                <Check className="w-4 h-4 text-[#743B50] dark:text-[#D9A1AC]" />
+                <span>Select Multiple</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setContextMenuConv(null)}
+                className="w-full px-3.5 py-2.5 rounded-2xl text-sm font-medium text-zono-muted hover:bg-[#F4E4E7] dark:hover:bg-[#2B252D] transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Clear Conversation Confirmation Dialog */}
+        <ConfirmDialog
+          isOpen={confirmClearIds.length > 0}
+          onClose={() => !clearingChats && setConfirmClearIds([])}
+          title={
+            confirmClearIds.length > 1
+              ? `Clear ${confirmClearIds.length} conversations?`
+              : 'Clear this conversation?'
+          }
+          description="This will clear the chat history from your account without affecting the other person's chat history."
+          actions={[
+            {
+              label: 'Cancel',
+              variant: 'secondary',
+              onClick: () => {
+                if (!clearingChats) setConfirmClearIds([]);
+              },
+            },
+            {
+              label: clearingChats ? 'Clearing...' : 'Clear Conversation',
+              variant: 'danger',
+              onClick: executeClearConversations,
+            },
+          ]}
+        />
       </div>
     </DashboardLayout>
   );

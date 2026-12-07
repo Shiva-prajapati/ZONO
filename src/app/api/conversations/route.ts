@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase-admin';
 import { requireAuthenticatedUser, verifyConversationParticipant } from '@/lib/api-auth';
 import { isDbOnlineFresh } from '@/lib/presence-utils';
+import { getUserChatClearMap } from '@/lib/private-feature-store';
 import {
   getChatLockPublicStatus,
   getFastConversationLockAndPartnerMeta,
@@ -147,13 +148,14 @@ export async function GET(request: Request) {
       );
     }
 
-    const [{ data: convData, error }, fastMeta] = await Promise.all([
+    const [{ data: convData, error }, fastMeta, clearMap] = await Promise.all([
       supabaseAdmin
         .from('conversations')
         .select('id, user1_id, user2_id, last_message_at, updated_at, created_at')
         .or(`user1_id.eq.${user.id},user2_id.eq.${user.id}`)
         .order('last_message_at', { ascending: false }),
       getFastConversationLockAndPartnerMeta(user),
+      getUserChatClearMap(user.id),
     ]);
 
     if (error) {
@@ -202,13 +204,15 @@ export async function GET(request: Request) {
           : Promise.resolve(),
         supabaseAdmin
           .from('messages')
-          .select('conversation_id, deleted_for_user_ids')
+          .select('conversation_id, created_at, deleted_for_user_ids')
           .in('conversation_id', convIds)
           .neq('sender_id', user.id)
           .neq('status', 'read')
           .eq('is_deleted', false)
           .then(({ data }) => {
             (data || []).forEach((m: any) => {
+              const clearedAt = clearMap[m.conversation_id];
+              if (clearedAt && Date.parse(m.created_at) <= Date.parse(clearedAt)) return;
               if (!Array.isArray(m.deleted_for_user_ids) || !m.deleted_for_user_ids.includes(user.id)) {
                 unreadMap.set(m.conversation_id, (unreadMap.get(m.conversation_id) || 0) + 1);
               }
@@ -226,6 +230,8 @@ export async function GET(request: Request) {
           .then(({ data }) => {
             for (const m of data || []) {
               if (lastMsgMap.has(m.conversation_id)) continue;
+              const clearedAt = clearMap[m.conversation_id];
+              if (clearedAt && Date.parse(m.created_at) <= Date.parse(clearedAt)) continue;
               if (!Array.isArray(m.deleted_for_user_ids) || !m.deleted_for_user_ids.includes(user.id)) {
                 lastMsgMap.set(m.conversation_id, m);
               }
@@ -235,7 +241,12 @@ export async function GET(request: Request) {
 
       // Fallback ONLY for conversations that had messages but weren't covered by batchLimit
       const missingLastMsgIds = (convData || [])
-        .filter((c: any) => !lastMsgMap.has(c.id) && c.last_message_at)
+        .filter(
+          (c: any) =>
+            !lastMsgMap.has(c.id) &&
+            c.last_message_at &&
+            (!clearMap[c.id] || Date.parse(c.last_message_at) > Date.parse(clearMap[c.id]))
+        )
         .map((c: any) => c.id);
       if (missingLastMsgIds.length > 0 && missingLastMsgIds.length < convIds.length) {
         await Promise.all(
@@ -250,9 +261,11 @@ export async function GET(request: Request) {
               .order('created_at', { ascending: false })
               .limit(6)
               .then(({ data }) => {
+                const clearedAt = clearMap[cid];
                 const visible = (data || []).find(
                   (m: any) =>
-                    !Array.isArray(m.deleted_for_user_ids) || !m.deleted_for_user_ids.includes(user.id)
+                    (!clearedAt || Date.parse(m.created_at) > Date.parse(clearedAt)) &&
+                    (!Array.isArray(m.deleted_for_user_ids) || !m.deleted_for_user_ids.includes(user.id))
                 );
                 if (visible) lastMsgMap.set(cid, visible);
               })
@@ -282,7 +295,7 @@ export async function GET(request: Request) {
       return {
         ...c,
         messages: lastMsg ? [lastMsg] : [],
-        last_message: lastMsg,
+        last_message: lastMsg || null,
         unread_count: unreadCount,
         other_user: profileMap.get(otherId) || undefined,
         is_muted: mem?.is_muted ?? false,

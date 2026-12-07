@@ -4,6 +4,7 @@ import { requireAuthenticatedUser } from '@/lib/api-auth';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { isDbOnlineFresh, normalizeSearchInput } from '@/lib/presence-utils';
 import { enforceConversationUnlock, getChatLockPublicStatus } from '@/lib/universe-store';
+import { getUserChatClearMap } from '@/lib/private-feature-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -123,7 +124,10 @@ export async function GET(request: Request) {
     const msgSearchPromise = (async () => {
       if (!includeMessages || !msgLike || !convsRes.data || convsRes.data.length === 0) return [];
       let convIds = convsRes.data.map((c: any) => c.id);
-      const lockStatus = await getChatLockPublicStatus(currentUserId);
+      const [lockStatus, clearMap] = await Promise.all([
+        getChatLockPublicStatus(currentUserId),
+        getUserChatClearMap(currentUserId),
+      ]);
       if (lockStatus.enabled && lockStatus.conversationId && convIds.includes(lockStatus.conversationId)) {
         const lockOk = await enforceConversationUnlock(request, currentUserId, lockStatus.conversationId);
         if (!lockOk.ok) {
@@ -143,7 +147,11 @@ export async function GET(request: Request) {
 
       if (msgErr || !Array.isArray(msgRows)) return [];
       return msgRows
-        .filter((m: any) => !Array.isArray(m.deleted_for_user_ids) || !m.deleted_for_user_ids.includes(currentUserId))
+        .filter((m: any) => {
+          const clearedAt = clearMap[m.conversation_id];
+          if (clearedAt && Date.parse(m.created_at) <= Date.parse(clearedAt)) return false;
+          return !Array.isArray(m.deleted_for_user_ids) || !m.deleted_for_user_ids.includes(currentUserId);
+        })
         .slice(0, 15)
         .map(({ deleted_for_user_ids: _ignored, ...rest }: any) => rest);
     })();

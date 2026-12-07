@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabase-admin';
 import { requireAuthenticatedUser, verifyConversationParticipant } from '@/lib/api-auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { enforceConversationUnlock, isConversationLockedForUser } from '@/lib/universe-store';
+import { getUserChatClearMap } from '@/lib/private-feature-store';
 
 export const dynamic = 'force-dynamic';
 
@@ -227,7 +228,7 @@ export async function GET(request: Request) {
 
     // Fast delta sync when returning from background / reconnecting / manual refresh
     if (after) {
-      const [{ allowed }, lockCheck, deltaRes] = await Promise.all([
+      const [{ allowed }, lockCheck, deltaRes, clearMap] = await Promise.all([
         verifyConversationParticipant(conversationId, user.id),
         enforceConversationUnlock(request, user.id, conversationId, user),
         supabaseAdmin
@@ -237,6 +238,7 @@ export async function GET(request: Request) {
           .gt('updated_at', after)
           .order('created_at', { ascending: true })
           .limit(100),
+        getUserChatClearMap(user.id),
       ]);
 
       if (!allowed) {
@@ -252,8 +254,12 @@ export async function GET(request: Request) {
         return NextResponse.json({ error: deltaRes.error.message }, { status: 500 });
       }
 
+      const clearedAt = clearMap[conversationId] || null;
+      const clearedAtMs = clearedAt ? Date.parse(clearedAt) : 0;
       const visibleDelta = (deltaRes.data || []).filter(
-        (m: any) => !Array.isArray(m.deleted_for_user_ids) || !m.deleted_for_user_ids.includes(user.id)
+        (m: any) =>
+          (!clearedAt || Date.parse(m.created_at) > clearedAtMs) &&
+          (!Array.isArray(m.deleted_for_user_ids) || !m.deleted_for_user_ids.includes(user.id))
       );
 
       const deltaReplyIds = Array.from(new Set(visibleDelta.map((m: any) => m.reply_to_id).filter(Boolean)));
@@ -290,10 +296,11 @@ export async function GET(request: Request) {
       msgQuery = msgQuery.lt('created_at', before);
     }
 
-    const [{ allowed }, lockCheck, { data, error }] = await Promise.all([
+    const [{ allowed }, lockCheck, { data, error }, clearMap] = await Promise.all([
       verifyConversationParticipant(conversationId, user.id),
       enforceConversationUnlock(request, user.id, conversationId, user),
       msgQuery,
+      getUserChatClearMap(user.id),
     ]);
 
     if (!allowed) {
@@ -309,7 +316,9 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    const rawRows = data || [];
+    const clearedAt = clearMap[conversationId] || null;
+    const clearedAtMs = clearedAt ? Date.parse(clearedAt) : 0;
+    const rawRows = (data || []).filter((m: any) => !clearedAt || Date.parse(m.created_at) > clearedAtMs);
     const hasMore = rawRows.length > limit;
     const pageRows = hasMore ? rawRows.slice(0, limit) : rawRows;
 

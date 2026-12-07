@@ -5,7 +5,7 @@ import Link from 'next/link';
 import '@/styles/chat.css';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Home, Search, MessageCircle, User, X } from 'lucide-react';
+import { Home, Search, MessageCircle, Phone, CircleDot, User, X } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { Header } from '@/components/layout/Header';
@@ -36,6 +36,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const isChatRoute = pathname.startsWith('/chat');
   const isDashboardRoute = pathname === '/dashboard';
+  const isCustomHeaderRoute = pathname.startsWith('/calls') || pathname.startsWith('/moments');
   const isWallpaperPage = pathname.startsWith('/chat/wallpapers');
   const isWallpaperPreview = pathname.startsWith('/chat/wallpapers/preview');
   const isUniverseRoute = pathname.startsWith('/couple') || pathname.startsWith('/our-universe');
@@ -130,10 +131,10 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   }, [isLoading, currentUser, userRole, router]);
 
   const mobileNavItems = [
-    { label: 'Home', href: '/dashboard', icon: Home },
-    { label: 'Chats', href: '/chat', icon: MessageCircle, badge: totalUnread },
+    { label: 'Home', href: '/dashboard', icon: Home, badge: totalUnread },
+    { label: 'Calls', href: '/calls', icon: Phone },
     { label: 'Our Universe', href: '/couple', icon: OurUniverseHeartIcon, isUniverseCenter: true },
-    { label: 'Search', href: '/search', icon: Search },
+    { label: 'Moments', href: '/moments', icon: CircleDot },
     { label: 'Profile', href: '/profile', icon: User },
   ];
 
@@ -170,7 +171,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           isWallpaperPage ? 'min-h-[100dvh]' : 'h-full min-h-0 overflow-hidden'
         }`}
       >
-        {!isChatRoute && !isDashboardRoute && <Header />}
+        {!isChatRoute && !isDashboardRoute && !isCustomHeaderRoute && <Header />}
 
         <main
           className={`flex-1 min-w-0 min-h-0 max-w-full ${
@@ -178,7 +179,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               ? 'p-0 m-0 w-full h-full overflow-hidden overscroll-none'
               : isWallpaperPage
               ? 'p-0 m-0 w-full overflow-y-auto overflow-x-hidden'
-              : isDashboardRoute || isUniverseRoute
+              : isDashboardRoute || isUniverseRoute || isCustomHeaderRoute
               ? 'p-0 m-0 w-full overflow-y-auto overflow-x-hidden overscroll-y-contain pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-8'
               : 'p-3 sm:p-5 md:p-6 lg:p-8 max-w-7xl mx-auto w-full overflow-y-auto overflow-x-hidden overscroll-y-contain pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-8'
           }`}
