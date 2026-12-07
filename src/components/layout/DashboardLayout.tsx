@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import Link from 'next/link';
 import '@/styles/chat.css';
 import { usePathname, useRouter } from 'next/navigation';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Home, Search, MessageCircle, User, X } from 'lucide-react';
 import { Logo } from '@/components/ui/Logo';
 import { Sidebar } from '@/components/layout/Sidebar';
@@ -16,6 +17,8 @@ import { bindAudioUnlockOnce } from '@/lib/notification-sound';
 import { syncGrantedPushSubscription } from '@/lib/push-client';
 import { useViewportLock } from '@/lib/use-viewport-lock';
 import { VerifyEmailSecurityPrompt } from '@/components/auth/VerifyEmailSecurityPrompt';
+
+let globalLastPushSyncAt = 0;
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const {
@@ -30,6 +33,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const isChatRoute = pathname.startsWith('/chat');
   const isDashboardRoute = pathname === '/dashboard';
   const isWallpaperPage = pathname.startsWith('/chat/wallpapers');
@@ -44,43 +48,38 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     vibrationEnabled: settings.vibration_enabled,
   });
 
-  const [officialAlert, setOfficialAlert] = useState<{
+  const { data: officialAlert = null } = useQuery<{
     id: string;
     title: string;
     message: string;
     ctaPath: string;
-  } | null>(null);
-
-  useEffect(() => {
-    if (isLoading || !currentUser?.id || userRole !== 'user') return;
-    let active = true;
-    authFetch('/api/notifications/official')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!active || !data?.notifications) return;
-        const firstUnread = data.notifications.find((n: any) => !n.read);
-        setOfficialAlert(firstUnread || null);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [isLoading, currentUser?.id, userRole]);
+  } | null>({
+    queryKey: ['official_notifications', currentUser?.id],
+    enabled: !isLoading && Boolean(currentUser?.id) && userRole === 'user',
+    staleTime: 1000 * 60,
+    refetchOnWindowFocus: false,
+    queryFn: async () => {
+      const r = await authFetch('/api/notifications/official');
+      if (!r.ok) return null;
+      const data = await r.json().catch(() => null);
+      if (!data?.notifications) return null;
+      return data.notifications.find((n: any) => !n.read) || null;
+    },
+  });
 
   const totalUnread = conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0);
 
-  // Unlock ZONO audio on first tap & reliably maintain granted Web Push subscription
+  // Unlock ZONO audio on first tap & maintain Web Push subscription without redundant route-change calls
   useEffect(() => {
     bindAudioUnlockOnce();
     if (isLoading || !currentUser?.id || settings.notifications_enabled === false) return;
 
     let cancelled = false;
-    let lastSyncedAt = 0;
 
-    const ensureSubscribed = async (force = false) => {
+    const ensureSubscribed = async (forceIfStale = false) => {
       const now = Date.now();
-      if (!force && now - lastSyncedAt < 180_000) return;
-      lastSyncedAt = now;
+      if (now - globalLastPushSyncAt < (forceIfStale ? 180_000 : 180_000)) return;
+      globalLastPushSyncAt = now;
       const res = await syncGrantedPushSubscription();
       if (!res.synced && !cancelled) {
         setTimeout(() => {
@@ -241,7 +240,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             onClick={() => {
               const target = officialAlert.ctaPath || '/dashboard';
               const id = officialAlert.id;
-              setOfficialAlert(null);
+              queryClient.setQueryData(['official_notifications', currentUser?.id], null);
               authFetch('/api/notifications/official', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -258,7 +257,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             type="button"
             onClick={() => {
               const id = officialAlert.id;
-              setOfficialAlert(null);
+              queryClient.setQueryData(['official_notifications', currentUser?.id], null);
               authFetch('/api/notifications/official', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },

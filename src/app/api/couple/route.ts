@@ -34,7 +34,7 @@ export async function GET(request: Request) {
     const [{ couple, meta, partnerId }, invitations, lockStatus] = await Promise.all([
       resolveActiveCoupleForUser(user.id),
       getInvitationsWithProfiles(user.id),
-      getChatLockPublicStatus(user.id),
+      getChatLockPublicStatus(user.id, user),
     ]);
 
     if (!couple || !partnerId || !meta) {
@@ -59,7 +59,9 @@ export async function GET(request: Request) {
         .select('id, username, display_name, avatar_url, bio, is_online, show_online_status, last_seen_at')
         .eq('id', partnerId)
         .maybeSingle(),
-      getUserPartnerConversationId(user.id),
+      couple.conversation_id
+        ? Promise.resolve(couple.conversation_id)
+        : getUserPartnerConversationId(user.id),
       supabaseAdmin
         .from('love_notes')
         .select('*')

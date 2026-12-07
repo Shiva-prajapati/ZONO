@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { chatService, ConnectionState, SearchMessageHit } from '@/lib/chat-service';
 import { authFetch } from '@/lib/api-fetch';
 import { queryKeys } from '@/lib/query-provider';
+import { idbGet, idbSet, getCachedSync, setCachedMessages, evictConversationCache } from '@/lib/local-cache';
 import { playIncomingMessageFeedback } from '@/lib/notification-sound';
 import { getChatUnlockToken } from '@/lib/universe-lock-client';
 import { Conversation, Message, Profile, CoupleSpace, LoveNote, SpecialDate, Moment } from '@/types/database';
@@ -53,12 +54,41 @@ export function useConversations(
 
   const query = useQuery({
     queryKey: queryKeys.conversations(userId || ''),
-    queryFn: () => chatService.getConversations(userId!),
+    initialData: () => (userId ? getCachedSync<Conversation[]>(userId, 'conversations') || undefined : undefined),
+    queryFn: async () => {
+      const list = await chatService.getConversations(userId!);
+      if (userId) {
+        idbSet(userId, 'conversations', list).catch(() => {});
+        if (chatService.lastLinkedPartnerId !== undefined) {
+          idbSet(userId, 'linkedPartnerId', chatService.lastLinkedPartnerId).catch(() => {});
+        }
+      }
+      return list;
+    },
     enabled: !!userId,
-    staleTime: 1000 * 10,
-    refetchOnWindowFocus: true,
+    staleTime: 1000 * 30,
+    refetchOnWindowFocus: false,
     refetchOnReconnect: true,
   });
+
+  // Hydrate user-isolated IndexedDB conversation cache immediately on mount if memory cache is empty
+  useEffect(() => {
+    if (!userId) return;
+    if (!queryClient.getQueryData(queryKeys.conversations(userId))) {
+      idbGet<Conversation[]>(userId, 'conversations').then((cached) => {
+        if (cached && !queryClient.getQueryData(queryKeys.conversations(userId))) {
+          queryClient.setQueryData(queryKeys.conversations(userId), cached);
+        }
+      });
+    }
+    if (chatService.lastLinkedPartnerId === undefined) {
+      idbGet<string | null>(userId, 'linkedPartnerId').then((pid) => {
+        if (pid !== null && chatService.lastLinkedPartnerId === undefined) {
+          chatService.lastLinkedPartnerId = pid;
+        }
+      });
+    }
+  }, [userId, queryClient]);
 
   useEffect(() => {
     if (!userId) return;
@@ -85,7 +115,11 @@ export function useConversations(
               queryKeys.messages(msg.conversation_id),
               (old) => {
                 if (!old) return old;
-                return { ...old, messages: mergeMessages(old.messages, [msg]) };
+                const next = { ...old, messages: mergeMessages(old.messages, [msg]) };
+                if (!targetMeta?.is_chat_locked) {
+                  setCachedMessages(userId, msg.conversation_id, next, false).catch(() => {});
+                }
+                return next;
               }
             );
           }
@@ -198,11 +232,80 @@ export function useMessages(
 ) {
   const queryClient = useQueryClient();
 
+  const convsList = currentUserId
+    ? queryClient.getQueryData<Conversation[]>(queryKeys.conversations(currentUserId))
+    : undefined;
+  const targetMeta = conversationId ? convsList?.find((c) => c.id === conversationId) : undefined;
+  const isConvChatLocked = Boolean(targetMeta?.is_chat_locked);
+
+  // Immediately hydrate unlocked message history from user-scoped IndexedDB for <100ms instant render
+  useEffect(() => {
+    if (!currentUserId || !conversationId) return;
+    if (!isUnlockedForViewing || isConvChatLocked) {
+      evictConversationCache(currentUserId, conversationId).catch(() => {});
+      return;
+    }
+    if (!queryClient.getQueryData(queryKeys.messages(conversationId))) {
+      idbGet<{ messages: Message[]; hasMore: boolean }>(
+        currentUserId,
+        `msgs:${conversationId}`
+      ).then((cached) => {
+        if (cached?.messages?.length && !queryClient.getQueryData(queryKeys.messages(conversationId))) {
+          queryClient.setQueryData(queryKeys.messages(conversationId), cached);
+        }
+      });
+    }
+  }, [currentUserId, conversationId, isUnlockedForViewing, isConvChatLocked, queryClient]);
+
   const query = useQuery({
     queryKey: queryKeys.messages(conversationId || ''),
-    queryFn: () => chatService.getMessages(conversationId!, { limit: 50 }),
+    initialData: () =>
+      currentUserId && conversationId && isUnlockedForViewing && !isConvChatLocked
+        ? getCachedSync<{ messages: Message[]; hasMore: boolean }>(
+            currentUserId,
+            `msgs:${conversationId}`
+          ) || undefined
+        : undefined,
+    queryFn: async () => {
+      const existingMem = queryClient.getQueryData<{ messages: Message[]; hasMore: boolean }>(
+        queryKeys.messages(conversationId!)
+      );
+      let base = existingMem;
+      if (!base && currentUserId && !isConvChatLocked && isUnlockedForViewing) {
+        const fromIdb = await idbGet<{ messages: Message[]; hasMore: boolean }>(
+          currentUserId,
+          `msgs:${conversationId!}`
+        );
+        if (fromIdb?.messages?.length) {
+          base = fromIdb;
+          queryClient.setQueryData(queryKeys.messages(conversationId!), fromIdb);
+        }
+      }
+
+      if (base && base.messages.length > 0) {
+        const lastTimestamp = base.messages.reduce(
+          (latest, m) => (m.updated_at > latest ? m.updated_at : latest),
+          base.messages[0].updated_at
+        );
+        const delta = await chatService.getMessages(conversationId!, { after: lastTimestamp });
+        const merged = {
+          messages: delta.messages.length > 0 ? mergeMessages(base.messages, delta.messages) : base.messages,
+          hasMore: base.hasMore,
+        };
+        if (currentUserId && isUnlockedForViewing && !isConvChatLocked) {
+          setCachedMessages(currentUserId, conversationId!, merged, false).catch(() => {});
+        }
+        return merged;
+      }
+
+      const fresh = await chatService.getMessages(conversationId!, { limit: 50 });
+      if (currentUserId && isUnlockedForViewing && !isConvChatLocked) {
+        setCachedMessages(currentUserId, conversationId!, fresh, false).catch(() => {});
+      }
+      return fresh;
+    },
     enabled: !!conversationId && isUnlockedForViewing,
-    staleTime: 1000 * 15,
+    staleTime: 1000 * 25,
     refetchOnWindowFocus: false,
     refetchOnReconnect: isUnlockedForViewing,
   });
@@ -230,10 +333,16 @@ export function useMessages(
     if (result.messages.length > 0) {
       queryClient.setQueryData<{ messages: Message[]; hasMore: boolean }>(
         queryKeys.messages(conversationId),
-        (prev) => ({
-          messages: mergeMessages(prev?.messages || [], result.messages),
-          hasMore: prev?.hasMore ?? result.hasMore,
-        })
+        (prev) => {
+          const next = {
+            messages: mergeMessages(prev?.messages || [], result.messages),
+            hasMore: prev?.hasMore ?? result.hasMore,
+          };
+          if (currentUserId && isUnlockedForViewing && !isConvChatLocked) {
+            setCachedMessages(currentUserId, conversationId, next, false).catch(() => {});
+          }
+          return next;
+        }
       );
 
       const isForeground =
@@ -450,10 +559,19 @@ export function useSendMessage() {
 
     onSuccess: (savedMsg, params) => {
       const queryKey = queryKeys.messages(params.conversationId);
-      queryClient.setQueryData<{ messages: Message[]; hasMore: boolean }>(queryKey, (old) => ({
-        messages: mergeMessages(old?.messages || [], [savedMsg]),
-        hasMore: old?.hasMore ?? false,
-      }));
+      const convsList = queryClient.getQueryData<Conversation[]>(queryKeys.conversations(params.senderId));
+      const convMeta = convsList?.find((c) => c.id === params.conversationId);
+
+      queryClient.setQueryData<{ messages: Message[]; hasMore: boolean }>(queryKey, (old) => {
+        const next = {
+          messages: mergeMessages(old?.messages || [], [savedMsg]),
+          hasMore: old?.hasMore ?? false,
+        };
+        if (!convMeta?.is_chat_locked) {
+          setCachedMessages(params.senderId, params.conversationId, next, false).catch(() => {});
+        }
+        return next;
+      });
 
       queryClient.setQueryData<Conversation[]>(queryKeys.conversations(params.senderId), (old) => {
         if (!old) return old;

@@ -50,6 +50,7 @@ class ChatService {
   private userChannels: Map<string, { channel: RealtimeChannel; listeners: Set<UserEventHandler> }> = new Map();
   private presenceChannel: RealtimeChannel | null = null;
   private deviceId: string = '';
+  public lastLinkedPartnerId: string | null | undefined = undefined;
 
   private getDeviceId(): string {
     if (this.deviceId) return this.deviceId;
@@ -167,6 +168,9 @@ class ChatService {
       const res = await authFetch(`/api/conversations`);
       if (res.ok) {
         const json = await res.json();
+        if (json.linkedPartnerId !== undefined) {
+          this.lastLinkedPartnerId = json.linkedPartnerId || null;
+        }
         if (Array.isArray(json.conversations)) {
           const convs = json.conversations;
           const missingOtherIds = Array.from(
@@ -207,6 +211,9 @@ class ChatService {
         const json = await res.json();
         if (json.conversation) {
           const conv = json.conversation;
+          if (conv.other_user) {
+            return conv;
+          }
           const otherUserId = conv.user1_id === currentUserId ? conv.user2_id : conv.user1_id;
           const otherUser = await this.getProfileById(otherUserId);
           return { ...conv, other_user: otherUser || undefined };
@@ -499,12 +506,12 @@ class ChatService {
       onPresenceChange(new Map(), { offlineSelf: true });
     };
 
-    // Heartbeat keeps server last_seen_at fresh every 22s while foregrounded
+    // Heartbeat keeps server last_seen_at fresh every 30s while foregrounded
     const heartbeatTimer = setInterval(() => {
       if (subscribed && isForegroundVisible() && (typeof document.hasFocus !== 'function' || document.hasFocus())) {
         goOnline(true);
       }
-    }, 22_000);
+    }, 30_000);
 
     window.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('pagehide', handlePageHide);

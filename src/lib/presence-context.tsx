@@ -58,7 +58,31 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
       }
       prevOnlineIdsRef.current = nextOnlineIds;
 
-      setOnlineUsers(nextMap);
+      setOnlineUsers((prev) => {
+        if (prev.size === nextMap.size) {
+          let identical = true;
+          nextMap.forEach((nextEntries, uid) => {
+            if (!identical) return;
+            const prevEntries = prev.get(uid);
+            if (!prevEntries || prevEntries.length !== nextEntries.length) {
+              identical = false;
+              return;
+            }
+            for (let i = 0; i < nextEntries.length; i++) {
+              if (
+                prevEntries[i]?.activity !== nextEntries[i]?.activity ||
+                prevEntries[i]?.conversationId !== nextEntries[i]?.conversationId ||
+                prevEntries[i]?.deviceId !== nextEntries[i]?.deviceId
+              ) {
+                identical = false;
+                break;
+              }
+            }
+          });
+          if (identical) return prev;
+        }
+        return nextMap;
+      });
       if (meta?.synced) {
         setPresenceSynced(true);
       } else if (meta?.offlineSelf) {

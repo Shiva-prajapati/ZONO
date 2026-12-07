@@ -17,12 +17,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const { allowed } = await verifyConversationParticipant(conversationId, user.id);
+    const [{ allowed }, lockCheck] = await Promise.all([
+      verifyConversationParticipant(conversationId, user.id),
+      enforceConversationUnlock(request, user.id, conversationId, user),
+    ]);
     if (!allowed) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
-
-    const lockCheck = await enforceConversationUnlock(request, user.id, conversationId);
     if (!lockCheck.ok) {
       return NextResponse.json({ error: lockCheck.error, locked: true }, { status: lockCheck.status });
     }

@@ -70,11 +70,30 @@ import { queryKeys } from '@/lib/query-provider';
 import { uploadMediaFile } from '@/lib/storage';
 import { Conversation, Message, ChatWallpaperId } from '@/types/database';
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar';
-import { ConfirmDialog, ConfirmDialogAction } from '@/components/ui/ConfirmDialog';
+import { ConfirmDialogAction } from '@/components/ui/ConfirmDialog';
 import { AudioPlayer } from '@/components/chat/AudioPlayer';
-import { VoiceRecorder } from '@/components/chat/VoiceRecorder';
-import { ForwardModal } from '@/components/chat/ForwardModal';
-import { SixDigitPinPad, ForgotPinResetModal } from '@/components/universe/PinPadModal';
+import { evictConversationCache, idbGet } from '@/lib/local-cache';
+
+const ConfirmDialog = dynamic(
+  () => import('@/components/ui/ConfirmDialog').then((mod) => mod.ConfirmDialog),
+  { ssr: false }
+);
+const VoiceRecorder = dynamic(
+  () => import('@/components/chat/VoiceRecorder').then((mod) => mod.VoiceRecorder),
+  { ssr: false }
+);
+const ForwardModal = dynamic(
+  () => import('@/components/chat/ForwardModal').then((mod) => mod.ForwardModal),
+  { ssr: false }
+);
+const SixDigitPinPad = dynamic(
+  () => import('@/components/universe/PinPadModal').then((mod) => mod.SixDigitPinPad),
+  { ssr: false }
+);
+const ForgotPinResetModal = dynamic(
+  () => import('@/components/universe/PinPadModal').then((mod) => mod.ForgotPinResetModal),
+  { ssr: false }
+);
 
 const ImageViewerModal = dynamic(
   () => import('@/components/ui/ImageViewerModal').then((mod) => mod.ImageViewerModal),
@@ -135,7 +154,9 @@ export function ChatView({ conversationId }: ChatViewProps) {
   const { startCall, callStatus } = useCall();
 
   const { data: conversations = [] } = useConversations(currentUser?.id);
-  const [activeConv, setActiveConv] = useState<Conversation | null>(null);
+  const [activeConv, setActiveConv] = useState<Conversation | null>(() =>
+    conversationId ? conversations.find((c) => c.id === conversationId) || null : null
+  );
 
   const [inputMessage, setInputMessage] = useState('');
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
@@ -328,8 +349,15 @@ export function ChatView({ conversationId }: ChatViewProps) {
           return prev?.id === found.id ? { ...prev, ...found } : found;
         });
       } else {
-        chatService.getConversationById(conversationId, currentUser.id).then((direct) => {
-          if (direct) setActiveConv(direct);
+        idbGet<Conversation[]>(currentUser.id, 'conversations').then((cachedConvs) => {
+          const fromIdb = cachedConvs?.find((c) => c.id === conversationId);
+          if (fromIdb) {
+            setActiveConv((prev) => prev || fromIdb);
+          } else {
+            chatService.getConversationById(conversationId, currentUser.id).then((direct) => {
+              if (direct) setActiveConv(direct);
+            });
+          }
         });
       }
     } else if (withUserId) {
@@ -371,6 +399,9 @@ export function ChatView({ conversationId }: ChatViewProps) {
     const relockNow = () => {
       clearChatUnlockToken(cid);
       queryClient.removeQueries({ queryKey: queryKeys.messages(cid) });
+      if (currentUser?.id) {
+        evictConversationCache(currentUser.id, cid).catch(() => {});
+      }
     };
     const onVis = () => {
       if (document.visibilityState === 'hidden') relockNow();
@@ -542,7 +573,15 @@ export function ChatView({ conversationId }: ChatViewProps) {
         document.visibilityState === 'visible' &&
         (typeof document.hasFocus !== 'function' || document.hasFocus())
       ) {
-        chatService.sendAck(convId, 'read');
+        const cached = queryClient.getQueryData<{ messages: Message[]; hasMore: boolean }>(
+          queryKeys.messages(convId)
+        );
+        const hasUnread = cached?.messages?.some(
+          (m) => m.sender_id !== currentUser.id && m.status !== 'read'
+        );
+        if (hasUnread) {
+          chatService.sendAck(convId, 'read');
+        }
       }
     };
 

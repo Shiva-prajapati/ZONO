@@ -3,10 +3,27 @@
 import { supabase } from '@/lib/supabase';
 import { getChatUnlockToken, getVaultUnlockToken } from '@/lib/universe-lock-client';
 
+let cachedAccessToken: string | null = null;
+let cachedTokenExpMs = 0;
+
+export function setCachedAccessToken(token: string | null, expiresAtSec?: number | null) {
+  cachedAccessToken = token;
+  cachedTokenExpMs = expiresAtSec ? expiresAtSec * 1000 : token ? Date.now() + 300_000 : 0;
+}
+
 export async function getAccessToken(): Promise<string | null> {
+  if (cachedAccessToken && Date.now() < cachedTokenExpMs - 15_000) {
+    return cachedAccessToken;
+  }
   try {
     const { data } = await supabase.auth.getSession();
-    return data?.session?.access_token || null;
+    const sess = data?.session;
+    if (sess?.access_token) {
+      setCachedAccessToken(sess.access_token, sess.expires_at ?? null);
+      return sess.access_token;
+    }
+    setCachedAccessToken(null, null);
+    return null;
   } catch {
     return null;
   }

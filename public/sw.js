@@ -1,4 +1,4 @@
-const SW_VERSION = 'zono-v3.7.0';
+const SW_VERSION = 'zono-v3.8.0';
 const STATIC_CACHE = `zono-static-${SW_VERSION}`;
 const PRECACHE_URLS = [
   '/offline.html',
@@ -26,12 +26,14 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(keys.filter((k) => k !== STATIC_CACHE).map((k) => caches.delete(k)))
-      )
-      .then(() => self.clients.claim())
+    Promise.all([
+      caches
+        .keys()
+        .then((keys) =>
+          Promise.all(keys.filter((k) => k !== STATIC_CACHE).map((k) => caches.delete(k)))
+        ),
+      self.registration?.navigationPreload ? self.registration.navigationPreload.enable().catch(() => {}) : Promise.resolve(),
+    ]).then(() => self.clients.claim())
   );
 });
 
@@ -56,34 +58,27 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Manifest & app icons: network-first with cache fallback so icon branding updates propagate promptly
+  // Immutable content-hashed Next.js static bundles: Cache-First (zero redundant network hops)
+  if (url.pathname.startsWith('/_next/static/')) {
+    event.respondWith(
+      caches.open(STATIC_CACHE).then(async (cache) => {
+        const cached = await cache.match(request);
+        if (cached) return cached;
+        const res = await fetch(request);
+        if (res && res.ok) cache.put(request, res.clone()).catch(() => {});
+        return res;
+      })
+    );
+    return;
+  }
+
+  // Manifest, icons & media: Stale-While-Revalidate (instant paint on repeat launch, silent updates)
   if (
     url.pathname === '/manifest.json' ||
     url.pathname.startsWith('/icon') ||
     url.pathname.startsWith('/apple-touch-icon') ||
     url.pathname.startsWith('/badge') ||
-    url.pathname.startsWith('/favicon')
-  ) {
-    event.respondWith(
-      fetch(request)
-        .then(async (res) => {
-          if (res && res.ok) {
-            const cache = await caches.open(STATIC_CACHE);
-            cache.put(request, res.clone()).catch(() => {});
-          }
-          return res;
-        })
-        .catch(async () => {
-          const cache = await caches.open(STATIC_CACHE);
-          return (await cache.match(request)) || Response.error();
-        })
-    );
-    return;
-  }
-
-  // Static Next assets & media: stale-while-revalidate
-  if (
-    url.pathname.startsWith('/_next/static/') ||
+    url.pathname.startsWith('/favicon') ||
     url.pathname.startsWith('/sounds/') ||
     url.pathname.endsWith('.png') ||
     url.pathname.endsWith('.webp') ||
@@ -96,23 +91,29 @@ self.addEventListener('fetch', (event) => {
         const cached = await cache.match(request);
         const networkPromise = fetch(request)
           .then((res) => {
-            if (res && res.ok) cache.put(request, res.clone());
+            if (res && res.ok) cache.put(request, res.clone()).catch(() => {});
             return res;
           })
-          .catch(() => cached);
+          .catch(() => cached || Response.error());
         return cached || networkPromise;
       })
     );
     return;
   }
 
-  // Navigation requests: Network-first with romantic offline fallback page
+  // Navigation requests: Network-first using parallel navigationPreload with offline fallback page
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(async () => {
-        const cache = await caches.open(STATIC_CACHE);
-        return (await cache.match('/offline.html')) || Response.error();
-      })
+      (async () => {
+        try {
+          const preloaded = event.preloadResponse ? await event.preloadResponse : null;
+          if (preloaded) return preloaded;
+          return await fetch(request);
+        } catch {
+          const cache = await caches.open(STATIC_CACHE);
+          return (await cache.match('/offline.html')) || Response.error();
+        }
+      })()
     );
   }
 });

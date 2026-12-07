@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
   BellOff,
@@ -40,7 +40,8 @@ import { usePresence } from '@/lib/presence-context';
 import { useConversations, useSearchAll } from '@/lib/use-chat-queries';
 import { useDismissibleMenu } from '@/lib/use-dismissible';
 import { chatService } from '@/lib/chat-service';
-import { authFetch } from '@/lib/api-fetch';
+import { queryKeys } from '@/lib/query-provider';
+import { idbGet } from '@/lib/local-cache';
 import { formatMessagePreview, parseCallLogMessage } from '@/lib/call-config';
 import { normalizeSearchInput } from '@/lib/presence-utils';
 import { Profile } from '@/types/database';
@@ -68,20 +69,53 @@ function formatListTimestamp(iso?: string | null): string {
 
 export default function DashboardPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { currentUser, settings, logout, blockedUserIds } = useAuth();
   const { isUserOnline } = usePresence();
   const { data: conversations = [] } = useConversations(currentUser?.id);
-  const { data: coupleInfo } = useQuery({
-    queryKey: ['couple_partner_badge', currentUser?.id],
-    enabled: Boolean(currentUser?.id),
-    staleTime: 60_000,
-    queryFn: async () => {
-      const r = await authFetch('/api/couple');
-      if (!r.ok) return null;
-      return r.json().catch(() => null);
+  const cachedCoupleData = currentUser?.id
+    ? queryClient.getQueryData<any>(['couple', currentUser.id])
+    : null;
+  const linkedPartnerId: string | null =
+    chatService.lastLinkedPartnerId ?? cachedCoupleData?.couple?.partner?.id ?? null;
+
+  const prefetchedChatIdsRef = useRef<Set<string>>(new Set());
+  const prefetchChat = useCallback(
+    (convId: string, isLocked?: boolean) => {
+      if (!convId || !currentUser?.id) return;
+      router.prefetch(`/chat/${convId}`);
+      if (isLocked || prefetchedChatIdsRef.current.has(convId)) return;
+      prefetchedChatIdsRef.current.add(convId);
+
+      const msgsKey = queryKeys.messages(convId);
+      if (queryClient.getQueryData(msgsKey)) return;
+
+      idbGet<{ messages: any[]; hasMore: boolean }>(currentUser.id, `msgs:${convId}`).then(
+        (cached) => {
+          if (cached?.messages?.length && !queryClient.getQueryData(msgsKey)) {
+            queryClient.setQueryData(msgsKey, cached);
+          } else {
+            queryClient
+              .prefetchQuery({
+                queryKey: msgsKey,
+                queryFn: () => chatService.getMessages(convId, { limit: 50 }),
+                staleTime: 25_000,
+              })
+              .catch(() => {});
+          }
+        }
+      );
     },
-  });
-  const linkedPartnerId: string | null = coupleInfo?.couple?.partner?.id || null;
+    [currentUser?.id, queryClient, router]
+  );
+
+  // Warm the top visible chat route in background without triggering extra DB traffic
+  useEffect(() => {
+    const topConv = conversations[0];
+    if (topConv?.id) {
+      router.prefetch(`/chat/${topConv.id}`);
+    }
+  }, [conversations, router]);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
@@ -555,6 +589,10 @@ export default function DashboardPage() {
                   <Link
                     key={conv.id}
                     href={`/chat/${conv.id}`}
+                    prefetch={true}
+                    onMouseEnter={() => prefetchChat(conv.id, conv.is_chat_locked)}
+                    onTouchStart={() => prefetchChat(conv.id, conv.is_chat_locked)}
+                    style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 74px' }}
                     className="w-full rounded-[20px] px-3.5 py-2.5 flex items-center gap-3 bg-gradient-to-r from-[#FFFAF7] to-[#F4E4E7]/90 dark:bg-none dark:bg-[#211D23] border border-[#EACFC2]/90 dark:border-[#383039] shadow-[0_2px_10px_rgba(116,59,80,0.06)] hover:shadow-[0_4px_14px_rgba(116,59,80,0.11)] dark:hover:bg-[#2B252D] active:scale-[0.985] transition-all"
                   >
                     <div className="relative shrink-0">

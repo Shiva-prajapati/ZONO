@@ -19,16 +19,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Invalid ack parameters' }, { status: 400 });
     }
 
-    const { allowed, conversation } = await verifyConversationParticipant(conversationId, user.id);
+    const [{ allowed, conversation }, lockCheck] = await Promise.all([
+      verifyConversationParticipant(conversationId, user.id),
+      action === 'read'
+        ? enforceConversationUnlock(request, user.id, conversationId, user)
+        : Promise.resolve({ ok: true as const }),
+    ]);
+
     if (!allowed || !conversation) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
-
-    if (action === 'read') {
-      const lockCheck = await enforceConversationUnlock(request, user.id, conversationId);
-      if (!lockCheck.ok) {
-        return NextResponse.json({ error: lockCheck.error, locked: true }, { status: lockCheck.status });
-      }
+    if (!lockCheck.ok) {
+      return NextResponse.json({ error: lockCheck.error, locked: true }, { status: lockCheck.status });
     }
 
     const otherUserId =

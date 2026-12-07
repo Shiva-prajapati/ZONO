@@ -1,9 +1,12 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Profile, UserSettings, Gender } from '@/types/database';
 import { supabase } from '@/lib/supabase';
-import { authFetch } from '@/lib/api-fetch';
+import { authFetch, setCachedAccessToken } from '@/lib/api-fetch';
+import { queryKeys } from '@/lib/query-provider';
+import { ensureCacheScope, clearAllLocalCache, idbGet } from '@/lib/local-cache';
 import { uploadMediaFile } from '@/lib/storage';
 import { useTheme } from '@/lib/theme-context';
 import { chatService } from '@/lib/chat-service';
@@ -68,6 +71,7 @@ export function normalizePhone(digits: string): string {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient();
   const { syncThemeFromServer } = useTheme();
   const [currentUser, setCurrentUser] = useState<Profile | null>(null);
   const [userRole, setUserRole] = useState<'user' | 'super_admin' | null>(null);
@@ -77,18 +81,54 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [settings, setSettings] = useState<UserSettings>(defaultSettings);
   const [blockedUserIds, setBlockedUserIds] = useState<string[]>([]);
+  const activeBootUserIdRef = useRef<string | null>(null);
+  const bootPromiseRef = useRef<Promise<void> | null>(null);
 
-  const resolveSessionRole = useCallback(async (method: 'GET' | 'POST' = 'GET') => {
+  const buildFallbackProfileFromAuth = useCallback((userId: string, authUser?: any): Profile | null => {
+    if (!authUser?.user_metadata) return null;
+    const meta = authUser.user_metadata;
+    return {
+      id: userId,
+      phone: meta.phone || '',
+      username: meta.username || 'user',
+      display_name: meta.display_name || meta.username || 'User',
+      gender: meta.gender || 'Prefer not to say',
+      avatar_url: meta.avatar_url || null,
+      recovery_email: meta.recovery_email || null,
+      bio: meta.bio || '',
+      is_online: true,
+      last_seen_at: new Date().toISOString(),
+      discoverable: meta.discoverable ?? true,
+      show_online_status: meta.show_online_status ?? true,
+      show_last_seen: meta.show_last_seen ?? true,
+      show_read_receipts: meta.show_read_receipts ?? true,
+      created_at: authUser.created_at || new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+  }, []);
+
+  const resolveSessionRole = useCallback(async (method: 'GET' | 'POST' = 'GET', includeBoot = false) => {
     try {
-      const res = await authFetch('/api/auth/session-info', { method });
+      const url = includeBoot ? '/api/auth/session-info?includeBoot=1' : '/api/auth/session-info';
+      const res = await authFetch(url, { method });
       if (res.status === 401 || res.status === 403) {
         await supabase.auth.signOut().catch(() => {});
+        setCachedAccessToken(null, null);
+        clearAllLocalCache().catch(() => {});
         setCurrentUser(null);
         setUserRole(null);
         setUserEmail(null);
         setEmailVerified(false);
         setEmailPromptDismissed(false);
-        return { role: null as 'user' | 'super_admin' | null, redirectTo: '/login', rejected: true, status: res.status };
+        return {
+          role: null as 'user' | 'super_admin' | null,
+          redirectTo: '/login',
+          rejected: true,
+          status: res.status,
+          profile: null as Profile | null,
+          settings: null as UserSettings | null,
+          blockedUserIds: [] as string[],
+        };
       }
       if (res.ok) {
         const info = await res.json();
@@ -97,10 +137,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUserEmail(info.email || null);
         setEmailVerified(Boolean(info.emailVerified));
         setEmailPromptDismissed(Boolean(info.emailPromptDismissed));
-        return { role, redirectTo: info.redirectTo || '/dashboard', rejected: false };
+        return {
+          role,
+          redirectTo: info.redirectTo || '/dashboard',
+          rejected: false,
+          profile: (info.profile as Profile) || null,
+          settings: (info.settings as UserSettings) || null,
+          blockedUserIds: Array.isArray(info.blockedUserIds) ? (info.blockedUserIds as string[]) : null,
+        };
       }
     } catch {}
-    return { role: 'user' as const, redirectTo: '/dashboard', rejected: false };
+    return {
+      role: 'user' as const,
+      redirectTo: '/dashboard',
+      rejected: false,
+      profile: null as Profile | null,
+      settings: null as UserSettings | null,
+      blockedUserIds: null as string[] | null,
+    };
   }, []);
 
   const markEmailVerified = useCallback((email: string) => {
@@ -182,6 +236,55 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [syncThemeFromServer]
   );
 
+  const hydrateAuthenticatedSession = useCallback(
+    async (sessionUser: any, method: 'GET' | 'POST' = 'GET') => {
+      await ensureCacheScope(sessionUser.id);
+
+      const roleRes = await resolveSessionRole(method, true);
+      if (roleRes.rejected) {
+        activeBootUserIdRef.current = null;
+        return roleRes;
+      }
+
+      const profile =
+        roleRes.profile ||
+        (roleRes.role !== 'super_admin' ? await fetchProfile(sessionUser.id, sessionUser) : null) ||
+        buildFallbackProfileFromAuth(sessionUser.id, sessionUser);
+
+      if (profile) {
+        setCurrentUser(profile);
+        if (roleRes.role !== 'super_admin') {
+          if (roleRes.settings) {
+            const merged = { ...defaultSettings, ...roleRes.settings } as UserSettings;
+            setSettings(merged);
+            syncThemeFromServer(merged.theme);
+          } else {
+            fetchUserData(profile.id).catch(() => {});
+          }
+          if (Array.isArray(roleRes.blockedUserIds)) {
+            setBlockedUserIds(roleRes.blockedUserIds);
+          }
+
+          // Seed React Query from user-isolated IndexedDB cache & begin prefetching conversations immediately
+          if (!queryClient.getQueryData(queryKeys.conversations(profile.id))) {
+            idbGet<any[]>(profile.id, 'conversations').then((cachedConvs) => {
+              if (cachedConvs && !queryClient.getQueryData(queryKeys.conversations(profile.id))) {
+                queryClient.setQueryData(queryKeys.conversations(profile.id), cachedConvs);
+              }
+            });
+          }
+          queryClient.prefetchQuery({
+            queryKey: queryKeys.conversations(profile.id),
+            queryFn: () => chatService.getConversations(profile.id),
+          }).catch(() => {});
+        }
+      }
+      activeBootUserIdRef.current = sessionUser.id;
+      return roleRes;
+    },
+    [buildFallbackProfileFromAuth, fetchProfile, fetchUserData, queryClient, resolveSessionRole, syncThemeFromServer]
+  );
+
   useEffect(() => {
     let mounted = true;
 
@@ -191,16 +294,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const {
           data: { session },
         } = await supabase.auth.getSession();
+        if (session?.access_token) {
+          setCachedAccessToken(session.access_token, session.expires_at ?? null);
+        }
         if (session?.user && mounted) {
-          const roleRes = await resolveSessionRole('GET');
-          if (roleRes.rejected) return;
-          const profile = await fetchProfile(session.user.id, session.user);
-          if (profile && mounted) {
-            setCurrentUser(profile);
-            if (roleRes.role !== 'super_admin') {
-              await fetchUserData(profile.id);
-            }
-          }
+          if (activeBootUserIdRef.current === session.user.id) return;
+          const p: Promise<void> = hydrateAuthenticatedSession(session.user, 'GET')
+            .then(() => undefined)
+            .finally(() => {
+              if (bootPromiseRef.current === p) bootPromiseRef.current = null;
+            });
+          bootPromiseRef.current = p;
+          await p;
         }
       } catch {} finally {
         if (mounted) setIsLoading(false);
@@ -211,18 +316,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    } = supabase.auth.onAuthStateChange(async (event, session) => {
+      setCachedAccessToken(session?.access_token || null, session?.expires_at ?? null);
+
+      if (event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') {
+        return;
+      }
+
       if (session?.user) {
-        const roleRes = await resolveSessionRole('GET');
-        if (roleRes.rejected) return;
-        const profile = await fetchProfile(session.user.id, session.user);
-        if (mounted && profile) {
-          setCurrentUser(profile);
-          if (roleRes.role !== 'super_admin') {
-            await fetchUserData(profile.id);
-          }
+        if (activeBootUserIdRef.current === session.user.id) return;
+        if (bootPromiseRef.current) {
+          await bootPromiseRef.current;
+          if (activeBootUserIdRef.current === session.user.id) return;
+        }
+        if (mounted) {
+          await hydrateAuthenticatedSession(session.user, 'GET');
         }
       } else if (mounted) {
+        activeBootUserIdRef.current = null;
+        clearAllLocalCache().catch(() => {});
+        queryClient.clear();
         setCurrentUser(null);
         setUserRole(null);
       }
@@ -232,7 +345,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       mounted = false;
       subscription.unsubscribe();
     };
-  }, [fetchProfile, fetchUserData, resolveSessionRole]);
+  }, [hydrateAuthenticatedSession, queryClient]);
 
   // Listen for administrator Force Logout / Suspension revocations in real time
   useEffect(() => {
@@ -240,10 +353,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const unsub = chatService.subscribeToUserEvents(currentUser.id, (evt) => {
       if (evt === 'session_revoked') {
         clearAllUniverseMemoryLocks();
+        setCachedAccessToken(null, null);
+        clearAllLocalCache().catch(() => {});
+        queryClient.clear();
         supabase.auth
           .signOut()
           .catch(() => {})
           .finally(() => {
+            activeBootUserIdRef.current = null;
             setCurrentUser(null);
             setUserRole(null);
             if (typeof window !== 'undefined') {
@@ -253,7 +370,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     });
     return () => unsub();
-  }, [currentUser?.id]);
+  }, [currentUser?.id, queryClient]);
 
   const checkPhoneAvailable = async (phoneDigits: string): Promise<boolean> => {
     const clean = phoneDigits.replace(/\D/g, '');
@@ -311,7 +428,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         };
       }
 
-      const roleRes = await resolveSessionRole('POST');
+      if (loginRes.data.session?.access_token) {
+        setCachedAccessToken(loginRes.data.session.access_token, loginRes.data.session.expires_at ?? null);
+      }
+      if (!loginRes.data.user) {
+        return { success: false, error: 'Invalid session. Please log in again.' };
+      }
+
+      const roleRes = await hydrateAuthenticatedSession(loginRes.data.user, 'POST');
       if (roleRes.rejected) {
         return {
           success: false,
@@ -320,16 +444,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               ? 'Your account has been suspended. Please contact support.'
               : 'Invalid session. Please log in again.',
         };
-      }
-
-      if (loginRes.data.user) {
-        const profile = await fetchProfile(loginRes.data.user.id, loginRes.data.user);
-        if (profile) {
-          setCurrentUser(profile);
-          if (roleRes.role !== 'super_admin') {
-            await fetchUserData(profile.id);
-          }
-        }
       }
 
       return { success: true, redirectTo: roleRes.redirectTo };
@@ -465,7 +579,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }).catch(() => {});
       await supabase.auth.signOut();
     } catch {} finally {
+      activeBootUserIdRef.current = null;
+      setCachedAccessToken(null, null);
       clearAllUniverseMemoryLocks();
+      clearAllLocalCache().catch(() => {});
+      queryClient.clear();
       setCurrentUser(null);
       setUserRole(null);
     }
@@ -477,7 +595,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await authFetch('/api/account/delete', { method: 'POST' });
       await supabase.auth.signOut();
     } catch {} finally {
+      activeBootUserIdRef.current = null;
+      setCachedAccessToken(null, null);
       clearAllUniverseMemoryLocks();
+      clearAllLocalCache().catch(() => {});
+      queryClient.clear();
       setCurrentUser(null);
       setUserRole(null);
     }

@@ -47,7 +47,6 @@ async function ensurePrivateBucket(): Promise<void> {
 }
 
 async function readStoreJson<T>(objectPath: string, fallback: T): Promise<T> {
-  await ensurePrivateBucket();
   try {
     const { data, error } = await supabaseAdmin.storage.from(PRIVATE_BUCKET).download(objectPath);
     if (error || !data) return fallback;
@@ -56,6 +55,26 @@ async function readStoreJson<T>(objectPath: string, fallback: T): Promise<T> {
   } catch {
     return fallback;
   }
+}
+
+export async function mergeUserFastAppMetadata(
+  userId: string,
+  patch: {
+    chat_lock?: { enabled: boolean; conversationId?: string | null; pinVersion?: number };
+    partner_cache?: { coupleId: string | null; partnerId: string | null; conversationId: string | null };
+  }
+): Promise<void> {
+  try {
+    const { data } = await supabaseAdmin.auth.admin.getUserById(userId);
+    if (!data?.user) return;
+    const currentMeta = (data.user.app_metadata || {}) as Record<string, any>;
+    await supabaseAdmin.auth.admin.updateUserById(userId, {
+      app_metadata: {
+        ...currentMeta,
+        ...patch,
+      },
+    });
+  } catch {}
 }
 
 async function writeStoreJson<T>(objectPath: string, payload: T): Promise<void> {
@@ -562,12 +581,34 @@ export async function respondToInvitation(params: {
         return i;
       });
 
+    const { data: convData } = await supabaseAdmin
+      .from('conversations')
+      .select('id')
+      .or(
+        `and(user1_id.eq.${inv.senderId},user2_id.eq.${inv.recipientId}),and(user1_id.eq.${inv.recipientId},user2_id.eq.${inv.senderId})`
+      )
+      .maybeSingle();
+
     await Promise.all([
       writeStoreJson(`universe-meta/${coupleRow.id}.json`, nextMeta),
       setActivePointer(inv.senderId, coupleRow.id),
       setActivePointer(inv.recipientId, coupleRow.id),
       saveUserInvitations(userId, markAcceptedAndClean(uInvs)),
       saveUserInvitations(otherId, markAcceptedAndClean(oInvs)),
+      mergeUserFastAppMetadata(inv.senderId, {
+        partner_cache: {
+          coupleId: coupleRow.id,
+          partnerId: inv.recipientId,
+          conversationId: coupleRow.conversation_id || convData?.id || null,
+        },
+      }),
+      mergeUserFastAppMetadata(inv.recipientId, {
+        partner_cache: {
+          coupleId: coupleRow.id,
+          partnerId: inv.senderId,
+          conversationId: coupleRow.conversation_id || convData?.id || null,
+        },
+      }),
     ]);
 
     const { data: accepterProfile } = await supabaseAdmin
@@ -601,21 +642,29 @@ async function endCoupleRelationshipInternal(params: {
 }): Promise<void> {
   const nowIso = new Date().toISOString();
   const prevMeta = await getCoupleMeta(params.coupleId);
-  await Promise.all([
-    writeStoreJson<CoupleMetaRecord>(`universe-meta/${params.coupleId}.json`, {
-      coupleId: params.coupleId,
-      status: 'ended',
-      activeEpoch: prevMeta.activeEpoch,
-      activatedAt: prevMeta.activatedAt,
-      endedAt: nowIso,
-      endedBy: params.userId,
-    }),
-    setActivePointer(params.userId, null),
-    setActivePointer(params.formerPartnerId, null),
-    // Revoke active chat lock for ended partner chat cleanly on disconnect
-    removeChatLockInternal(params.userId).catch(() => null),
-    removeChatLockInternal(params.formerPartnerId).catch(() => null),
-  ]);
+    await Promise.all([
+      writeStoreJson<CoupleMetaRecord>(`universe-meta/${params.coupleId}.json`, {
+        coupleId: params.coupleId,
+        status: 'ended',
+        activeEpoch: prevMeta.activeEpoch,
+        activatedAt: prevMeta.activatedAt,
+        endedAt: nowIso,
+        endedBy: params.userId,
+      }),
+      setActivePointer(params.userId, null),
+      setActivePointer(params.formerPartnerId, null),
+      // Revoke active chat lock for ended partner chat cleanly on disconnect
+      removeChatLockInternal(params.userId).catch(() => null),
+      removeChatLockInternal(params.formerPartnerId).catch(() => null),
+      mergeUserFastAppMetadata(params.userId, {
+        chat_lock: { enabled: false },
+        partner_cache: { coupleId: null, partnerId: null, conversationId: null },
+      }),
+      mergeUserFastAppMetadata(params.formerPartnerId, {
+        chat_lock: { enabled: false },
+        partner_cache: { coupleId: null, partnerId: null, conversationId: null },
+      }),
+    ]);
   await broadcastUniverseEvent([params.userId, params.formerPartnerId], 'couple_updated', {
     type: 'partner_disconnected',
     coupleId: params.coupleId,
@@ -677,18 +726,35 @@ export async function getUserPartnerConversationId(userId: string): Promise<stri
   return null;
 }
 
-export async function getChatLockPublicStatus(userId: string): Promise<{
+export async function getChatLockPublicStatus(
+  userId: string,
+  authUser?: any
+): Promise<{
   enabled: boolean;
   conversationId: string | null;
   autoLockSeconds: number;
   lockedUntil: string | null;
 }> {
+  const fastLock = authUser?.app_metadata?.chat_lock;
+  const fastPartner = authUser?.app_metadata?.partner_cache;
+  if (fastLock && fastLock.enabled === false && fastPartner !== undefined) {
+    return {
+      enabled: false,
+      conversationId: fastPartner?.conversationId || null,
+      autoLockSeconds: 120,
+      lockedUntil: null,
+    };
+  }
+
   const [lockRec, partnerConvId] = await Promise.all([
     readChatLockRecord(userId),
     getUserPartnerConversationId(userId),
   ]);
 
   if (!lockRec || !partnerConvId || lockRec.conversationId !== partnerConvId) {
+    if (authUser && fastLock === undefined) {
+      mergeUserFastAppMetadata(userId, { chat_lock: { enabled: false } }).catch(() => {});
+    }
     return {
       enabled: false,
       conversationId: partnerConvId,
@@ -697,11 +763,24 @@ export async function getChatLockPublicStatus(userId: string): Promise<{
     };
   }
 
+  if (authUser && fastLock === undefined) {
+    mergeUserFastAppMetadata(userId, {
+      chat_lock: {
+        enabled: true,
+        conversationId: lockRec.conversationId,
+        pinVersion: lockRec.pinVersion,
+      },
+    }).catch(() => {});
+  }
+
   return {
     enabled: true,
     conversationId: lockRec.conversationId,
     autoLockSeconds: lockRec.autoLockSeconds || 120,
-    lockedUntil: lockRec.lockedUntil && new Date(lockRec.lockedUntil).getTime() > Date.now() ? lockRec.lockedUntil : null,
+    lockedUntil:
+      lockRec.lockedUntil && new Date(lockRec.lockedUntil).getTime() > Date.now()
+        ? lockRec.lockedUntil
+        : null,
   };
 }
 
@@ -714,14 +793,48 @@ export async function isConversationLockedForUser(userId: string, conversationId
 export async function enforceConversationUnlock(
   request: Request,
   userId: string,
-  conversationId: string
+  conversationId: string,
+  authUser?: any
 ): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+  const fastLock = authUser?.app_metadata?.chat_lock;
+  if (fastLock && typeof fastLock.enabled === 'boolean') {
+    if (!fastLock.enabled || fastLock.conversationId !== conversationId || !fastLock.pinVersion) {
+      return { ok: true };
+    }
+    const token =
+      request.headers.get('x-zono-chat-unlock') || new URL(request.url).searchParams.get('unlockToken');
+    const valid = verifyScopedUnlockToken(token, {
+      scope: 'chat_lock',
+      userId,
+      targetId: conversationId,
+      minPinVersion: fastLock.pinVersion,
+    });
+    if (!valid) {
+      return {
+        ok: false,
+        status: 423,
+        error: 'Partner conversation is locked. Enter your 6-digit PIN.',
+      };
+    }
+    return { ok: true };
+  }
+
   const rec = await readChatLockRecord(userId);
+  if (authUser && fastLock === undefined) {
+    mergeUserFastAppMetadata(userId, {
+      chat_lock:
+        rec && rec.pinHash
+          ? { enabled: true, conversationId: rec.conversationId, pinVersion: rec.pinVersion }
+          : { enabled: false },
+    }).catch(() => {});
+  }
+
   if (!rec || rec.conversationId !== conversationId || !rec.pinHash) {
     return { ok: true };
   }
 
-  const token = request.headers.get('x-zono-chat-unlock') || new URL(request.url).searchParams.get('unlockToken');
+  const token =
+    request.headers.get('x-zono-chat-unlock') || new URL(request.url).searchParams.get('unlockToken');
   const valid = verifyScopedUnlockToken(token, {
     scope: 'chat_lock',
     userId,
@@ -733,6 +846,56 @@ export async function enforceConversationUnlock(
     return { ok: false, status: 423, error: 'Partner conversation is locked. Enter your 6-digit PIN.' };
   }
   return { ok: true };
+}
+
+export async function getFastConversationLockAndPartnerMeta(authUser: any): Promise<{
+  lockedConvId: string | null;
+  partnerId: string | null;
+}> {
+  const userId = authUser.id;
+  const appMeta = authUser?.app_metadata || {};
+  const fastLock = appMeta.chat_lock;
+  const fastPartner = appMeta.partner_cache;
+
+  if (fastLock !== undefined && fastPartner !== undefined) {
+    return {
+      lockedConvId:
+        fastLock?.enabled && fastLock?.conversationId ? String(fastLock.conversationId) : null,
+      partnerId: fastPartner?.partnerId ? String(fastPartner.partnerId) : null,
+    };
+  }
+
+  const [lockRec, coupleRes] = await Promise.all([
+    readChatLockRecord(userId),
+    resolveActiveCoupleForUser(userId),
+  ]);
+
+  let partnerConvId = coupleRes.couple?.conversation_id || null;
+  if (coupleRes.couple && coupleRes.partnerId && !partnerConvId) {
+    const { data } = await supabaseAdmin
+      .from('conversations')
+      .select('id')
+      .or(
+        `and(user1_id.eq.${userId},user2_id.eq.${coupleRes.partnerId}),and(user1_id.eq.${coupleRes.partnerId},user2_id.eq.${userId})`
+      )
+      .maybeSingle();
+    partnerConvId = data?.id || null;
+  }
+
+  const nextLock =
+    lockRec && partnerConvId && lockRec.conversationId === partnerConvId
+      ? { enabled: true, conversationId: lockRec.conversationId, pinVersion: lockRec.pinVersion }
+      : { enabled: false };
+  const nextPartner = coupleRes.couple
+    ? { coupleId: coupleRes.couple.id, partnerId: coupleRes.partnerId, conversationId: partnerConvId }
+    : { coupleId: null, partnerId: null, conversationId: null };
+
+  mergeUserFastAppMetadata(userId, { chat_lock: nextLock, partner_cache: nextPartner }).catch(() => {});
+
+  return {
+    lockedConvId: nextLock.enabled ? nextLock.conversationId || null : null,
+    partnerId: nextPartner.partnerId,
+  };
 }
 
 export async function enableOrSetChatLock(params: {
@@ -756,17 +919,22 @@ export async function enableOrSetChatLock(params: {
       ? Number(params.autoLockSeconds)
       : existing?.autoLockSeconds || 120;
 
-    await writeStoreJson<StoredChatLockRecord>(`universe-locks/${params.userId}.json`, {
-      userId: params.userId,
-      conversationId: convId,
-      pinHash: hash,
-      pinSalt: salt,
-      pinVersion: nextVersion,
-      failedAttempts: 0,
-      lockedUntil: null,
-      autoLockSeconds: autoSec,
-      updatedAt: new Date().toISOString(),
-    });
+    await Promise.all([
+      writeStoreJson<StoredChatLockRecord>(`universe-locks/${params.userId}.json`, {
+        userId: params.userId,
+        conversationId: convId,
+        pinHash: hash,
+        pinSalt: salt,
+        pinVersion: nextVersion,
+        failedAttempts: 0,
+        lockedUntil: null,
+        autoLockSeconds: autoSec,
+        updatedAt: new Date().toISOString(),
+      }),
+      mergeUserFastAppMetadata(params.userId, {
+        chat_lock: { enabled: true, conversationId: convId, pinVersion: nextVersion },
+      }),
+    ]);
 
     const issued = issueScopedUnlockToken({
       scope: 'chat_lock',
@@ -912,7 +1080,10 @@ export async function changeOrRemoveChatLock(params: {
     }
 
     if (params.mode === 'remove') {
-      await removeChatLockInternal(params.user.id);
+      await Promise.all([
+        removeChatLockInternal(params.user.id),
+        mergeUserFastAppMetadata(params.user.id, { chat_lock: { enabled: false } }),
+      ]);
       return { ok: true };
     }
 
@@ -922,18 +1093,23 @@ export async function changeOrRemoveChatLock(params: {
 
     const { hash, salt } = hashSixDigitPin(params.newPin);
     const nextVersion = rec.pinVersion + 1;
-    await writeStoreJson<StoredChatLockRecord>(`universe-locks/${params.user.id}.json`, {
-      ...rec,
-      pinHash: hash,
-      pinSalt: salt,
-      pinVersion: nextVersion,
-      failedAttempts: 0,
-      lockedUntil: null,
-      autoLockSeconds: [30, 60, 120, 300, 900].includes(Number(params.autoLockSeconds))
-        ? Number(params.autoLockSeconds)
-        : rec.autoLockSeconds,
-      updatedAt: new Date().toISOString(),
-    });
+    await Promise.all([
+      writeStoreJson<StoredChatLockRecord>(`universe-locks/${params.user.id}.json`, {
+        ...rec,
+        pinHash: hash,
+        pinSalt: salt,
+        pinVersion: nextVersion,
+        failedAttempts: 0,
+        lockedUntil: null,
+        autoLockSeconds: [30, 60, 120, 300, 900].includes(Number(params.autoLockSeconds))
+          ? Number(params.autoLockSeconds)
+          : rec.autoLockSeconds,
+        updatedAt: new Date().toISOString(),
+      }),
+      mergeUserFastAppMetadata(params.user.id, {
+        chat_lock: { enabled: true, conversationId: rec.conversationId, pinVersion: nextVersion },
+      }),
+    ]);
 
     const issued = issueScopedUnlockToken({
       scope: 'chat_lock',
