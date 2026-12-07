@@ -65,6 +65,7 @@ export async function POST(request: Request) {
         ctaUrl,
         footerLabel: 'Official ZONO Communication',
         unsubscribeUrl: body.isPromotional ? `${siteUrl}/api/communication/unsubscribe?preview=1` : undefined,
+        linkFooterDomain: Boolean(body.isPromotional),
       });
       return NextResponse.json({ html, subject });
     }
@@ -101,7 +102,7 @@ export async function POST(request: Request) {
       const res = await sendZonoOfficialCampaignEmail({
         toEmail: testEmail,
         toName: String(body.previewName || 'Admin Test'),
-        subject: `[TEST] ${subject}`,
+        subject,
         rawBodyHtml: bodyHtml,
         ctaText: String(body.ctaText || '').trim(),
         ctaUrl: String(body.ctaUrl || '').trim(),

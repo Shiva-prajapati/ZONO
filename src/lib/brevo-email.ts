@@ -109,6 +109,7 @@ export function buildRosewoodEmailFrame(params: {
   ctaUrl?: string;
   footerLabel?: string;
   unsubscribeUrl?: string;
+  linkFooterDomain?: boolean;
 }): string {
   const siteUrl = getZonoSiteUrl();
   const logoUrl = `${siteUrl}/icon-v2-192.png`;
@@ -189,7 +190,11 @@ export function buildRosewoodEmailFrame(params: {
               <div style="font-weight:700;color:#743B50;">Two Hearts. One Universe. ♡</div>
               <div style="margin-top:4px;">
                 ${escapeEmailHtml(params.footerLabel || 'Official ZONO Communication')} ·
-                <a href="${escapeEmailHtml(siteUrl)}" style="color:#8E2C4D;text-decoration:none;font-weight:600;">zono-eight.vercel.app</a>
+                ${
+                  params.linkFooterDomain
+                    ? `<a href="${escapeEmailHtml(siteUrl)}" style="color:#8E2C4D;text-decoration:none;font-weight:600;">zono-eight.vercel.app</a>`
+                    : `<span style="color:#8E2C4D;font-weight:600;">zono-eight.vercel.app</span>`
+                }
               </div>
               ${unsubBlock}
             </td>
@@ -331,8 +336,6 @@ export function buildZonoEmailPayload(params: {
           <p style="margin:0;">Your verified recovery email address on ZONO was recently updated to a new verified email address.</p>
         `,
         securityNote: 'If you made this change, no action is needed. If you did not authorize this update, log into ZONO immediately and change your password.',
-        ctaText: 'Review Account Security',
-        ctaUrl: `${siteUrl}/settings/account`,
         footerLabel: 'ZONO Security Alert',
       }),
       textContent: `${textGreeting}Your verified ZONO email address was updated. If you did not make this change, sign in and change your password immediately.`,
@@ -350,8 +353,6 @@ export function buildZonoEmailPayload(params: {
         <p style="margin:0;">Your ZONO account password was changed successfully, and active sessions across your devices were signed out for protection.</p>
       `,
       securityNote: 'If you did not authorize this password change, contact ZONO support and regain access immediately.',
-      ctaText: 'Sign In to ZONO',
-      ctaUrl: `${siteUrl}/login`,
       footerLabel: 'ZONO Security Alert',
     }),
     textContent: `${textGreeting}Your ZONO password was changed successfully and existing sessions across devices were signed out.\nIf you did not make this change, regain access immediately.`,
@@ -514,6 +515,7 @@ async function sendRawBrevoRequest(params: {
   purpose: string;
   campaignId?: string;
   headers?: Record<string, string>;
+  tags?: string[];
   skipLog?: boolean;
 }): Promise<BrevoSendResult> {
   const apiKey = process.env.BREVO_API_KEY?.trim();
@@ -535,8 +537,10 @@ async function sendRawBrevoRequest(params: {
     subject: params.subject,
     htmlContent: params.htmlContent,
     textContent: params.textContent,
-    tags: [params.purpose],
   };
+  if (params.tags && params.tags.length > 0) {
+    bodyObj.tags = params.tags;
+  }
   if (params.headers && Object.keys(params.headers).length > 0) {
     bodyObj.headers = params.headers;
   }
@@ -685,6 +689,7 @@ export async function sendZonoOfficialCampaignEmail(params: {
     ctaUrl: safeCtaUrl,
     footerLabel: 'Official ZONO Communication',
     unsubscribeUrl: params.isPromotional ? params.unsubscribeUrl : undefined,
+    linkFooterDomain: Boolean(params.isPromotional),
   });
   const plainCta = params.ctaText && safeCtaUrl ? `\n\n${params.ctaText}: ${safeCtaUrl}` : '';
   const plainUnsub =

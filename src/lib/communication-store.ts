@@ -792,7 +792,9 @@ export async function processCampaignBatch(
             return;
           }
 
-          const unsubToken = createUnsubscribeToken(item.userId, item.email);
+          const unsubToken = campaign.isPromotional
+            ? createUnsubscribeToken(item.userId, item.email)
+            : null;
           const res = await sendZonoOfficialCampaignEmail({
             toEmail: item.email,
             toName: item.displayName,
@@ -800,7 +802,9 @@ export async function processCampaignBatch(
             rawBodyHtml: campaign.bodyHtml,
             ctaText: campaign.ctaText,
             ctaUrl: campaign.ctaUrl || `${siteUrl}/dashboard`,
-            unsubscribeUrl: `${siteUrl}/api/communication/unsubscribe?token=${encodeURIComponent(unsubToken)}`,
+            unsubscribeUrl: unsubToken
+              ? `${siteUrl}/api/communication/unsubscribe?token=${encodeURIComponent(unsubToken)}`
+              : undefined,
             isPromotional: campaign.isPromotional,
             campaignId: campaign.id,
             skipLog: true,

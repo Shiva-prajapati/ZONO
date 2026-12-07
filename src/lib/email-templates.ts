@@ -143,7 +143,7 @@ export const OFFICIAL_EMAIL_TEMPLATES: OfficialEmailTemplate[] = [
 <p>Feel free to open ZONO anytime to connect with your special person.</p>`,
     ctaText: 'Open ZONO',
     ctaPath: '/dashboard',
-    isPromotional: true,
+    isPromotional: false,
   },
   {
     id: 'thank_you',
