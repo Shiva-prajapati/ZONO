@@ -1,20 +1,26 @@
 /* Chat bubble & locked-viewport rules loaded only within DashboardLayout routes */
 :root {
-  --zono-bubble-sent: #F4E4E7;
-  --zono-bubble-sent-border: rgba(183, 110, 121, 0.25);
-  --zono-bubble-sent-text: #30242B;
-  --zono-bubble-sent-muted: #7B636F;
-  --zono-bubble-received-bg: #FDF7F2;
+  --zono-bubble-sent: rgba(124, 48, 74, 0.92);
+  --zono-bubble-sent-solid: rgba(124, 48, 74, 0.92);
+  --zono-bubble-sent-border: rgba(255, 226, 232, 0.22);
+  --zono-bubble-sent-text: #FDF7F2;
+  --zono-bubble-sent-muted: rgba(253, 247, 242, 0.78);
+  --zono-bubble-received-bg: rgba(253, 247, 242, 0.92);
   --zono-bubble-received-border: rgba(234, 207, 194, 0.78);
+  --zono-bubble-received-text: #2E1E24;
+  --zono-bubble-received-muted: #7C5A65;
 }
 
 html.theme-dark {
-  --zono-bubble-sent: #543344;
-  --zono-bubble-sent-border: rgba(217, 161, 172, 0.14);
-  --zono-bubble-sent-text: #F5EDEF;
+  --zono-bubble-sent: rgba(114, 47, 70, 0.90);
+  --zono-bubble-sent-solid: rgba(114, 47, 70, 0.90);
+  --zono-bubble-sent-border: rgba(246, 203, 212, 0.16);
+  --zono-bubble-sent-text: #F9EFF2;
   --zono-bubble-sent-muted: rgba(245, 237, 239, 0.72);
-  --zono-bubble-received-bg: #262229;
-  --zono-bubble-received-border: rgba(255, 255, 255, 0.06);
+  --zono-bubble-received-bg: rgba(36, 29, 34, 0.84);
+  --zono-bubble-received-border: rgba(255, 255, 255, 0.11);
+  --zono-bubble-received-text: #F5EDEF;
+  --zono-bubble-received-muted: rgba(232, 216, 222, 0.65);
 }
 
 /* Strictly lock chat viewport to visual viewport so overscroll & keyboards never shift the shell */
@@ -30,8 +36,8 @@ html.zono-chat-locked body {
 
 .bubble-sent {
   background: var(--zono-bubble-sent);
-  border: 1px solid var(--zono-bubble-sent-border);
   color: var(--zono-bubble-sent-text);
+  box-shadow: 0 4px 16px -4px rgba(24, 8, 16, 0.34);
 }
 
 .bubble-sent-muted {
@@ -40,6 +46,25 @@ html.zono-chat-locked body {
 
 .bubble-received {
   background: var(--zono-bubble-received-bg);
-  border: 1px solid var(--zono-bubble-received-border);
-  color: rgb(var(--zono-softWhite));
+  color: var(--zono-bubble-received-text);
+  box-shadow: 0 4px 16px -4px rgba(20, 10, 16, 0.24);
+}
+
+.bubble-received-muted {
+  color: var(--zono-bubble-received-muted);
+}
+
+@keyframes zonoReactionPop {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-reaction-pop {
+  animation: zonoReactionPop 160ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }

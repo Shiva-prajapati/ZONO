@@ -17,6 +17,7 @@ export type ThemePreference = 'light' | 'dark' | 'system';
 
 export type ChatWallpaperPresetId =
   | 'romantic-default'
+  | 'twilight-sunset-lake'
   | 'romantic-pink-hearts'
   | 'soft-rose-gradient'
   | 'lavender-love'
@@ -104,7 +105,7 @@ export interface Message {
   sender_id: string;
   content: string;
   reply_to_id?: string | null;
-  reply_to?: { id: string; content: string; sender_id: string } | null;
+  reply_to?: { id: string; content: string; sender_id: string; is_deleted?: boolean } | null;
   status: 'sending' | 'sent' | 'delivered' | 'read' | 'failed';
   delivered_at?: string | null;
   read_at?: string | null;

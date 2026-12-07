@@ -126,6 +126,22 @@ const ZONO_DOODLE_DARK = svgToDataUrl(`
 export const WALLPAPER_PRESETS: WallpaperPreset[] = [
   {
     id: 'romantic-default',
+    name: 'Romantic Sunset Dusk',
+    subtitle: 'Warm sunset clouds & couple silhouette',
+    tone: 'dark',
+    previewSwatch: 'linear-gradient(155deg, #522E44 0%, #9E5A63 52%, #24131E 100%)',
+    getStyle: (isDark) => ({
+      backgroundColor: isDark ? '#1A1118' : '#3E1E2B',
+      backgroundImage: isDark
+        ? 'linear-gradient(180deg, rgba(16, 10, 16, 0.42) 0%, rgba(18, 11, 18, 0.34) 52%, rgba(10, 6, 12, 0.56) 100%), url(/images/chat-sunset-couple-1080.webp)'
+        : 'linear-gradient(180deg, rgba(44, 20, 32, 0.16) 0%, rgba(32, 14, 24, 0.12) 55%, rgba(20, 9, 16, 0.32) 100%), url(/images/chat-sunset-couple-1080.webp)',
+      backgroundSize: '100% 100%, cover',
+      backgroundPosition: 'center, left bottom',
+      backgroundRepeat: 'no-repeat',
+    }),
+  },
+  {
+    id: 'twilight-sunset-lake',
     name: 'Twilight Sunset Lake',
     subtitle: 'Romantic sunset peaks & calm lake glow',
     tone: 'dark',

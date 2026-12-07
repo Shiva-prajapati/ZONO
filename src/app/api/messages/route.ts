@@ -130,7 +130,7 @@ export async function POST(request: Request) {
     if (msgData.reply_to_id) {
       const { data: rep } = await supabaseAdmin
         .from('messages')
-        .select('id, content, sender_id')
+        .select('id, content, sender_id, is_deleted')
         .eq('id', msgData.reply_to_id)
         .maybeSingle();
       if (rep) replySnippet = rep;
@@ -261,7 +261,7 @@ export async function GET(request: Request) {
       if (deltaReplyIds.length > 0) {
         const { data: replies } = await supabaseAdmin
           .from('messages')
-          .select('id, content, sender_id')
+          .select('id, content, sender_id, is_deleted')
           .in('id', deltaReplyIds);
         (replies || []).forEach((r: any) => deltaReplyMap.set(r.id, r));
       }
@@ -324,7 +324,7 @@ export async function GET(request: Request) {
     if (replyIds.length > 0) {
       const { data: replies } = await supabaseAdmin
         .from('messages')
-        .select('id, content, sender_id')
+        .select('id, content, sender_id, is_deleted')
         .in('id', replyIds);
       (replies || []).forEach((r: any) => replyMap.set(r.id, r));
     }
