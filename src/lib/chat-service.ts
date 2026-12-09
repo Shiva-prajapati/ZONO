@@ -40,6 +40,7 @@ export interface RoomHandlers {
   onActivity?: (data: { userId: string; activity: 'idle' | 'typing' | 'recording_audio' }) => void;
   onVirtualGesture?: (data: { senderId: string; gesture: 'heart' | 'hug' }) => void;
   onConnectionState?: (state: ConnectionState) => void;
+  onUsSpaceSync?: () => void;
 }
 
 type UserEventHandler = (event: string, payload: any) => void;
@@ -628,6 +629,9 @@ class ChatService {
     channel.on('broadcast', { event: 'virtual_gesture' }, (payload) => {
       if (payload.payload) entry.listeners.forEach((h) => h.onVirtualGesture?.(payload.payload));
     });
+    channel.on('broadcast', { event: 'us_space_sync' }, () => {
+      entry.listeners.forEach((h) => h.onUsSpaceSync?.());
+    });
 
     // 2. PostgreSQL CDC fallback over the SAME Realtime WebSocket (guaranteed even if broadcast missed)
     channel.on(
@@ -772,6 +776,7 @@ class ChatService {
         'couple_updated',
         'call_signal',
         'session_revoked',
+        'us_space_sync',
       ]) {
         channel.on('broadcast', { event: evt }, (payload) => {
           emit(evt, payload.payload);

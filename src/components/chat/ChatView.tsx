@@ -45,6 +45,8 @@ import {
   PhoneMissed,
   PhoneOff,
   Lock,
+  Bookmark,
+  Sparkles,
 } from 'lucide-react';
 import '@/styles/universe.css';
 import dynamic from 'next/dynamic';
@@ -99,6 +101,14 @@ const ImageViewerModal = dynamic(
   () => import('@/components/ui/ImageViewerModal').then((mod) => mod.ImageViewerModal),
   { ssr: false }
 );
+const UsSpaceSheet = dynamic(
+  () => import('@/components/chat/UsSpaceSheet').then((mod) => mod.UsSpaceSheet),
+  { ssr: false }
+);
+const PolishMessageSheet = dynamic(
+  () => import('@/components/chat/PolishMessageSheet').then((mod) => mod.PolishMessageSheet),
+  { ssr: false }
+);
 
 interface ChatViewProps {
   conversationId?: string;
@@ -147,6 +157,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
   const searchParams = useSearchParams();
   const withUserId = searchParams ? searchParams.get('with') : null;
   const focusMsgId = searchParams ? searchParams.get('focusMsg') : null;
+  const openUsSpaceParam = searchParams ? searchParams.get('openUsSpace') : null;
   const { currentUser, blockedUserIds, blockUser, unblockUser, settings } = useAuth();
   const { resolvedTheme } = useTheme();
   const { isUserOnline, getUserActivity, getLastSeenOverride } = usePresence();
@@ -204,8 +215,20 @@ export function ChatView({ conversationId }: ChatViewProps) {
   const [pinError, setPinError] = useState('');
   const [pinBusy, setPinBusy] = useState(false);
   const [showForgotPinModal, setShowForgotPinModal] = useState(false);
+  const [usSpaceOpen, setUsSpaceOpen] = useState(false);
+  const [usSpaceTab, setUsSpaceTab] = useState<'timeline' | 'plans'>('timeline');
+  const [usSpaceSyncTick, setUsSpaceSyncTick] = useState(0);
+  const [polishOpen, setPolishOpen] = useState(false);
+  const [draftVersion, setDraftVersion] = useState(0);
 
   useEffect(() => subscribeLockChanges(() => setLockTick((t) => t + 1)), []);
+
+  useEffect(() => {
+    if (openUsSpaceParam && activeConv?.id) {
+      setUsSpaceTab(openUsSpaceParam === 'plans' ? 'plans' : 'timeline');
+      setUsSpaceOpen(true);
+    }
+  }, [openUsSpaceParam, activeConv?.id]);
 
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
@@ -589,6 +612,9 @@ export function ChatView({ conversationId }: ChatViewProps) {
           triggerFloatingAnimation(gesture);
         }
       },
+      onUsSpaceSync: () => {
+        setUsSpaceSyncTick((t) => t + 1);
+      },
     });
 
     const markForegroundRead = () => {
@@ -715,6 +741,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
   const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const val = e.target.value;
     setInputMessage(val);
+    setDraftVersion((v) => v + 1);
     if (activeConv?.id && !editingMsg && typeof window !== 'undefined') {
       if (val) localStorage.setItem(`zono_draft_${activeConv.id}`, val);
       else localStorage.removeItem(`zono_draft_${activeConv.id}`);
@@ -782,6 +809,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
       if (wasComposerFocused) keepComposerFocused();
       setEditingMsg(null);
       setInputMessage('');
+      setDraftVersion((v) => v + 1);
       if (wasComposerFocused) {
         requestAnimationFrame(() => keepComposerFocused());
       }
@@ -810,6 +838,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
 
     // Clear input & UI state immediately so outgoing message renders within <50ms
     setInputMessage('');
+    setDraftVersion((v) => v + 1);
     if (typeof window !== 'undefined') {
       localStorage.removeItem(`zono_draft_${activeConv.id}`);
     }
@@ -1059,6 +1088,46 @@ export function ChatView({ conversationId }: ChatViewProps) {
     [messages, selectedMsgIds]
   );
 
+  const isMsgEligibleForTimeline = useCallback((m: Message | null | undefined): boolean => {
+    if (!m || m.is_deleted || parseCallLogMessage(m.content)) return false;
+    if ((m as any).expires_at || (m as any).disappears_at || (m as any).is_temporary || (m as any).view_once) {
+      return false;
+    }
+    const atts = Array.isArray(m.attachments) ? m.attachments : [];
+    const hasPhotoOrVoice = atts.some((a) => a.file_type === 'image' || a.file_type === 'audio');
+    if (hasPhotoOrVoice) return true;
+    return atts.length === 0 && Boolean(m.content?.trim());
+  }, []);
+
+  const handleSaveToTimeline = useCallback(
+    async (msg: Message) => {
+      if (!activeConv?.id) return;
+      try {
+        const res = await authFetch('/api/us-space/timeline', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ conversationId: activeConv.id, messageId: msg.id }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 409 && data.code === 'SPACE_NOT_PAIRED') {
+          setUsSpaceTab('timeline');
+          setUsSpaceOpen(true);
+          showToast('Pair inside Us Space first to save items to Our Timeline');
+          return;
+        }
+        if (!res.ok) {
+          showToast(data.error || 'Could not save to Our Timeline', true);
+          return;
+        }
+        setUsSpaceSyncTick((t) => t + 1);
+        showToast(data.alreadySaved ? 'Already saved to Our Timeline' : 'Saved to Our Timeline ❤️');
+      } catch {
+        showToast('Network error saving to Our Timeline', true);
+      }
+    },
+    [activeConv?.id]
+  );
+
   const selectionCaps = useMemo(() => {
     const count = selectedMessages.length;
     const single = count === 1 ? selectedMessages[0] : null;
@@ -1067,6 +1136,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
       count,
       canReply: Boolean(single && !single.is_deleted),
       canReact: Boolean(single && !single.is_deleted && !parseCallLogMessage(single.content)),
+      canSaveToTimeline: Boolean(single && isMsgEligibleForTimeline(single)),
       canCopy:
         count > 0 &&
         selectedMessages.some((m) => !m.is_deleted && !parseCallLogMessage(m.content) && Boolean(m.content?.trim())),
@@ -1879,6 +1949,20 @@ export function ChatView({ conversationId }: ChatViewProps) {
                             <span>{selectedMessages[0].is_pinned ? 'Unpin' : 'Pin'}</span>
                           </button>
                         )}
+                        {selectionCaps.canSaveToTimeline && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const target = selectedMessages[0];
+                              exitSelectionMode();
+                              handleSaveToTimeline(target);
+                            }}
+                            className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
+                          >
+                            <Bookmark className="w-3.5 h-3.5 text-zono-royalViolet" />
+                            <span>Save to Our Timeline</span>
+                          </button>
+                        )}
                         {selectionCaps.canForward && (
                           <button
                             type="button"
@@ -2138,6 +2222,18 @@ export function ChatView({ conversationId }: ChatViewProps) {
                         >
                           <UserIcon className="w-3.5 h-3.5 text-zono-royalViolet" />
                           <span>View Profile</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowMoreMenu(false);
+                            setUsSpaceTab('timeline');
+                            setUsSpaceOpen(true);
+                          }}
+                          className="w-full text-left px-3 py-2 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
+                        >
+                          <Heart className="w-3.5 h-3.5 text-[#B76E79] fill-[#B76E79]/30" />
+                          <span>Us Space</span>
                         </button>
                         <button
                           type="button"
@@ -2892,6 +2988,20 @@ export function ChatView({ conversationId }: ChatViewProps) {
                           <span>{isStarred ? 'Unstar' : 'Star'}</span>
                         </button>
 
+                        {isMsgEligibleForTimeline(msg) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveMsgMenuId(null);
+                              handleSaveToTimeline(msg);
+                            }}
+                            className="w-full text-left px-2.5 py-1.5 rounded-xl text-zono-ink hover:bg-zono-cardHover flex items-center gap-2"
+                          >
+                            <Bookmark className="w-3.5 h-3.5 text-zono-royalViolet" />
+                            <span>Save to Our Timeline</span>
+                          </button>
+                        )}
+
                         <button
                           type="button"
                           onClick={() => {
@@ -3079,6 +3189,24 @@ export function ChatView({ conversationId }: ChatViewProps) {
             </div>
           )}
 
+          {/* Optional Polish Message chip above composer (only while typing a draft; never shifts existing controls) */}
+          {inputMessage.trim().length > 0 && !isPartnerBlocked && (
+            <div className="px-3 sm:px-4 pb-1 flex justify-end shrink-0 z-20">
+              <button
+                type="button"
+                tabIndex={-1}
+                data-testid="polish-message-trigger"
+                onPointerDown={(e) => e.preventDefault()}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setPolishOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FDF7F2]/95 dark:bg-[#231B20]/90 backdrop-blur-md border border-[#EACFC2]/85 dark:border-white/15 text-[11px] font-semibold text-[#743B50] dark:text-[#F6CBD4] shadow-sm hover:bg-[#F4E4E7] dark:hover:bg-[#32242C] active:scale-95 transition-all"
+              >
+                <Sparkles className="w-3 h-3" />
+                <span>Polish message</span>
+              </button>
+            </div>
+          )}
+
           {/* Rounded Romantic Bottom Composer */}
           <form
             ref={composerFormRef}
@@ -3243,6 +3371,55 @@ export function ChatView({ conversationId }: ChatViewProps) {
         allowDownload={viewerPhoto?.allowDownload ?? true}
         onClose={() => setViewerPhoto(null)}
       />
+
+      {activeConv && currentUser && (
+        <UsSpaceSheet
+          isOpen={usSpaceOpen}
+          initialTab={usSpaceTab}
+          conversationId={activeConv.id}
+          currentUserId={currentUser.id}
+          partnerName={partnerDisplayName}
+          isPartnerBlocked={isPartnerBlocked}
+          syncTick={usSpaceSyncTick}
+          onClose={() => setUsSpaceOpen(false)}
+          onOpenPhoto={(url, caption) =>
+            setViewerPhoto({ url, caption: caption || 'Timeline Photo', allowDownload: true })
+          }
+          canStartCall={Boolean(partner) && callStatus === 'idle'}
+          onJoinCall={(callType) => {
+            if (!partner || isPartnerBlocked || callStatus !== 'idle') return;
+            startCall({
+              conversationId: activeConv.id,
+              partner,
+              partnerDisplayName,
+              callType,
+            });
+          }}
+          onToast={showToast}
+        />
+      )}
+
+      {activeConv && currentUser && (
+        <PolishMessageSheet
+          isOpen={polishOpen}
+          userId={currentUser.id}
+          conversationId={activeConv.id}
+          draft={inputMessage}
+          draftVersion={draftVersion}
+          onUseSuggestion={(polishedText) => {
+            setInputMessage(polishedText);
+            if (!editingMsg && typeof window !== 'undefined') {
+              localStorage.setItem(`zono_draft_${activeConv.id}`, polishedText);
+            }
+            setPolishOpen(false);
+            requestAnimationFrame(() => keepComposerFocused());
+          }}
+          onClose={() => {
+            setPolishOpen(false);
+            requestAnimationFrame(() => keepComposerFocused());
+          }}
+        />
+      )}
 
       <ForwardModal
         isOpen={forwardMsgs.length > 0}
