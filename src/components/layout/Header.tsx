@@ -208,7 +208,7 @@ export function Header({ isProfilePage = false }: { isProfilePage?: boolean }) {
               className="flex items-center gap-2 p-1 pr-2.5 rounded-full bg-zono-card border border-zono-border hover:border-zono-neonPink/50 transition-colors group"
             >
               <ProfileAvatar
-                viewDisabled={isProfilePage}
+                viewDisabled
                 avatarUrl={currentUser?.avatar_url}
                 name={currentUser?.display_name || 'My Profile'}
                 size="sm"

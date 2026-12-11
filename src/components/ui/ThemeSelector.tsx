@@ -8,10 +8,11 @@ import { ThemePreference } from '@/types/database';
 
 interface ThemeSelectorProps {
   compact?: boolean;
+  segmented?: boolean;
 }
 
-export function ThemeSelector({ compact = false }: ThemeSelectorProps) {
-  const { theme, setTheme } = useTheme();
+export function ThemeSelector({ compact = false, segmented = false }: ThemeSelectorProps) {
+  const { theme, resolvedTheme, setTheme } = useTheme();
   const { currentUser, updateSettings } = useAuth();
 
   const handleSelect = async (next: ThemePreference) => {
@@ -20,6 +21,24 @@ export function ThemeSelector({ compact = false }: ThemeSelectorProps) {
       await updateSettings({ theme: next });
     }
   };
+
+  if (segmented) {
+    return (
+      <div role="group" aria-label="Theme mode" className="flex shrink-0 rounded-full border border-zono-neonPink/50 bg-zono-midnight">
+        {(['dark', 'light'] as const).map(mode => {
+          const Icon = mode === 'dark' ? Moon : Sun;
+          return (
+            <button key={mode} type="button" aria-pressed={resolvedTheme === mode}
+              onClick={() => handleSelect(mode)}
+              className="flex items-center justify-center gap-1 rounded-full px-2.5 py-2 text-xs font-semibold text-zono-ink aria-pressed:bg-zono-rosewood aria-pressed:text-zono-ivory">
+              <Icon aria-hidden="true" size={15} />
+              {mode === 'dark' ? 'Dark' : 'Light'}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
 
   const options: { id: ThemePreference; label: string; sub: string; icon: any }[] = [
     { id: 'light', label: 'Light Mode', sub: 'Warm Ivory & Rosewood', icon: Sun },
