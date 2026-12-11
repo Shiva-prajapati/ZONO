@@ -113,6 +113,7 @@ export function useDismissibleMenu({
     };
 
     const dismissFromOutside = (target: Node | null, x: number, y: number) => {
+      if (target instanceof Element && target.closest('[data-profile-photo-dialog]')) return;
       if (dismissedGesture) return;
       if (isInsideMenuOrTrigger(target)) return;
 
@@ -157,6 +158,7 @@ export function useDismissibleMenu({
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof Element && e.target.closest('[data-profile-photo-dialog]')) return;
       if (e.key === 'Escape') {
         e.stopPropagation();
         onCloseRef.current();

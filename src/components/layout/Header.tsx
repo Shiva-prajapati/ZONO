@@ -165,6 +165,7 @@ export function Header() {
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <ProfileAvatar
+                            ownerId={conv.other_user?.id}
                             avatarUrl={conv.other_user?.avatar_url}
                             name={conv.other_user?.display_name}
                             size="sm"

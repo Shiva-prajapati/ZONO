@@ -63,7 +63,7 @@ export function ForwardModal({ isOpen, conversations, onClose, onForward }: Forw
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <ProfileAvatar avatarUrl={conv.other_user?.avatar_url} name={name} size="sm" />
+                    <ProfileAvatar ownerId={conv.other_user?.id} avatarUrl={conv.other_user?.avatar_url} name={name} size="sm" />
                     <span className="text-xs font-semibold text-zono-ink truncate">{name}</span>
                   </div>
                   <div

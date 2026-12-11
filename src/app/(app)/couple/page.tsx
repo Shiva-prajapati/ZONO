@@ -349,6 +349,7 @@ export default function OurUniversePage() {
               >
                 <div className="p-1 rounded-full border-2 border-[var(--uni-sage)]/85 shadow-sm bg-[var(--uni-card)]">
                   <ProfileAvatar
+                    ownerId={partner?.id}
                     avatarUrl={partner.avatar_url}
                     name={partner.display_name}
                     size="xl"
@@ -386,6 +387,7 @@ export default function OurUniversePage() {
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <ProfileAvatar
+                      ownerId={inv.senderProfile?.id}
                       avatarUrl={inv.senderProfile?.avatar_url}
                       name={inv.senderProfile?.display_name || 'User'}
                       size="sm"
@@ -623,7 +625,7 @@ export default function OurUniversePage() {
               {partner && (
                 <div className="rounded-2xl p-3.5 bg-[var(--uni-pill)] flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <ProfileAvatar avatarUrl={partner.avatar_url} name={partner.display_name} size="sm" borderGradient={false} />
+                    <ProfileAvatar ownerId={partner?.id} avatarUrl={partner.avatar_url} name={partner.display_name} size="sm" borderGradient={false} />
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-[var(--uni-text)] truncate">
                         Connected with {partner.display_name}
@@ -679,7 +681,7 @@ export default function OurUniversePage() {
                       className="rounded-2xl p-3 bg-[var(--uni-bg)] border border-[var(--uni-border)] flex items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <ProfileAvatar avatarUrl={cand.avatar_url} name={cand.display_name} size="sm" borderGradient={false} />
+                        <ProfileAvatar ownerId={cand?.id} avatarUrl={cand.avatar_url} name={cand.display_name} size="sm" borderGradient={false} />
                         <div className="min-w-0">
                           <div className="text-xs font-bold text-[var(--uni-text)] truncate">{cand.display_name}</div>
                           {cand.bio && (

@@ -146,6 +146,7 @@ function WallpaperPreviewContent() {
             <ArrowLeft className="w-5 h-5" />
           </button>
           <ProfileAvatar
+            ownerId={partner?.id}
             avatarUrl={partner?.avatar_url}
             name={partnerName}
             size="md"

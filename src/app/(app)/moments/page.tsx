@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { ProfilePhoto } from '@/components/ui/ProfilePhoto';
 import { ProfileAvatar } from '@/components/ui/ProfileAvatar';
 import { useAuth } from '@/lib/auth-context';
 import { authFetch } from '@/lib/api-fetch';
@@ -646,7 +647,7 @@ export default function MomentsPage() {
                       className="w-full h-full object-cover"
                     />
                   ) : currentUser?.avatar_url ? (
-                    <img
+                    <ProfilePhoto
                       src={currentUser.avatar_url}
                       alt="My profile"
                       className="w-full h-full object-cover opacity-80"
@@ -686,11 +687,15 @@ export default function MomentsPage() {
                     }`}
                   >
                     <div className="w-full h-full rounded-full overflow-hidden border-2 border-[#FDF7F2] dark:border-[#190D16] bg-[#261823]">
+                      {group.author.avatar_url ? (
+                        <ProfilePhoto ownerId={group.userId} src={group.author.avatar_url} alt={group.author.display_name} className="w-full h-full object-cover" />
+                      ) : (
                       <img
-                        src={group.author.avatar_url || group.latestPhotoUrl}
+                        src={group.latestPhotoUrl}
                         alt={group.author.display_name}
                         className="w-full h-full object-cover"
                       />
+                      )}
                     </div>
                     {group.hasUnviewed && (
                       <span className="absolute bottom-0 right-0.5 w-3 h-3 rounded-full bg-[#22C55E] ring-2 ring-[#FDF7F2] dark:ring-[#190D16]" />
@@ -744,6 +749,7 @@ export default function MomentsPage() {
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <ProfileAvatar
+                        ownerId={moment.author?.id}
                         avatarUrl={moment.author.avatar_url}
                         name={moment.author.display_name}
                         size="sm"
@@ -1093,6 +1099,7 @@ export default function MomentsPage() {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <ProfileAvatar
+                    ownerId={activeStoryMoment.author?.id}
                     avatarUrl={activeStoryMoment.author.avatar_url}
                     name={activeStoryMoment.author.display_name}
                     size="sm"
@@ -1305,7 +1312,7 @@ export default function MomentsPage() {
                   <div className="space-y-1.5">
                     {insightsMoment.reactionUsers.map((u) => (
                       <div key={u.id} className="flex items-center gap-2.5 py-1">
-                        <ProfileAvatar avatarUrl={u.avatar_url} name={u.display_name} size="xs" />
+                        <ProfileAvatar ownerId={u?.id} avatarUrl={u.avatar_url} name={u.display_name} size="xs" />
                         <span className="text-sm font-medium text-zono-ink flex-1 truncate">
                           {u.display_name}
                         </span>
@@ -1328,6 +1335,7 @@ export default function MomentsPage() {
                       <div key={v.userId} className="flex items-center justify-between gap-2 py-1">
                         <div className="flex items-center gap-2.5 min-w-0">
                           <ProfileAvatar
+                            ownerId={v.profile?.id}
                             avatarUrl={v.profile.avatar_url}
                             name={v.profile.display_name}
                             size="xs"

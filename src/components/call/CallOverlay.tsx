@@ -91,7 +91,7 @@ export function CallOverlay() {
       {isMinimized && callStatus !== 'incoming' ? (
         <div className="fixed top-16 right-3 z-[100] flex items-center gap-2.5 pl-2.5 pr-2 py-2 rounded-2xl bg-zono-surface/95 backdrop-blur-xl border border-zono-neonPink/40 shadow-2xl max-w-[calc(100vw-1.5rem)]">
           <ProfileAvatar
-            avatarUrl={activeCall.partnerAvatar}
+            ownerId={activeCall.partnerId} avatarUrl={activeCall.partnerAvatar}
             name={activeCall.partnerName}
             size="sm"
             isOnline={true}
@@ -149,7 +149,7 @@ export function CallOverlay() {
                       <span className="absolute -inset-4 rounded-full border-2 border-[#B76E79]/40 animate-ping" />
                     )}
                     <ProfileAvatar
-                      avatarUrl={activeCall.partnerAvatar}
+                      ownerId={activeCall.partnerId} avatarUrl={activeCall.partnerAvatar}
                       name={activeCall.partnerName}
                       size="2xl"
                       className="shadow-xl border-2 border-[#B76E79]/50"
@@ -223,7 +223,7 @@ export function CallOverlay() {
                   </>
                 )}
                 <ProfileAvatar
-                  avatarUrl={activeCall.partnerAvatar}
+                  ownerId={activeCall.partnerId} avatarUrl={activeCall.partnerAvatar}
                   name={activeCall.partnerName}
                   size="2xl"
                   className="shadow-xl border-2 border-[#B76E79]/50"

@@ -76,7 +76,7 @@ export default function BlockedUsersPage() {
                 className="flex items-center justify-between p-4 rounded-2xl bg-zono-surface/80 border border-zono-border/70 shadow-md"
               >
                 <div className="flex items-center gap-3">
-                  <ProfileAvatar avatarUrl={user.avatar_url} name={user.display_name} size="md" />
+                  <ProfileAvatar ownerId={user?.id} avatarUrl={user.avatar_url} name={user.display_name} size="md" />
                   <div>
                     <div className="font-bold text-sm text-zono-ink">{user.display_name}</div>
                     <div className="text-xs text-zono-muted">Blocked Contact</div>

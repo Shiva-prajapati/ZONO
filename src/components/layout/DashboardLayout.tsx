@@ -179,6 +179,8 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
               ? 'p-0 m-0 w-full h-full overflow-hidden overscroll-none'
               : isWallpaperPage
               ? 'p-0 m-0 w-full overflow-y-auto overflow-x-hidden'
+              : pathname === '/profile'
+              ? 'p-0 w-full overflow-y-auto overflow-x-hidden overscroll-y-contain'
               : isDashboardRoute || isUniverseRoute || isCustomHeaderRoute
               ? 'p-0 m-0 w-full overflow-y-auto overflow-x-hidden overscroll-y-contain pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-8'
               : 'p-3 sm:p-5 md:p-6 lg:p-8 max-w-7xl mx-auto w-full overflow-y-auto overflow-x-hidden overscroll-y-contain pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-8'

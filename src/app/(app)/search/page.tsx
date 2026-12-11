@@ -201,6 +201,7 @@ function SearchContent() {
                   className="flex items-center gap-3 px-3.5 py-2.5 hover:bg-zono-cardHover transition-colors"
                 >
                   <ProfileAvatar
+                    ownerId={other?.id}
                     avatarUrl={other?.avatar_url}
                     name={name}
                     size="md"
@@ -245,6 +246,7 @@ function SearchContent() {
                     className="flex items-center gap-3 min-w-0 flex-1"
                   >
                     <ProfileAvatar
+                      ownerId={user?.id}
                       avatarUrl={user.avatar_url}
                       name={user.display_name}
                       size="md"

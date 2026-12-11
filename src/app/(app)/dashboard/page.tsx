@@ -432,6 +432,7 @@ export default function DashboardPage() {
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
                               <ProfileAvatar
+                                ownerId={conv.other_user?.id}
                                 avatarUrl={conv.other_user?.avatar_url}
                                 name={conv.other_user?.display_name}
                                 size="sm"
@@ -761,6 +762,7 @@ export default function DashboardPage() {
                   >
                     <div className="relative shrink-0">
                       <ProfileAvatar
+                        ownerId={other?.id}
                         avatarUrl={other?.avatar_url}
                         name={name}
                         size="lg"
@@ -921,6 +923,7 @@ export default function DashboardPage() {
                       className="w-full text-left rounded-[20px] px-3.5 py-2.5 flex items-center gap-3 bg-[#FFFAF7] dark:bg-[#211D23] border border-[#EACFC2]/85 dark:border-[#383039] hover:bg-[#F4E4E7]/65 dark:hover:bg-[#2B252D] active:scale-[0.985] transition-all disabled:opacity-60"
                     >
                       <ProfileAvatar
+                        ownerId={person?.id}
                         avatarUrl={person.avatar_url}
                         name={person.display_name}
                         size="lg"

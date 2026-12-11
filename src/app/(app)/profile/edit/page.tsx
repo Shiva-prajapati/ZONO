@@ -10,6 +10,7 @@ import {
   Save,
   CheckCircle,
 } from 'lucide-react';
+import { ProfilePhoto } from '@/components/ui/ProfilePhoto';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { useAuth } from '@/lib/auth-context';
 import { uploadMediaFile } from '@/lib/storage';
@@ -107,7 +108,7 @@ export default function EditProfilePage() {
               <div className="relative group cursor-pointer" onClick={() => fileInputRef.current?.click()}>
                 <div className="w-24 h-24 rounded-full overflow-hidden border-2 border-zono-neonPink/60 shadow-lg shadow-zono-neonPink/20 bg-zono-card flex items-center justify-center">
                   {avatarUrl ? (
-                    <img
+                    <ProfilePhoto
                       src={avatarUrl}
                       alt="Avatar preview"
                       className="w-full h-full object-cover"
@@ -116,9 +117,9 @@ export default function EditProfilePage() {
                     <User className="w-10 h-10 text-zono-muted" />
                   )}
                 </div>
-                <div className="absolute inset-0 rounded-full bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                {!avatarUrl && <div className="pointer-events-none absolute inset-0 rounded-full bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
                   <Camera className="w-6 h-6 text-white" />
-                </div>
+                </div>}
               </div>
 
               <button

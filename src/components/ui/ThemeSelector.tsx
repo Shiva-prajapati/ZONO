@@ -61,6 +61,7 @@ export function ThemeSelector({ compact = false }: ThemeSelectorProps) {
         return (
           <button
             key={opt.id}
+            aria-pressed={active}
             type="button"
             onClick={() => handleSelect(opt.id)}
             className={`p-3.5 rounded-2xl border text-left transition-all flex items-center gap-3 ${

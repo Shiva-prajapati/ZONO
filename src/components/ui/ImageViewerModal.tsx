@@ -245,14 +245,6 @@ export function ImageViewerModal({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        onDoubleClick={(e) => {
-          e.stopPropagation();
-          if (scale > 1.1) resetZoom();
-          else {
-            setScale(2.4);
-            setTranslate({ x: 0, y: 0 });
-          }
-        }}
         onClick={handleImageTap}
         className="flex-1 min-h-0 flex items-center justify-center overflow-hidden p-3 touch-none"
       >

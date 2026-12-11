@@ -88,6 +88,7 @@ export default function ProfilePreviewPage() {
             <div className="relative flex flex-col items-center text-center space-y-4 pt-2">
               {/* Profile Avatar */}
               <ProfileAvatar
+                ownerId={profile?.id}
                 avatarUrl={profile.avatar_url}
                 name={profile.display_name}
                 size="2xl"

@@ -1,0 +1,76 @@
+﻿.profile-scene {
+  --profile-base: #f7e6df;
+  --profile-ink: #462737;
+  --profile-sub: #684958;
+  --profile-glass: rgb(255 246 242 / 83%);
+  --profile-edge: rgb(255 250 248 / 76%);
+  --profile-accent: #743b50;
+  color: var(--profile-ink);
+  min-height: 100%;
+  position: relative;
+  isolation: isolate;
+  background: radial-gradient(ellipse at 95% 71%, #d9a8ad55, transparent 46%), var(--profile-base);
+}
+.theme-dark .profile-scene {
+  --profile-base: #49343f;
+  --profile-ink: #fff2ef;
+  --profile-sub: #edd3d7;
+  --profile-glass: rgb(84 58 71 / 90%);
+  --profile-edge: rgb(237 199 205 / 30%);
+  --profile-accent: #f5bfc7;
+}
+.profile-scene::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 365px;
+  z-index: -1;
+  background: linear-gradient(0deg, var(--profile-base) 0%, transparent 48%),
+    linear-gradient(180deg, #efbfc187, #71394f8a),
+    url('/images/home-header-sunset-1024.webp') center 56% / cover;
+}
+.profile-content { max-width: 660px; margin: auto; padding: clamp(22px, 4vh, 44px) clamp(14px, 4vw, 30px) calc(5.5rem + env(safe-area-inset-bottom)); }
+.profile-identity, .profile-actions { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.profile-portrait { position: relative; padding: 4px; border: 1px solid #fff2eb; border-radius: 50%; background: #77384f; box-shadow: 0 0 0 3px #efc2c1, 0 6px 26px #4a213e3d; }
+.profile-portrait > div { width: clamp(100px, 23vw, 132px); height: clamp(100px, 23vw, 132px); border: 2px solid #fff0e9; }
+.profile-portrait [title="Active now"] { top: 5%; right: 2%; bottom: auto; }
+.profile-camera { position: absolute; bottom: -2px; left: -4px; padding: 8px; border-radius: 50%; color: white; background: #743b50; border: 2px solid #ffe6e3; }
+.profile-identity h1 { font: 600 clamp(1.85rem, 6vw, 2.65rem)/1.16 Georgia, serif; color: #fff9f2; text-shadow: 0 1px 9px #512c40; margin: 14px 0 8px; overflow-wrap: anywhere; }
+.profile-bio { color: white; background: #523042b8; border-radius: 12px; padding: 4px 10px; font-size: .85rem; overflow-wrap: anywhere; max-width: 100%; margin-bottom: 8px; }
+.profile-presence { display: inline-flex; align-items: center; gap: 6px; border-radius: 30px; padding: 3px 12px; color: white; background: #503446de; border: 1px solid #edc3c4; font-size: .75rem; }
+.profile-presence::before { content: ''; width: 7px; height: 7px; background: #e3cdd1; border-radius: 50%; }
+.profile-presence[data-online=true]::before { background: #80e4ab; }
+.profile-divider { display: flex; gap: 9px; align-items: center; justify-content: center; color: var(--profile-accent); margin: 13px 0 9px; }
+.profile-divider::before, .profile-divider::after { content: ''; width: 32%; height: 1px; background: linear-gradient(90deg, transparent, currentColor); opacity: .6; }
+.profile-divider::after { transform: rotate(180deg); }
+.profile-details, .profile-visibility { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center; }
+.profile-details, .profile-visibility > div, .profile-links a {
+  background: var(--profile-glass); border: 1px solid var(--profile-edge); border-radius: 17px; box-shadow: 0 4px 16px #6333460a;
+}
+.profile-details { padding: 12px 1px; }
+.profile-details > div { padding: 0 4px; }
+.profile-details > div + div { border-left: 1px solid #b882903f; }
+.profile-content dt { font-size: .73rem; color: var(--profile-sub); }
+.profile-content dt svg { margin: 0 auto 5px; color: var(--profile-accent); }
+.profile-content dd { font-size: .8rem; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; margin-top: 3px; }
+.profile-visibility { gap: 8px; margin-top: 10px; }
+.profile-visibility > div { padding: 11px 2px; }
+.profile-themes { margin: 20px 0 16px; }
+.profile-themes h2 { display: flex; align-items: center; gap: 8px; font-size: .98rem; font-weight: 650; margin: 0 0 9px 2px; }
+.profile-themes > div { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.profile-themes button { position: relative; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px 8px; color: var(--profile-ink); border-color: var(--profile-edge); background: var(--profile-glass); }
+.profile-themes button > div:first-child { background: transparent; color: var(--profile-accent); width: auto; height: auto; box-shadow: none; }
+.profile-themes button > div:last-child > div { color: inherit; }
+.profile-themes button > div:last-child > div + div { font-size: .67rem; color: var(--profile-sub); }
+.profile-themes button[aria-pressed=true] { outline: 2px solid var(--profile-accent); outline-offset: -2px; }
+.profile-themes button[aria-pressed=true]::after { content: '✓'; position: absolute; top: 9px; right: 9px; border-radius: 50%; background: var(--profile-accent); color: var(--profile-base); width: 16px; height: 16px; text-align: center; font: bold 11px/16px sans-serif; }
+.profile-links { display: grid; gap: 9px; }
+.profile-links a { display: flex; align-items: center; gap: 13px; padding: 13px 16px; }
+.profile-links a.profile-universe { background: linear-gradient(90deg, var(--profile-glass) 26%, transparent 130%), url('/images/hero-sunset-640.webp') center 58% / cover; }
+.profile-links a > svg:first-child { color: var(--profile-accent); }
+.profile-links a > svg:last-child { width: 16px; margin-left: auto; }
+.profile-links strong, .profile-links small { display: block; }
+.profile-links small { font-size: .74rem; color: var(--profile-sub); }
+.profile-actions { gap: 12px; margin-top: 20px; }
+.profile-actions > a { display: inline-flex; align-items: center; gap: 8px; padding: 10px 30px; font-weight: 650; border-radius: 30px; }
+@media (min-width: 1024px) { .profile-content { padding-bottom: 32px; } }

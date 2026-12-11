@@ -495,6 +495,8 @@ export default function CallsPage() {
                   >
                     <div className="relative shrink-0">
                       <ProfileAvatar
+                        viewDisabled={item.isBlocked}
+                        ownerId={item.partner.id}
                         avatarUrl={item.partner.avatar_url}
                         name={item.partner.display_name}
                         size="md"
@@ -673,6 +675,8 @@ export default function CallsPage() {
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <ProfileAvatar
+                    viewDisabled={detailCall.isBlocked}
+                    ownerId={detailCall.partner.id}
                     avatarUrl={detailCall.partner.avatar_url}
                     name={detailCall.partner.display_name}
                     size="lg"

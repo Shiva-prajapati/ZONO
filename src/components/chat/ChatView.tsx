@@ -1635,6 +1635,7 @@ export function ChatView({ conversationId }: ChatViewProps) {
                   }`}
                 >
                   <ProfileAvatar
+                    ownerId={other?.id}
                     avatarUrl={other?.avatar_url}
                     name={name}
                     size="md"

@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
-import { User } from 'lucide-react';
+import { ProfilePhoto } from './ProfilePhoto';
 
 interface ProfileAvatarProps {
+  ownerId?: string;
+  viewDisabled?: boolean;
   avatarUrl?: string | null;
   name?: string;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
@@ -14,6 +16,8 @@ interface ProfileAvatarProps {
 }
 
 export function ProfileAvatar({
+  ownerId,
+  viewDisabled,
   avatarUrl,
   name = 'User',
   size = 'md',
@@ -22,7 +26,7 @@ export function ProfileAvatar({
   className = '',
   borderGradient = true,
 }: ProfileAvatarProps) {
-  const [imageError, setImageError] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
   const sizeClasses = {
     xs: 'w-6 h-6 text-[10px]',
@@ -53,11 +57,13 @@ export function ProfileAvatar({
       } ${className}`}
     >
       <div className="w-full h-full rounded-full overflow-hidden bg-zono-card flex items-center justify-center">
-        {avatarUrl && !imageError ? (
-          <img
+        {avatarUrl && avatarUrl !== failedUrl ? (
+          <ProfilePhoto
+            ownerId={ownerId}
+            viewDisabled={viewDisabled}
             src={avatarUrl}
             alt={name}
-            onError={() => setImageError(true)}
+            onError={() => setFailedUrl(avatarUrl)}
             className="w-full h-full object-cover"
             loading="lazy"
             decoding="async"
@@ -71,7 +77,7 @@ export function ProfileAvatar({
 
       {showOnlineBadge && isOnline && (
         <span
-          className={`absolute bottom-0 right-0 rounded-full bg-[#21C063] ring-zono-surface ${badgeSizes[size]}`}
+          className={`pointer-events-none absolute bottom-0 right-0 rounded-full bg-[#21C063] ring-zono-surface ${badgeSizes[size]}`}
           title="Active now"
         />
       )}
