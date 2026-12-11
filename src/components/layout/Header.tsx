@@ -25,7 +25,7 @@ import { formatMessagePreview } from '@/lib/call-config';
 import { ThemeSelector } from '@/components/ui/ThemeSelector';
 import { InstallAppButton } from '@/components/pwa/InstallAppButton';
 
-export function Header() {
+export function Header({ isProfilePage = false }: { isProfilePage?: boolean }) {
   const router = useRouter();
   const { currentUser, settings, logout } = useAuth();
   const { data: conversations = [] } = useConversations(currentUser?.id);
@@ -82,7 +82,7 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-20 w-full max-w-full bg-[var(--zono-header-bg)] border-b border-zono-border px-2.5 sm:px-4 lg:px-8 py-2.5 sm:py-3 safe-top">
+    <header data-profile-header={isProfilePage || undefined} className="sticky top-0 z-20 w-full max-w-full bg-[var(--zono-header-bg)] border-b border-zono-border px-2.5 sm:px-4 lg:px-8 py-2.5 sm:py-3 safe-top">
       <div className="flex items-center justify-between gap-2 sm:gap-3 min-w-0">
         {/* Mobile Logo & Drawer Button */}
         <div className="flex items-center gap-2.5 lg:hidden">
@@ -201,11 +201,14 @@ export function Header() {
             <button
               ref={profileTriggerRef}
               data-dismiss-trigger="header-profile"
+              aria-label="Account menu"
+              aria-expanded={showProfileMenu}
               type="button"
               onClick={() => setShowProfileMenu(!showProfileMenu)}
               className="flex items-center gap-2 p-1 pr-2.5 rounded-full bg-zono-card border border-zono-border hover:border-zono-neonPink/50 transition-colors group"
             >
               <ProfileAvatar
+                viewDisabled={isProfilePage}
                 avatarUrl={currentUser?.avatar_url}
                 name={currentUser?.display_name || 'My Profile'}
                 size="sm"
@@ -244,7 +247,10 @@ export function Header() {
                 <div className="space-y-1 pt-1 border-t border-zono-border/70">
                   <Link
                     href="/profile"
-                    onClick={() => setShowProfileMenu(false)}
+                    onClick={event => {
+                      if (isProfilePage) event.preventDefault();
+                      setShowProfileMenu(false);
+                    }}
                     className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zono-ink hover:bg-zono-cardHover transition-colors"
                   >
                     <User className="w-4 h-4 text-zono-royalViolet" />

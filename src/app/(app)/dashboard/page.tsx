@@ -369,7 +369,7 @@ export default function DashboardPage() {
           </div>
 
           {/* Header Top Row */}
-          <div className="relative z-10 flex items-center justify-between gap-2">
+          <div className="relative z-20 flex items-center justify-between gap-2">
             <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0">
               <Logo size="md" showText={false} href="" />
               <div className="min-w-0">

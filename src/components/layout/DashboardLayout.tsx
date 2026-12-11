@@ -171,7 +171,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
           isWallpaperPage ? 'min-h-[100dvh]' : 'h-full min-h-0 overflow-hidden'
         }`}
       >
-        {!isChatRoute && !isDashboardRoute && !isCustomHeaderRoute && <Header />}
+        {!isChatRoute && !isDashboardRoute && !isCustomHeaderRoute && <Header isProfilePage={pathname === '/profile'} />}
 
         <main
           className={`flex-1 min-w-0 min-h-0 max-w-full ${
@@ -191,7 +191,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       </div>
 
       {!isInActiveChat && (
-        <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 w-full max-w-full rounded-t-[26px] bg-gradient-to-b from-[#743B50] to-[#58293C] dark:from-[#1B181D] dark:to-[#141216] dark:border-t dark:border-[#383039] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] grid grid-cols-[minmax(0,0.92fr)_minmax(0,0.92fr)_minmax(0,1.32fr)_minmax(0,0.92fr)_minmax(0,0.92fr)] gap-0.5 shadow-[0_-6px_24px_rgba(74,29,46,0.22)]">
+        <nav data-profile-nav={pathname === '/profile' || undefined} className="lg:hidden fixed bottom-0 inset-x-0 z-30 w-full max-w-full rounded-t-[26px] bg-gradient-to-b from-[#743B50] to-[#58293C] dark:from-[#1B181D] dark:to-[#141216] dark:border-t dark:border-[#383039] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] grid grid-cols-[minmax(0,0.92fr)_minmax(0,0.92fr)_minmax(0,1.32fr)_minmax(0,0.92fr)_minmax(0,0.92fr)] gap-0.5 shadow-[0_-6px_24px_rgba(74,29,46,0.22)]">
           {mobileNavItems.map((item) => {
             const Icon = item.icon;
             const isActive =
